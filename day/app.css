@@ -423,3 +423,35 @@ body.has-timers .toast { bottom: calc(var(--tab-h) + 110px + env(safe-area-inset
 @media (forced-colors: active) {
   .dial .arc, .sl-bar, .bar, .meter i { forced-color-adjust: none; }
 }
+
+/* ------------------------------------------------------------------ Disney tab: Learn the project */
+.learn .small { margin: 6px 0; }
+.mode-seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.mode-seg button { appearance: none; min-height: 40px; padding: 6px 16px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: 600 14px var(--font); cursor: pointer; }
+.mode-seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.learn .row-actions { display: flex; gap: 8px; margin: 12px 0 4px; }
+.lstep { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.lstep > summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; font: 700 15px/1.3 var(--font); }
+.lc { scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top) + 8px); margin: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.lc > summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 44px; padding: 6px 12px; cursor: pointer; font: 600 15px/1.35 var(--font); }
+.lc-marks { display: inline-flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.lc-body { padding: 0 12px 12px; }
+.lc-mode { margin: 2px 0 4px; font: 700 12px/1.4 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.lc-text { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.mode-eli5 .lc-text { background: var(--accent-soft); border-color: transparent; font-size: 17px; }
+.mode-cheeky .lc-text { background: var(--accent-soft); border: 1px dashed var(--trade); font-style: italic; }
+.mode-cheeky .lc-mode { color: var(--trade); }
+.lc-qh { margin: 0 0 6px; }
+.lc-opts { display: grid; gap: 6px; }
+.lc-opt { appearance: none; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); color: var(--ink); font: 500 15px/1.35 var(--font); text-align: left; cursor: pointer; }
+.lc-opt:hover:not(:disabled) { border-color: var(--accent); }
+.lc-opt:disabled { cursor: default; opacity: 1; color: var(--ink); }
+.lc-opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.lc-opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.lc-fb { margin: 8px 0 0; font-size: 14px; }
+.lc-fb.good b { color: var(--good); } .lc-fb.bad b { color: var(--bad); }
+.lc-say, .lc-risk { margin: 12px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.lc-know { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-weight: 600; cursor: pointer; }
+.lc-know input { width: 22px; height: 22px; margin: 0; accent-color: var(--good); }
+.learn-links { display: block; margin: 0 0 0 32px; color: var(--ink-3); }
+.learn-links .linkish { font-size: 14px; }
