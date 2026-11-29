@@ -3,6 +3,8 @@
 
 import * as C from './core.mjs';
 import * as P from './prep.mjs';
+import { MODES, STEP_NAMES, textFor } from './learn.mjs';
+import { CONCEPTS, BY_ID, STEPS } from './learn-index.mjs';
 import { href, LINKS } from './sources.mjs';
 import { dial, sleepChart, dayBars, spark, meter } from './dial.mjs';
 
@@ -502,6 +504,45 @@ export function sheetTop3(x, date) {
 export { LINKS };
 
 /* ================================================================== Disney prep */
+const LEARN_LABEL = { plain: 'Explained', eli5: 'Like you’re 5', cheeky: 'The cheeky version' };
+const shortTitle = t => t.split(/[:,(]/)[0].trim();
+const learnLinks = ids => ids && ids.length ? `<span class="learn-links small">Learn: ${ids.filter(id => BY_ID.has(id)).map(id => `<button type="button" class="linkish" data-act="dopen" data-id="${h(id)}">${h(shortTitle(BY_ID.get(id).t))}</button>`).join(' · ')}</span>` : '';
+const srcLine = k => {
+  if (k.src === 'x') return 'An interview extra: the OA asks for it, the project does not contain it.';
+  const [a, b] = k.src.split('.');   // '4.4' is heading 1.4 of the step 4 notes; step 10's '3.3' is heading 3.3
+  return `From the step ${k.step} notes in the ETL repo, section ${+a === k.step ? '1.' + b : k.src}.`;
+};
+
+function learnConcept(k, x) {
+  const mode = x.dmode, known = x.dlearn.has(k.id), pick = x.dquiz.get(k.id);
+  const opts = k.o.map((t, i) => `<button type="button" class="lc-opt${pick ? (i === k.a ? ' right' : i === pick.pick ? ' wrong' : '') : ''}" data-act="dq" data-id="${h(k.id)}" data-i="${i}"${pick ? ' disabled' : ''}>${h(t)}</button>`).join('');
+  const fb = pick ? `<p class="lc-fb ${pick.ok ? 'good' : 'bad'}" role="status"><b>${pick.ok ? 'Right.' : 'Not quite.'}</b> ${h(k.why)} ${btn('Try again', 'dq-reset', { id: k.id }, 'linkish')}</p>` : '';
+  const marks = `${pick && pick.ok ? '<span class="tag good">check ✓</span>' : ''}${known ? '<span class="tag good">got it</span>' : ''}`;
+  return `<details class="lc" id="lc-${h(k.id)}" data-key="${h(k.id)}"${x.dopen.has(k.id) ? ' open' : ''}><summary><span class="lc-t">${h(k.t)}</span><span class="lc-marks">${marks}</span></summary>
+    <div class="lc-body"><p class="lc-mode">${LEARN_LABEL[mode]}</p><p class="lc-text">${h(textFor(k, mode))}</p>
+      <div class="lc-q"><p class="lc-qh"><b>Quick check:</b> ${h(k.q)}</p><div class="lc-opts">${opts}</div>${fb}</div>
+      <p class="lc-say"><b>Say it in the interview:</b> ${h(k.say)}</p>
+      <p class="lc-risk"><b>What breaks:</b> ${h(k.risk)}</p>
+      <label class="lc-know"><input type="checkbox" data-act="dlearn" data-id="${h(k.id)}"${known ? ' checked' : ''}><span>I can explain this without looking</span></label>
+      <p class="small muted">${h(srcLine(k))}</p></div></details>`;
+}
+
+function learnBlock(x) {
+  const total = CONCEPTS.length, n = CONCEPTS.filter(k => x.dlearn.has(k.id)).length, right = CONCEPTS.filter(k => (x.dquiz.get(k.id) || {}).ok).length;
+  const mode = MODES.find(m => m.id === x.dmode) || MODES[0];
+  const steps = STEPS.map(s => {
+    const got = s.items.filter(k => x.dlearn.has(k.id)).length, key = 'step:' + s.n;
+    return `<details class="lstep" data-key="${key}"${x.dopen.has(key) ? ' open' : ''}><summary><span>${s.n === 12 ? h(STEP_NAMES[12]) : `Step ${s.n}: ${h(s.name)}`}</span><span class="count">${got}/${s.items.length}</span></summary>${s.items.map(k => learnConcept(k, x)).join('')}</details>`;
+  }).join('');
+  return `<section class="block learn mode-${mode.id}" id="learn"><header class="block-h"><h2>Learn the project</h2><span class="count">${n} of ${total}</span></header>
+    <p class="small">Every idea in your ETL project, one section of each step note at a time, plus the extras the OA asks for. Pick how you want it explained; the quick check, the interview line and what breaks stay serious.</p>
+    <div class="mode-seg" role="group" aria-label="Explanation style">${MODES.map(m => `<button type="button" data-act="dmode" data-mode="${h(m.id)}" aria-pressed="${m.id === mode.id}">${h(m.name)}</button>`).join('')}</div>
+    <p class="small muted">${h(mode.hint)}</p>
+    <p class="kv"><span>Can explain</span>${meter(n, total, 'k-learn')}<b>${n}/${total}</b></p>
+    <p class="kv"><span>Quick checks</span>${meter(right, total, 'k-study')}<b>${right}/${total}</b></p>
+    <div class="row-actions">${btn('Surprise me', 'dsurprise')}</div>${steps}</section>`;
+}
+
 export function prep(x) {
   const done = x.dprep || new Set(), total = P.ALL_IDS.length, n = P.ALL_IDS.filter(i => done.has(i)).length;
   const days = Math.round((C.parseYmd(P.OA_DATE) - C.parseYmd(x.today)) / 864e5);
@@ -509,6 +550,6 @@ export function prep(x) {
     <p class="big-num">${days > 0 ? days + ' day' + (days > 1 ? 's' : '') + ' to the OA' : days === 0 ? 'OA today, 5 pm' : 'OA done'}</p>
     <p class="kv"><span>Done</span>${meter(n, total, 'k-learn')}<b>${n} of ${total}</b></p>
     <p class="small muted">OA 2 Dec 2026, 5 pm, 60 min, virtual. Interviews in December. Bengaluru. CGPA cutoff 6.0, no backlogs.</p></section>`;
-  return head + P.GROUPS.map(g => block('', h(g.title), (g.note ? `<p class="small muted">${h(g.note)}</p>` : '') +
-    `<ul class="checks">${g.items.map(it => `<li><label><input type="checkbox" data-act="dprep" data-id="${h(it.id)}"${done.has(it.id) ? ' checked' : ''}><span>${it.url ? `<a href="${h(it.url)}" target="_blank" rel="noopener">${h(it.t)}</a> <span class="muted small">${h(it.src)}</span>` : h(it.t)}</span></label></li>`).join('')}</ul>`)).join('');
+  return head + learnBlock(x) + P.GROUPS.map(g => block('', h(g.title), (g.note ? `<p class="small muted">${h(g.note)}</p>` : '') +
+    `<ul class="checks">${g.items.map(it => `<li><label><input type="checkbox" data-act="dprep" data-id="${h(it.id)}"${done.has(it.id) ? ' checked' : ''}><span>${it.url ? `<a href="${h(it.url)}" target="_blank" rel="noopener">${h(it.t)}</a> <span class="muted small">${h(it.src)}</span>` : h(it.t)}</span></label>${learnLinks(it.l)}</li>`).join('')}</ul>`)).join('');
 }

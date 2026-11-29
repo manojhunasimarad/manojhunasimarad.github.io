@@ -7,6 +7,8 @@ import * as C from './core.mjs';
 import * as Src from './sources.mjs';
 import * as Sync from './sync.mjs';
 import * as V from './views.mjs';
+import { MODE_IDS } from './learn.mjs';
+import { BY_ID, CONCEPTS } from './learn-index.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -23,6 +25,7 @@ let ui = { tab: 'today', fullDay: false, theme: 'auto', introDone: false, ...rea
 let x = null, routineFrom = false, installEvt = null, kitchenBusy = false, kitchenTried = 0, syncTimer = null;
 let syncState = { busy: false, error: '', report: '' }, undoSnap = null, extras = { offline: [], persisted: false, storageUse: '' };
 const tabs = ['today', 'cook', 'learn', 'trade', 'prep', 'me', 'settings'];
+const learnOpen = new Set();   // Disney tab: which step and concept sections are open (kept across redraws)
 if (!tabs.includes(ui.tab)) ui.tab = 'today';
 
 function save({ sync = true } = {}) { write(KEY, S); if (sync) scheduleSync(); }
@@ -136,7 +139,11 @@ function refresh() {
 let lastRender = 0;
 function render() {
   if (!x) return;
-  x.dprep = new Set(C.all(S, 'dprep').filter(r => r.done).map(r => r.id.slice(6))); x.tab = ui.tab; x.timers = timers; x.ui = ui; x.canInstall = !!installEvt; x.now = Date.now(); Object.assign(x, extras);
+  x.dprep = new Set(C.all(S, 'dprep').filter(r => r.done).map(r => r.id.slice(6)));
+  x.dlearn = new Set(C.all(S, 'dlearn').filter(r => r.done).map(r => r.id.slice(7)));
+  x.dquiz = new Map(C.all(S, 'dquiz').map(r => [r.id.slice(6), r]));
+  x.dopen = learnOpen; x.dmode = MODE_IDS.includes(ui.dmode) ? ui.dmode : 'plain';
+  x.tab = ui.tab; x.timers = timers; x.ui = ui; x.canInstall = !!installEvt; x.now = Date.now(); Object.assign(x, extras);
   x.sync = { ...Sync.signIn(store), meta: Sync.readMeta(store), ...syncState };
   document.documentElement.dataset.tab = ui.tab;
   $('#top').innerHTML = V.topbar(x);
@@ -157,6 +164,17 @@ function setTab(t, focus) {
   if (location.hash.slice(1) !== ui.tab) history.replaceState(null, '', ui.tab === 'today' ? location.pathname : '#' + ui.tab);
   if (focus) setTimeout(() => { const el = document.getElementById(focus); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); (el.querySelector('input, button') || el).focus({ preventScroll: true }); } }, 60);
   else $('#main').focus({ preventScroll: true });
+}
+
+/* ================================================================== Disney tab: opening a concept */
+function refocus(sel) { const el = $('#main').querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+function openConcept(id) {
+  const k = BY_ID.get(id); if (!k) return;
+  learnOpen.add('step:' + k.step); learnOpen.add(k.id);
+  if (ui.tab !== 'prep') { ui.tab = 'prep'; saveUi(); }
+  render();
+  const el = document.getElementById('lc-' + k.id);
+  if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); (el.querySelector('summary') || el).focus({ preventScroll: true }); }
 }
 
 /* ================================================================== feedback */
@@ -550,6 +568,19 @@ const handlers = {
   'habit-del'(el) { el.closest('li').remove(); },
   'habit-reset'() { C.patch(S, 'settings', { ...C.settingsOf(S), habits: null }); save(); toast('Habits back to the defaults.'); refresh(); },
   'intro-done'() { ui.introDone = true; saveUi(); render(); },
+  // Disney tab, Learn the project
+  dmode(el) { if (!MODE_IDS.includes(el.dataset.mode)) return; ui.dmode = el.dataset.mode; saveUi(); render(); refocus(`[data-act="dmode"][data-mode="${el.dataset.mode}"]`); },
+  dq(el) {
+    const k = BY_ID.get(el.dataset.id), i = +el.dataset.i;
+    if (!k || !(i >= 0 && i < k.o.length)) return;
+    C.patch(S, 'dquiz:' + k.id, { pick: i, ok: i === k.a }); save(); buzz(i === k.a ? 15 : [10, 40, 10]); render(); refocus(`[data-act="dq-reset"][data-id="${k.id}"]`);
+  },
+  'dq-reset'(el) { if (!BY_ID.has(el.dataset.id)) return; C.remove(S, 'dquiz:' + el.dataset.id); save(); render(); refocus(`#lc-${el.dataset.id} .lc-opt`); },
+  dopen(el) { openConcept(el.dataset.id); },
+  dsurprise() {
+    const todo = CONCEPTS.filter(k => !x.dlearn.has(k.id)), pool = todo.length ? todo : CONCEPTS;
+    openConcept(pool[Math.floor(Math.random() * pool.length)].id);
+  },
   'dial-tip'() {}
 };
 function showTip(el) { const tip = $('#dial-tip'); if (tip) { tip.textContent = el.dataset.tip; tip.classList.add('show'); clearTimeout(showTip.t); showTip.t = setTimeout(() => tip.classList.remove('show'), 3500); } }
@@ -572,11 +603,17 @@ document.addEventListener('change', e => {
     buzz(15); toast(t.checked ? 'Ticked in Kitchen too.' : 'Unticked.'); refresh();
   } else if (t.matches('input[data-act="dprep"]')) {
     C.patch(S, 'dprep:' + t.dataset.id, { done: t.checked }); save(); buzz(15); render();
+  } else if (t.matches('input[data-act="dlearn"]') && BY_ID.has(t.dataset.id)) {
+    C.patch(S, 'dlearn:' + t.dataset.id, { done: t.checked }); save(); buzz(15); render(); refocus(`#lc-${t.dataset.id} input[data-act="dlearn"]`);
   } else if (t.matches('input[data-act="top3"]')) {
     const items = x.top3.map((it, i) => i === +t.dataset.i ? { ...it, done: t.checked } : it);
     C.put(S, { id: 'top3:' + x.today, k: 'top3', d: x.today, items }); save(); buzz(15); refresh();
   } else if (t.matches('input[data-act="restore"]') && t.files && t.files[0]) { startRestore(t.files[0]); t.value = ''; }
 });
+document.addEventListener('toggle', e => {   // toggle does not bubble: listen while it travels down
+  const d = e.target;
+  if (d && d.matches && d.matches('details[data-key]')) { if (d.open) learnOpen.add(d.dataset.key); else learnOpen.delete(d.dataset.key); }
+}, true);
 document.addEventListener('submit', e => {
   const f = e.target;
   if (f.id === 'sheet-form') {
