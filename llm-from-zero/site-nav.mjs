@@ -93,7 +93,8 @@ function mount() {
   const header = document.getElementById('site-header');
   if (!header) return;
   const keep = [...header.querySelectorAll('[data-keep]')];   // the practice app's focus timer lives here
-  const sectionLink = (s, cls) => `<a class="${cls}" data-sec="${s.id}" href="${esc(href(s.tabs[0].to, page))}">${icon(s.icon)}<span>${esc(s.name)}</span></a>`;
+  // The visible label doubles as the accessible name; on narrow headers CSS hides it visually only (audit B05).
+  const sectionLink = (s, cls) => `<a class="${cls}" data-sec="${s.id}" href="${esc(href(s.tabs[0].to, page))}">${icon(s.icon)}<span class="sh-label">${esc(s.name)}</span></a>`;
   const main = SECTIONS.filter(s => !s.hidden);
   header.innerHTML = `<div class="sh-top">
       <a class="sh-brand" href="${esc(href('s:#today', page))}" aria-label="LLM From Zero, home"><span class="sh-mark" aria-hidden="true">L/Z</span><span class="sh-name">LLM From Zero</span></a>
@@ -117,7 +118,7 @@ function mount() {
     const sec = hit ? SECTIONS.find(s => s.id === hit.section) : null;
     document.querySelectorAll('[data-sec]').forEach(a => { if (sec && a.dataset.sec === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const tabs = document.getElementById('sh-tabs');
-    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.map(t => `<a href="${esc(href(t.to, page))}"${hit.tab.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}${t.to[0] === 'p' && page === 'studio' ? '<span class="sh-py" title="Opens the practice app (runs Python in the browser)">Py</span>' : ''}</a>`).join('') : '';
+    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.map(t => `<a href="${esc(href(t.to, page))}"${hit.tab.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}</a>`).join('') : '';
     const cur = tabs.querySelector('[aria-current]'); if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = cur.offsetLeft - 24;
     if (place !== lastPlace) { lastPlace = place; setTimeout(() => remember(place, hit), 900); }
   }
@@ -132,6 +133,7 @@ function mount() {
   }
   window.addEventListener('hashchange', update);
   update();
+  routeAnnouncer();
   // The practice app's own code marks its old menu; nothing else here needs it.
   palette(page);
   timer(page);
@@ -142,23 +144,62 @@ function mount() {
   if (window.ResizeObserver) new ResizeObserver(setH).observe(header); setH();
 }
 
+/* ------------------------------------------------------------------ route changes, announced */
+// Both pages render routes into one container. After each in-page navigation: name the page in the tab
+// title, announce it politely, and move focus to the main region when focus would otherwise be lost
+// (left on the body or on the nav link that was just used). Studio already focuses #main; the practice
+// app did not, and neither set the title.
+function routeAnnouncer() {
+  // Skip link that never touches the hash (the practice app's router would treat #view as a route).
+  document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('a[data-skip], a.skip'); if (!k) return; e.preventDefault(); const r = document.getElementById('main') || document.getElementById('view'); if (r) { r.focus(); r.scrollIntoView(); } });
+  const live = document.createElement('div');
+  live.id = 'sh-announce'; live.className = 'visually-hidden'; live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+  document.body.append(live);
+  const region = () => document.getElementById('main') || document.getElementById('view');
+  const heading = () => (document.querySelector('#screen h1, #view h1, main h1')?.textContent || '').trim().replace(/\s+/g, ' ');
+  let last = heading(), timer = 0;
+  const name = h => h ? h.slice(0, 80) + ' · LLM From Zero' : 'LLM From Zero';
+  if (last) document.title = name(last);
+  window.addEventListener('hashchange', () => {
+    clearInterval(timer);
+    const before = last, started = Date.now();
+    timer = setInterval(() => {
+      const h = heading(), waited = Date.now() - started;
+      if (!h || (h === before && waited < 700)) { if (waited > 4000) clearInterval(timer); return; }
+      clearInterval(timer); last = h;
+      document.title = name(h); live.textContent = '';
+      setTimeout(() => { live.textContent = h; }, 50);
+      const a = document.activeElement, r = region();
+      if (r && (!a || a === document.body || !a.isConnected || a.closest('#site-header, .sh-bottom'))) r.focus({ preventScroll: true });
+    }, 100);
+  });
+}
+
 /* ------------------------------------------------------------------ search (Ctrl+K) */
+// A native modal <dialog> (audit B06): showModal() makes the rest of the page inert, keeps Tab inside the
+// dialog and gives Escape for free; we add a visible label and Close button and put focus back on the
+// control that opened it.
 let openPalette = () => {};
+export const SHORTCUTS_KEY = 'lfz-shortcuts';
+export const shortcutsOn = () => read(SHORTCUTS_KEY, true) !== false;
 function palette(page) {
-  const dlg = document.createElement('div');
-  dlg.className = 'sh-palette'; dlg.hidden = true; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Search');
-  dlg.innerHTML = `<div class="sh-pal-box"><div class="sh-pal-in">${icon('search')}<input id="sh-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search lessons, topics and pages…" aria-controls="sh-res"><kbd>Esc</kbd></div>
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sh-palette'; dlg.setAttribute('aria-labelledby', 'sh-pal-title');
+  const keysHelp = () => shortcutsOn()
+    ? `<span><kbd>g</kbd> then <kbd>t</kbd> <kbd>l</kbd> <kbd>p</kbd> <kbd>r</kbd> <kbd>j</kbd> <kbd>g</kbd> jumps to a section</span><button type="button" class="sh-pal-keys" data-keys="off">Turn off single-key shortcuts</button>`
+    : `<span>Single-key shortcuts are off. Ctrl+K still opens search.</span><button type="button" class="sh-pal-keys" data-keys="on">Turn them on</button>`;
+  dlg.innerHTML = `<div class="sh-pal-box"><h2 id="sh-pal-title" class="visually-hidden">Search the site</h2>
+    <div class="sh-pal-in">${icon('search')}<label for="sh-q" class="visually-hidden">Search lessons, topics and pages</label><input id="sh-q" type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search lessons, topics and pages…" aria-controls="sh-res"><button type="button" class="sh-pal-close" aria-label="Close search">Close <kbd aria-hidden="true">Esc</kbd></button></div>
     <ul id="sh-res" role="listbox" aria-label="Results"></ul>
-    <p class="sh-pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>g</kbd> then <kbd>t</kbd> <kbd>l</kbd> <kbd>p</kbd> <kbd>r</kbd> <kbd>j</kbd> <kbd>g</kbd> jumps to a section</span></p></div>`;
+    <p class="sh-pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span class="sh-pal-keyhelp">${keysHelp()}</span></p></div>`;
   document.body.append(dlg);
   const q = dlg.querySelector('#sh-q'), res = dlg.querySelector('#sh-res');
   let items = null, shown = [], sel = 0, opener = null;
   const commands = [
     { label: 'What should I do now?', kind: 'Guide', run: () => window.lfzCoach?.open(1) },
-    { label: 'Daily start: where am I?', kind: 'Guide', run: () => window.lfzCoach?.open(0) },
-    { label: 'Take the tour of the site again', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
-    { label: 'ETL step guide: continue', kind: 'Projects', run: () => { location.href = href('s:#etl', page); } },
-    { label: 'Start a 25-minute Learn session', kind: 'Study clock', run: () => go('s:#clock', 'learn') },
+    { label: 'Continue where I left off', kind: 'Guide', run: () => { const r = read(RECENT_KEY, [])[0]; location.href = href(r ? r.to : 's:#today', page); } },
+    { label: 'Show the start choices again', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
+    { label: 'Start a Learn session with a timer', kind: 'Study clock', run: () => go('s:#clock', 'learn') },
     { label: 'Start a Use session (exercise or project)', kind: 'Study clock', run: () => go('s:#clock', 'use') },
     { label: 'Start a 15-minute Recall session', kind: 'Study clock', run: () => go('s:#clock', 'recall') },
     { label: 'Switch light / dark', kind: 'Setting', run: () => document.querySelector('[data-theme-toggle]')?.click() }
@@ -171,7 +212,7 @@ function palette(page) {
       const [course, studio, graph, ex] = await Promise.all(['content/lessons.json', 'content/studio.json', 'content/learning-graph.json', 'content/exercises.json'].map(p => fetch(p).then(r => r.ok ? r.json() : null).catch(() => null)));
       if (graph) for (const n of graph.nodes || []) items.push({ label: n.title, kind: 'Topic', to: 's:#topic/' + n.id });
       if (studio) for (const e of studio.episodes || []) items.push({ label: e.title, kind: 'Audio briefing', to: 's:#lesson/' + e.id });
-      if (course) for (const l of course.lessons || []) items.push({ label: l.title, kind: 'Lesson', to: 's:#lesson/' + l.id, alt: 'p:#/lesson/' + l.id });
+      if (course) for (const l of course.lessons || []) items.push({ label: l.title, kind: 'Lesson', to: 's:#lesson/' + l.id });
       if (ex) for (const e of ex.exercises || []) items.push({ label: e.title, kind: 'Exercise', to: 'p:#/ex/' + e.id });
     } catch {}
     return items;
@@ -190,33 +231,58 @@ function palette(page) {
       shown = [...recent, ...commands, ...ALL_TABS.filter(t => t.section !== 'settings').map(t => ({ label: t.name, kind: t.sectionName, to: t.to }))].slice(0, 14);
     } else shown = [...commands, ...all].map(x => ({ x, s: score(x.label + ' ' + x.kind, text) })).filter(o => o.s >= 0).sort((a, b) => b.s - a.s).slice(0, 14).map(o => o.x);
     sel = Math.min(sel, Math.max(0, shown.length - 1));
-    res.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="sh-o${i}" aria-selected="${i === sel}" data-i="${i}"><span class="sh-o-label">${esc(x.label)}</span><span class="sh-o-kind">${esc(x.kind)}${x.alt ? ' · <a href="' + esc(href(x.alt, page)) + '" data-alt>with exercises</a>' : ''}</span></li>`).join('')
-      : '<li class="sh-none">Nothing matches. Try one word, such as "spark", "attention" or "sql".</li>';
-    q.setAttribute('aria-activedescendant', shown.length ? 'sh-o' + sel : '');
+    res.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="sh-o${i}" aria-selected="${i === sel}" data-i="${i}"><span class="sh-o-label">${esc(x.label)}</span><span class="sh-o-kind">${esc(x.kind)}</span></li>`).join('')
+      : '<li class="sh-none" role="option" aria-disabled="true">Nothing matches. Try one word, such as "spark", "attention" or "sql".</li>';
+    if (shown.length) q.setAttribute('aria-activedescendant', 'sh-o' + sel); else q.removeAttribute('aria-activedescendant');
   }
   function choose(i) { const x = shown[i]; if (!x) return; close(); if (x.run) x.run(); else location.href = href(x.to, page); }
-  function close() { dlg.hidden = true; document.body.classList.remove('sh-modal'); if (opener) opener.focus(); }
-  openPalette = () => { opener = document.activeElement; dlg.hidden = false; document.body.classList.add('sh-modal'); q.value = ''; sel = 0; draw(); q.focus(); };
+  function close() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('close', () => { document.body.classList.remove('sh-modal'); const o = opener; opener = null; if (o && o.isConnected && typeof o.focus === 'function') o.focus(); });
+  openPalette = () => {
+    if (dlg.open) return;
+    opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.getElementById('sh-search');
+    document.body.classList.add('sh-modal'); q.value = ''; sel = 0; draw();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    q.focus();
+  };
   q.addEventListener('input', () => { sel = 0; draw(); });
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw(); document.getElementById('sh-o' + sel)?.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
   });
-  res.addEventListener('click', e => { if (e.target.closest('[data-alt]')) { close(); return; } const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i); });
-  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
-  dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  res.addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i); });
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) close();   // a click on the dimmed backdrop
+    if (e.target.closest('.sh-pal-close')) close();
+    const k = e.target.closest('[data-keys]');
+    if (k) { write(SHORTCUTS_KEY, k.dataset.keys === 'on'); dlg.querySelector('.sh-pal-keyhelp').innerHTML = keysHelp(); dlg.querySelector('[data-keys]').focus(); }
+  });
+  // Browsers without showModal(): keep Escape working from anywhere.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) { e.preventDefault(); close(); } });
   document.getElementById('sh-search').addEventListener('click', () => openPalette());
 }
 
+// Keyboard sequences, kept pure for tests. "g" starts a sequence; the next key picks a section, and
+// "g" again means Progress (audit B08: a second g used to restart the sequence instead).
+export function sequenceStep(pending, key, now, windowMs = 1200) {
+  if (pending != null && now - pending < windowMs) {
+    const s = SECTIONS.find(x => x.key === key && !x.hidden);
+    return { pending: null, go: s ? s.id : null };
+  }
+  return key === 'g' ? { pending: now, go: null } : { pending: null, go: null };
+}
 function shortcuts(page) {
-  let g = 0;
+  let g = null;
   document.addEventListener('keydown', e => {
     const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .cm-editor, .CodeMirror');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector('.sh-palette')?.hidden) return;
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog.sh-palette')?.open) return;
+    // Single-character shortcuts can be switched off (WCAG 2.1.4), from the search dialog's footer.
+    if (!shortcutsOn()) { g = null; return; }
     if (e.key === '/') { e.preventDefault(); openPalette(); return; }
-    if (e.key === 'g') { g = Date.now(); return; }
-    if (Date.now() - g < 1200) { const s = SECTIONS.find(x => x.key === e.key && !x.hidden); g = 0; if (s) location.href = href(s.tabs[0].to, page); }
+    const step = sequenceStep(g, e.key, Date.now());
+    g = step.pending;
+    if (step.go) { const s = SECTIONS.find(x => x.id === step.go); location.href = href(s.tabs[0].to, page); }
   });
 }
 

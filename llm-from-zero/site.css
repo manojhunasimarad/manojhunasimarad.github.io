@@ -64,7 +64,6 @@ header.site-header {
 .site-header .sh-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 14px; white-space: nowrap; border: 1px solid transparent; }
 .site-header .sh-tabs a:hover { background: var(--hover); }
 .site-header .sh-tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent-soft); font-weight: 600; }
-.site-header .sh-py { font: 600 10px/1 ui-monospace, monospace; padding: 2px 4px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--muted); }
 .site-header a:focus-visible, .site-header button:focus-visible, .sh-bottom a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* the study-clock timer in the header */
@@ -81,7 +80,8 @@ header.site-header {
 /* the six labels, search box and theme label do not fit together below ~1120px: drop the labels first */
 @media (max-width: 1200px) { .site-header .tt-label { display: none; } }
 @media (max-width: 1120px) {
-  .site-header .sh-sec span { display: none; }
+  /* hide the words visually only: they stay the links' accessible names (audit B05) */
+  .site-header .sh-sec .sh-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .site-header .sh-sec { padding: 0 10px; }
   .site-header .sh-search { min-width: 0; }
   .site-header .sh-search kbd, .site-header .sh-search-label { display: none; }
@@ -108,10 +108,19 @@ header.site-header {
 
 /* ---------------------------------------------------------------- search */
 body.sh-modal { overflow: hidden; }
-.sh-palette { position: fixed; inset: 0; z-index: 100; background: rgba(10, 14, 20, .5); display: flex; justify-content: center; align-items: flex-start; padding: 10vh 14px 14px; }
-.sh-palette[hidden] { display: none; }
+/* search is a native modal <dialog>; reset the UA box so it covers the viewport like the old overlay */
+dialog.sh-palette { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; background: transparent; padding: 10vh 14px 14px; }
+dialog.sh-palette[open] { display: flex; justify-content: center; align-items: flex-start; }
+dialog.sh-palette::backdrop { background: rgba(10, 14, 20, .5); }
+.sh-pal-close { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 13px/1 inherit; cursor: pointer; }
+.sh-pal-close kbd { margin-left: 0; }
+.sh-pal-keys { border: 0; background: none; color: var(--accent); text-decoration: underline; font: inherit; padding: 0; cursor: pointer; min-height: 24px; }
+.skip { position: absolute; left: 8px; top: -100px; z-index: 200; padding: 12px 16px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 2px solid var(--accent); }
+.skip:focus { top: 8px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sh-pal-box { width: min(640px, 100%); min-width: 0; max-height: 76vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.35); overflow: hidden; }
 .sh-pal-in { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.sh-pal-in:focus-within { box-shadow: inset 0 -3px 0 var(--accent); }
 .sh-pal-in input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 17px/1.4 inherit; min-height: 32px; padding: 0; }
 .sh-palette ul { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
 .sh-palette li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
@@ -463,7 +472,10 @@ body[data-page="studio"] .fields select { width: 100%; min-width: 0; max-width: 
 .td-settings .daily-controls { margin: 14px 0 0; }
 .td-links ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
 a.etl-cta { text-decoration: none; margin: 18px 0 0; }
-a.etl-cta .go { font-weight: 700; color: var(--accent); white-space: nowrap; }
+/* One rule for the CTA pill (audit B04): it sits on the accent background, so its text must use --accent-ink.
+   The old rule here set color: var(--accent) on an accent background (1:1 contrast). */
+a.etl-cta .go { font-weight: 700; white-space: nowrap; background: var(--accent); color: var(--accent-ink); }
+a.etl-cta:hover .go, a.etl-cta:focus-visible .go { background: var(--accent-strong); color: var(--accent-ink); }
 a.etl-cta small { display: block; color: var(--muted); }
 @media (max-width: 1100px) {
   .td-grid { grid-template-columns: 1fr; }
