@@ -1,7 +1,7 @@
 // "What now?" on every page: the guide that opens when you come to the site, the header button that
 // reopens it, and the small reminders while a page is open (start the timer when you are working
 // without one, a block is starting, it is sleep time). The rules are in coach-core.mjs.
-import { KINDS, DEFAULTS, normalise, buildWeek, startTimer, remaining } from './clock-core.mjs';
+import { KINDS, DEFAULTS, normalise, buildWeek, startTimer, remaining, describePlan } from './clock-core.mjs';
 import { RULE, advise, planText, WORK_PAGE, NUDGE_AFTER, blockAlarm, isNight, tally } from './coach-core.mjs';
 import { emptyState, mergeLearning, plan } from './learning-engine.mjs';
 import { openSequence, sequenceOpen, startTour, tourDue } from './tour.mjs';
@@ -58,7 +58,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
     if (auto && a.mode === 'running') return;
     current = a; write(SEEN_KEY, Date.now()); write(SNOOZE_KEY, null);
     await railReady();
-    const st = a.start, planLabel = st ? (st.plan[2] > 1 ? `${st.plan[2]} × ${st.plan[0]} min` : `${st.plan[0]} min`) : '';
+    const st = a.start, planLabel = st ? describePlan(st.plan).label : '';
     const t = tally(read(LOG_KEY, []));
     const where = () => {
       markPlanned();
@@ -143,7 +143,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
       const kind = kindFor(p), k = KINDS[kind], pl = kind === 'recall' ? [15, 0, 1] : k.plan, title = pageTitle() || k.name;
       nudge.dataset.kind = 'work';
       showNudge(k.colour, `<p class="sh-prompt-kicker">No timer running</p><h2>Working on “${esc(title)}”?</h2><p>Start the timer now, so the break comes on time and this counts in your week. ${esc(k.name)}: ${esc(planText(pl))}.</p>`,
-        { start: { label: `▶ Start ${pl[2] > 1 ? pl[2] + ' × ' : ''}${pl[0]} min`, run: () => startSession({ kind, plan: pl, title, link: toFor(p) }, false) },
+        { start: { label: `▶ Start ${describePlan(pl).label}`, run: () => startSession({ kind, plan: pl, title, link: toFor(p) }, false) },
           skip: { label: 'Not for this page', run: () => { try { sessionStorage.setItem('lfz-coach-skip', JSON.stringify([...dismissed(), p].slice(-50))); } catch {} } } });
     }
     // 4. "remind me in 10 min"

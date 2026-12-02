@@ -27,7 +27,8 @@ test('Planner: explains readiness, routes apps to text before optional maths, ne
   s=prove(s,'python');assert.equal(plan(graph,s).next.id,'text');
   const n=graph.nodes.find(n=>n.id==='rag');s=prove(s,'llm-use');s=prove(s,'text');assert(!plan(graph,s).ready.includes(n));
   s=prove(s,'evaluation');s=prove(s,'safety');assert(plan(graph,s).ready.includes(n));
-  assert.equal(plan(graph,s).learn+plan(graph,s).build+plan(graph,s).review,s.settings.minutes);
+  // The split shares the timer's WORK minutes; work plus breaks is exactly the chosen budget (audit B02).
+  {const p=plan(graph,s);assert.equal(p.learn+p.build+p.review,p.timer.workTotal);assert.equal(p.timer.total,s.settings.minutes);}
   let complete=emptyState();for(const n of trackNodes(graph,'apps'))complete=prove(complete,n.id);assert.equal(plan(graph,complete).next,null);
 });
 test('A read or an incomplete evidence record never establishes demonstration',()=>{

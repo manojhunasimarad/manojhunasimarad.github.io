@@ -1,3 +1,4 @@
+import {budgetPlan,studyDay} from './clock-core.mjs';
 // Pure learning rules. No model, network, or implicit completion from page views.
 export const intervals = [1, 3, 7, 14, 30, 60];
 export function dayKey(date = new Date()) {
@@ -32,25 +33,28 @@ export function trackNodes(graph,track='apps') {
 }
 export const demonstrated=(state,id)=>state.topics[id]?.status==='demonstrated';
 export const missing=(node,state)=>node.needs.filter(id=>!demonstrated(state,id));
-export function plan(graph,state,today=dayKey()) {
+export function plan(graph,state,today=studyDay()) {
   const nodes=trackNodes(graph,state.settings.track);
   const due=graph.nodes.filter(n=>state.topics[n.id]?.due && state.topics[n.id].due<=today)
     .sort((a,b)=>state.topics[a.id].due.localeCompare(state.topics[b.id].due)||a.id.localeCompare(b.id));
   const ready=nodes.filter(n=>!demonstrated(state,n.id)&&missing(n,state).length===0);
   const next=ready.find(n=>state.topics[n.id]?.status==='learning')||ready[0]||null;
-  const minutes=state.settings.minutes,review=due.length?Math.min(5,Math.floor(minutes/3)):0;
-  const build=next?Math.max(3,Math.floor((minutes-review)/3)):0;
-  return {nodes,due,ready,next,minutes,review,build,learn:next?minutes-review-build:0,done:nodes.filter(n=>demonstrated(state,n.id)).length};
+  // One budget, one plan: the recall/learn/use split shares the WORK minutes of the timer plan, and work
+  // plus breaks equals the chosen budget (see budgetPlan in clock-core.mjs).
+  const minutes=state.settings.minutes,timer=budgetPlan(minutes,next?'learn':'recall'),work=next?timer.workTotal:minutes;
+  const review=due.length?(next?Math.min(5,Math.floor(work/3)):Math.min(15,work)):0;
+  const build=next?Math.max(3,Math.floor((work-review)/3)):0;
+  return {nodes,due,ready,next,minutes,timer,review,build,learn:next?work-review-build:0,done:nodes.filter(n=>demonstrated(state,n.id)).length};
 }
 export function saveEvidence(state,id,{answer,evidence,complete=false},now=Date.now()) {
   if(typeof answer!=='string'||typeof evidence!=='string')throw Error('Add your recall answer and evidence.');
   if(complete&&(answer.trim().length<20||evidence.trim().length<20))throw Error('Write at least 20 characters in both your answer and artifact evidence before self-assessing a demonstration.');
   const old=state.topics[id]||{};
   const status=complete||old.status==='demonstrated'&&answer.trim().length>=20&&evidence.trim().length>=20?'demonstrated':'learning';
-  return {...state,topics:{...state.topics,[id]:{...old,status,answer:answer.slice(0,6000),evidence:evidence.slice(0,6000),updated:now,due:old.due||shiftDay(dayKey(new Date(now)),1),step:old.step||0}}};
+  return {...state,topics:{...state.topics,[id]:{...old,status,answer:answer.slice(0,6000),evidence:evidence.slice(0,6000),updated:now,due:old.due||shiftDay(studyDay(now),1),step:old.step||0}}};
 }
 export function reviewTopic(state,id,grade,now=Date.now()) {
-  const old=state.topics[id],today=dayKey(new Date(now));
+  const old=state.topics[id],today=studyDay(now);
   if(!old)throw Error('Save a first attempt before scheduling a review.');
   if(!['again','good','easy'].includes(grade))throw Error('Invalid recall rating');
   if(old.reviewed===today)throw Error('Recall already logged today. Revisit tomorrow; extra clicks do not increase the interval.');
@@ -61,9 +65,9 @@ export function logSession(state,{id,topic,minutes,note},now=Date.now()) {
   if(!id||!Number.isInteger(minutes)||minutes<1||minutes>180)throw Error('Choose 1 to 180 actual study minutes.');
   if(typeof note!=='string'||note.trim().length<10)throw Error('Add a short note on what you actually did (at least 10 characters).');
   if(state.sessions[id])return state;
-  return {...state,sessions:{...state.sessions,[id]:{topic,minutes,note:note.slice(0,1000),day:dayKey(new Date(now)),updated:now}}};
+  return {...state,sessions:{...state.sessions,[id]:{topic,minutes,note:note.slice(0,1000),day:studyDay(now),updated:now}}};
 }
-export function activity(state,today=dayKey()) {
+export function activity(state,today=studyDay()) {
   const sessions=Object.values(state.sessions),days=new Set(sessions.map(s=>s.day));
   let cursor=days.has(today)?today:shiftDay(today,-1),streak=0;
   while(days.has(cursor)){streak++;cursor=shiftDay(cursor,-1);}

@@ -1,7 +1,7 @@
 // "What now?": the pure part (no DOM). Given the time, your routine, the timer and your learning
 // plan, it says which one thing to do, which page to open, and when to press Start. The page part
 // is coach.mjs; tested in tools/coach.test.mjs.
-import { DAY, KINDS, toMin, nowAndNext } from './clock-core.mjs';
+import { DAY, KINDS, toMin, nowAndNext, studyDayStart } from './clock-core.mjs';
 
 // The one rule, shown everywhere the guide appears.
 export const RULE = 'Press Start the moment the lesson, exercise or project step is open in front of you, not while you are still choosing. One round is one thing. When it rings, stop, write one line of where you are, then take the break.';
@@ -31,7 +31,7 @@ export function fitPlan(kind, minsLeft) {
   const rounds = Math.max(1, Math.min(n, Math.floor((minsLeft + r) / (w + r))));
   return [w, rounds > 1 ? r : 0, rounds];
 }
-export const planText = ([w, r, n]) => n > 1 ? `${n} rounds of ${w} min with ${r}-min breaks` : `one ${w}-minute round`;
+export const planText = ([w, r, n]) => n > 1 ? `${n} rounds of ${w} min with ${r}-min break${n > 2 ? 's' : ''} (${w * n + r * (n - 1)} min in all)` : `one ${w}-minute round`;
 
 // Which page the round is about. step = { due: {id,title} | null, next: {id,title,practice} | null };
 // recent = the "continue" list kept by the header (newest first).
@@ -54,7 +54,7 @@ export function material(kind, step, recent = []) {
 
 // Rounds finished today and this week, from the timer's log [{kind, mins, at}].
 export function tally(log = [], date = new Date()) {
-  const day0 = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime(), week0 = day0 - 6 * 864e5;
+  const day0 = studyDayStart(date.getTime()), week0 = day0 - 6 * 864e5;   // study days start at 04:00 (clock-core)
   const t = log.filter(x => x.at >= day0), w = log.filter(x => x.at >= week0);
   const sum = a => a.reduce((n, x) => n + (x.mins || 0), 0);
   return { today: t.length, todayMins: sum(t), week: w.length, weekMins: sum(w), recallToday: t.some(x => x.kind === 'recall') };

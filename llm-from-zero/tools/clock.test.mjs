@@ -125,3 +125,46 @@ test('Timer: rounds, breaks, end, and a long gap ends quietly', () => {
   assert.equal(advance(startTimer('use', { now: t0 }), t0 + 5 * 3600e3).event, 'expired');
   assert(BODY.includes(breakTip(1, new Date(2026, 0, 5))));
 });
+
+// Audit B02: Today offered 10/20/40/60 minutes but always started 2 × 25 min; a topic button said one round
+// but asked for two. One calculation now drives the label, the timer and the total.
+import {budgetPlan, describePlan, BUDGETS} from '../clock-core.mjs';
+test('Every study budget starts a plan whose total, including breaks, is exactly the budget', () => {
+  const expected = { 10: [10, 0, 1], 20: [20, 0, 1], 40: [17, 6, 2], 60: [27, 6, 2] };
+  for (const m of BUDGETS) {
+    const p = budgetPlan(m);
+    assert.deepEqual(p.plan, expected[m], `${m} min`);
+    assert.equal(p.total, m, `${m} min total`);
+    assert.equal(p.workTotal + p.rest * (p.rounds - 1), p.total);
+    assert.doesNotMatch(p.label, /25/, `${m} min label must not promise 25-minute rounds`);
+    // the timer started from that plan runs for exactly the promised time
+    let st = startTimer('learn', { plan: p.plan, now: 0 }), t = 0, guard = 0;
+    while (st && guard++ < 10) { t += (st.phase === 'work' ? st.work : st.rest) * 1000; st = advance(st, t).state; }
+    assert.equal(t / 60000, m, `${m} min timer length`);
+  }
+  assert.equal(budgetPlan(40).label, '2 × 17 min with 6-min break · 40 min total');
+  assert.equal(budgetPlan(20).label, '20 min');
+});
+test('Recall plans fit the budget and never exceed 15 minutes', () => {
+  for (const m of BUDGETS) { const p = budgetPlan(m, 'recall'); assert.equal(p.rounds, 1); assert.equal(p.work, Math.min(15, m)); assert.ok(p.total <= m); }
+});
+test('describePlan counts breaks only between rounds', () => {
+  assert.equal(describePlan([25, 5, 2]).total, 55);
+  assert.equal(describePlan([25, 5, 3]).total, 85);
+  assert.equal(describePlan([15, 5, 1]).total, 15);
+  assert.equal(describePlan([25, 5, 3]).label, '3 × 25 min with 5-min breaks · 85 min total');
+});
+
+// Audit B08: "g then g" was advertised for Progress but the second g restarted the sequence.
+import {sequenceStep} from '../site-nav.mjs';
+test('Keyboard sequences: g then any section key, including g for Progress, within the time window', () => {
+  for (const s of SECTIONS.filter(x => !x.hidden)) {
+    const first = sequenceStep(null, 'g', 1000);
+    assert.equal(first.go, null); assert.equal(first.pending, 1000);
+    assert.equal(sequenceStep(first.pending, s.key, 1500).go, s.id, `g then ${s.key}`);
+  }
+  assert.equal(sequenceStep(sequenceStep(null, 'g', 0).pending, 'g', 500).go, 'progress', 'g g at time 0 still works');
+  assert.equal(sequenceStep(1000, 'l', 3000).go, null, 'too slow: no jump');
+  assert.equal(sequenceStep(null, 'l', 10).go, null, 'a lone section key does nothing');
+  assert.equal(sequenceStep(1000, 'x', 1100).pending, null, 'an unknown key ends the sequence');
+});
