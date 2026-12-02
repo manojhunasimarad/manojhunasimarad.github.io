@@ -1,0 +1,1990 @@
+{
+ "version": 1,
+ "runtime": {
+  "python": "Python 3.12 (Pyodide 0.29.4), runs in this browser",
+  "cpp": "C++17. Checked with g++ 13.3 and clang++ 18.1 (-Wall -Wextra -pedantic -Werror, plus AddressSanitizer/UBSan). Not run in this browser: you compile and run it on your own computer."
+ },
+ "compile": "g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE && ./FILE",
+ "compileWindows": "g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE.exe && FILE.exe",
+ "check": "// A tiny test helper for the C++ exercises. Portable C++17, no libraries beyond the standard library.\n// Each check prints what was tested, what was expected and what your code returned, then a summary.\n// The program's exit code is 0 only when every test passes.\n#include <cmath>\n#include <iostream>\n#include <optional>\n#include <sstream>\n#include <string>\n#include <utility>\n#include <vector>\n\nnamespace lfz {\ninline int passed = 0, failed = 0;\n\ninline std::string show(const std::string& s) { return \"\\\"\" + s + \"\\\"\"; }\ninline std::string show(const char* s) { return show(std::string(s)); }\ninline std::string show(bool b) { return b ? \"true\" : \"false\"; }\ninline std::string show(char c) { return std::string(\"'\") + c + \"'\"; }\ntemplate <typename T> std::string show(const T& v);\ntemplate <typename A, typename B> std::string show(const std::pair<A, B>& p) { return \"(\" + show(p.first) + \", \" + show(p.second) + \")\"; }\ntemplate <typename T> std::string show(const std::optional<T>& o) { return o ? show(*o) : \"nullopt (no value)\"; }\ntemplate <typename T> std::string show(const std::vector<T>& v) {\n  std::string out = \"{\";\n  for (std::size_t i = 0; i < v.size(); ++i) out += (i ? \", \" : \"\") + show(v[i]);\n  return out + \"}\";\n}\ntemplate <typename T> std::string show(const T& v) { std::ostringstream o; o << v; return o.str(); }\n\ntemplate <typename A, typename B>\nvoid check_eq(const std::string& what, const A& got, const B& want) {\n  const bool ok = got == want;\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << show(want) << \"\\n      got      \" << show(got) << \"\\n\";\n}\ninline void check_near(const std::string& what, double got, double want, double tol = 1e-9) {\n  const bool ok = std::fabs(got - want) <= tol * (1.0 + std::fabs(want));\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << want << \"\\n      got      \" << got << \"\\n\";\n}\ninline int summary() {\n  std::cout << \"\\n\" << passed << \" of \" << (passed + failed) << \" tests passed.\\n\";\n  if (failed) std::cout << \"Read the first FAIL above: what did you expect your code to return, and why did it return something else?\\n\";\n  return failed ? 1 : 0;\n}\n}  // namespace lfz\n\n#define CHECK_EQ(expr, want) lfz::check_eq(#expr, (expr), (want))\n#define CHECK_NEAR(expr, want) lfz::check_near(#expr, (expr), (want))\n",
+ "exercises": {
+  "dsa-binary-search": {
+   "title": "Binary search",
+   "signature": "int binary_search(const std::vector<int>& nums, int target)",
+   "hints": [
+    "Keep a range lo..hi that could still hold the target. Look at the middle and throw away the half that cannot.",
+    "Use int for lo and hi, not size_t: hi = size - 1 must be able to become -1 when the vector is empty.",
+    "Write mid = lo + (hi - lo) / 2. It equals (lo + hi) / 2 but cannot overflow when lo and hi are both large."
+   ],
+   "differences": [
+    "(lo + hi) / 2 can overflow an int for very large vectors; lo + (hi - lo) / 2 cannot. Python integers never overflow.",
+    "With size_t indexes, hi = nums.size() - 1 on an empty vector wraps to a huge number instead of -1."
+   ],
+   "statement": "<p>Write <code>binary_search(nums, target)</code>. <code>nums</code> is sorted in ascending order with no repeats. Return the position of <code>target</code>, or <code>-1</code> if it is not there.</p>\n<p>Do not scan the whole list. Halve the search range at every step.</p>",
+   "difficulty": "easy",
+   "starter": "#include <vector>\n\nint binary_search(const std::vector<int>& nums, int target) {\n    (void)nums; (void)target;\n    return -1;  // replace: halve the range [lo, hi] every step\n}\n",
+   "solution": "#include <vector>\n\nint binary_search(const std::vector<int>& nums, int target) {\n    int lo = 0, hi = static_cast<int>(nums.size()) - 1;\n    while (lo <= hi) {\n        const int mid = lo + (hi - lo) / 2;\n        if (nums[mid] == target) return mid;\n        if (nums[mid] < target) lo = mid + 1;\n        else hi = mid - 1;\n    }\n    return -1;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(binary_search({1, 3, 5, 7, 9}, 7), 3);\n    CHECK_EQ(binary_search({1, 3, 5, 7, 9}, 4), -1);\n    CHECK_EQ(binary_search({}, 1), -1);\n    CHECK_EQ(binary_search({2}, 2), 0);\n    CHECK_EQ(binary_search({1, 3}, 1), 0);\n    return lfz::summary();\n}\n"
+  },
+  "dsa-brackets": {
+   "title": "Balanced brackets",
+   "signature": "bool balanced(const std::string& s)",
+   "hints": [
+    "Push every opening bracket onto a std::stack<char>.",
+    "On a closing bracket, the top of the stack must be its partner. If the stack is empty or the top is wrong, the string is not balanced.",
+    "At the end the stack must be empty: unclosed openers mean not balanced."
+   ],
+   "differences": [
+    "std::stack splits Python's pop() in two: top() reads the last item and pop() removes it without returning it.",
+    "Calling top() or pop() on an empty std::stack is undefined behaviour (Python raises an IndexError), so check empty() first."
+   ],
+   "statement": "<p>Write <code>balanced(s)</code>. It returns <code>True</code> if every <code>(</code>, <code>[</code> and <code>{</code> in <code>s</code> is closed by the matching bracket in the right order. Other characters are ignored.</p>",
+   "difficulty": "easy",
+   "starter": "#include <stack>\n#include <string>\n\nbool balanced(const std::string& s) {\n    (void)s;\n    return false;  // replace: push openers, pop and compare on closers\n}\n",
+   "solution": "#include <stack>\n#include <string>\n\nbool balanced(const std::string& s) {\n    std::stack<char> open;\n    for (char ch : s) {\n        if (ch == '(' || ch == '[' || ch == '{') {\n            open.push(ch);\n        } else if (ch == ')' || ch == ']' || ch == '}') {\n            const char want = ch == ')' ? '(' : ch == ']' ? '[' : '{';\n            if (open.empty() || open.top() != want) return false;\n            open.pop();\n        }\n    }\n    return open.empty();\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(balanced(\"([]{})\"), true);\n    CHECK_EQ(balanced(\"(]\"), false);\n    CHECK_EQ(balanced(\"((\"), false);\n    CHECK_EQ(balanced(\"\"), true);\n    CHECK_EQ(balanced(\"a(b)c]\"), false);\n    CHECK_EQ(balanced(\"{[()]}x\"), true);\n    return lfz::summary();\n}\n"
+  },
+  "dsa-climb": {
+   "title": "Ways to climb stairs",
+   "signature": "long long count_ways(int n)",
+   "hints": [
+    "The last move to step n is either 1 step (from n-1) or 2 steps (from n-2), so ways(n) = ways(n-1) + ways(n-2).",
+    "Keep only the last two counts in two variables instead of a whole table.",
+    "C++ has no a, b = b, a + b: use a temporary variable for the new value."
+   ],
+   "differences": [
+    "Python's a, b = b, a + b swaps in one line; C++ needs a temporary (or std::tie).",
+    "The counts grow like Fibonacci numbers. A long long holds them up to n = 91; Python would keep going with bigger integers."
+   ],
+   "statement": "<p>Write <code>count_ways(n)</code>. You climb <code>n</code> steps, taking 1 or 2 steps at a time. Return the number of different sequences of moves that reach the top exactly. For <code>n</code> of 0 the answer is 1 (do nothing).</p>",
+   "difficulty": "easy",
+   "starter": "long long count_ways(int n) {\n    (void)n;\n    return 0;  // replace: each count is the sum of the two before it\n}\n",
+   "solution": "long long count_ways(int n) {\n    long long a = 1, b = 1;  // ways to reach step 0 and step 1\n    for (int i = 0; i < n; ++i) {\n        const long long next = a + b;\n        a = b;\n        b = next;\n    }\n    return a;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(count_ways(0), 1LL);\n    CHECK_EQ(count_ways(1), 1LL);\n    CHECK_EQ(count_ways(2), 2LL);\n    CHECK_EQ(count_ways(3), 3LL);\n    CHECK_EQ(count_ways(5), 8LL);\n    CHECK_EQ(count_ways(30), 1346269LL);\n    return lfz::summary();\n}\n"
+  },
+  "dsa-kadane": {
+   "title": "Largest sum of a stretch",
+   "signature": "long long max_subarray(const std::vector<int>& nums)",
+   "hints": [
+    "At each value, the best stretch ending here either starts fresh at this value or extends the best stretch ending at the previous one.",
+    "Start current and best at nums[0], not at 0: with all-negative values, 0 would be wrong.",
+    "std::max needs both arguments of the same type; std::max<long long>(a, b) says which."
+   ],
+   "differences": [
+    "std::max(a, b) fails to compile when a is an int and b a long long; Python's max mixes number types freely."
+   ],
+   "statement": "<p>Write <code>max_subarray(nums)</code> for a non-empty list. Return the largest sum that any contiguous, non-empty stretch of it can have. The numbers can be negative.</p>",
+   "difficulty": "medium",
+   "starter": "#include <algorithm>\n#include <vector>\n\nlong long max_subarray(const std::vector<int>& nums) {\n    (void)nums;\n    return 0;  // replace: best sum of a stretch ending here, and best overall\n}\n",
+   "solution": "#include <algorithm>\n#include <vector>\n\nlong long max_subarray(const std::vector<int>& nums) {\n    long long current = nums[0], best = nums[0];\n    for (std::size_t i = 1; i < nums.size(); ++i) {\n        current = std::max<long long>(nums[i], current + nums[i]);\n        best = std::max(best, current);\n    }\n    return best;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(max_subarray({-2, 1, -3, 4, -1, 2, 1, -5, 4}), 6LL);\n    CHECK_EQ(max_subarray({-3, -1, -2}), -1LL);\n    CHECK_EQ(max_subarray({5}), 5LL);\n    CHECK_EQ(max_subarray({1, 2, 3}), 6LL);\n    return lfz::summary();\n}\n"
+  },
+  "dsa-max-window": {
+   "title": "Largest sum of k neighbours",
+   "signature": "std::optional<long long> max_window_sum(const std::vector<int>& nums, int k)",
+   "hints": [
+    "Sum the first k values. Then slide: add the value entering the window and subtract the one leaving it.",
+    "Check the bad cases first: k less than 1, or k larger than the number of values.",
+    "Compare k with the size as signed ints. If you compare an int with nums.size() directly, a negative k turns into a huge unsigned number and the check passes by mistake."
+   ],
+   "differences": [
+    "Comparing a signed int with an unsigned size_t converts the int: -1 becomes 18446744073709551615. Python has no unsigned integers, so this trap does not exist there.",
+    "The window sum is a long long so large inputs cannot overflow."
+   ],
+   "statement": "<p>Write <code>max_window_sum(nums, k)</code>. It returns the largest sum of any <code>k</code> consecutive values. Return <code>None</code> if <code>k</code> is less than 1 or larger than the list.</p>",
+   "difficulty": "easy",
+   "starter": "#include <algorithm>\n#include <optional>\n#include <vector>\n\nstd::optional<long long> max_window_sum(const std::vector<int>& nums, int k) {\n    (void)nums; (void)k;\n    return std::nullopt;  // replace: slide a window of k values along the vector\n}\n",
+   "solution": "#include <algorithm>\n#include <optional>\n#include <vector>\n\nstd::optional<long long> max_window_sum(const std::vector<int>& nums, int k) {\n    const int n = static_cast<int>(nums.size());\n    if (k < 1 || k > n) {\n        return std::nullopt;\n    }\n    long long window = 0;\n    for (int i = 0; i < k; ++i) window += nums[i];\n    long long best = window;\n    for (int i = k; i < n; ++i) {\n        window += nums[i] - nums[i - k];\n        best = std::max(best, window);\n    }\n    return best;\n}\n",
+   "tests": "int main() {\n    using R = std::optional<long long>;\n    CHECK_EQ(max_window_sum({2, 1, 5, 1, 3, 2}, 3), R(9));\n    CHECK_EQ(max_window_sum({1, -2, 3, 4}, 2), R(7));\n    CHECK_EQ(max_window_sum({5}, 1), R(5));\n    CHECK_EQ(max_window_sum({1, 2}, 3), R());\n    CHECK_EQ(max_window_sum({1, 2}, 0), R());\n    return lfz::summary();\n}\n"
+  },
+  "dsa-pair-sum": {
+   "title": "Pair with a given sum",
+   "signature": "std::optional<std::pair<int, int>> pair_with_sum(const std::vector<int>& nums, int target)",
+   "hints": [
+    "Walk the vector once. For each x, the partner you need is target - x.",
+    "Keep a std::unordered_map<int, int> from each value seen so far to its first position. If the partner is already in the map, you have the pair.",
+    "Look up the partner before you add x, so a value cannot pair with itself. emplace does not overwrite, so the first position is kept."
+   ],
+   "differences": [
+    "Python's dict is std::unordered_map; \"key in d\" is d.find(key) != d.end().",
+    "nums.size() is an unsigned size_t. Comparing it with a signed int gives a warning; the loop casts it once."
+   ],
+   "statement": "<p>Write <code>pair_with_sum(nums, target)</code>. Find two different positions <code>i &lt; j</code> whose values add up to <code>target</code> and return them as the tuple <code>(i, j)</code>. Return <code>None</code> if there is no such pair.</p>\n<p>If several pairs work, return the one whose <code>j</code> is smallest, and for that <code>j</code> the smallest <code>i</code>.</p>\n<p>Aim for one pass over the list.</p>",
+   "difficulty": "easy",
+   "starter": "#include <optional>\n#include <unordered_map>\n#include <utility>\n#include <vector>\n\nstd::optional<std::pair<int, int>> pair_with_sum(const std::vector<int>& nums, int target) {\n    (void)nums; (void)target;\n    return std::nullopt;  // replace: one pass with a hash map from value to first position\n}\n",
+   "solution": "#include <optional>\n#include <unordered_map>\n#include <utility>\n#include <vector>\n\nstd::optional<std::pair<int, int>> pair_with_sum(const std::vector<int>& nums, int target) {\n    std::unordered_map<int, int> seen;  // value -> first position where it appeared\n    for (int j = 0; j < static_cast<int>(nums.size()); ++j) {\n        const int x = nums[j];\n        auto it = seen.find(target - x);\n        if (it != seen.end()) {\n            return std::make_pair(it->second, j);\n        }\n        seen.emplace(x, j);  // emplace keeps the first position if x is already there\n    }\n    return std::nullopt;\n}\n",
+   "tests": "int main() {\n    using P = std::optional<std::pair<int, int>>;\n    CHECK_EQ(pair_with_sum({2, 7, 11, 15}, 9), P(std::make_pair(0, 1)));\n    CHECK_EQ(pair_with_sum({3, 2, 4}, 6), P(std::make_pair(1, 2)));\n    CHECK_EQ(pair_with_sum({3, 3}, 6), P(std::make_pair(0, 1)));\n    CHECK_EQ(pair_with_sum({1, 5, 1, 5}, 6), P(std::make_pair(0, 1)));\n    CHECK_EQ(pair_with_sum({1, 2, 3}, 7), P());\n    CHECK_EQ(pair_with_sum({4}, 8), P());\n    return lfz::summary();\n}\n"
+  },
+  "dsa-palindrome": {
+   "title": "Palindrome, ignoring punctuation",
+   "signature": "bool is_palindrome(const std::string& s)",
+   "hints": [
+    "Put one index at the start and one at the end, and move them toward each other.",
+    "Skip characters that are not letters or digits (std::isalnum), then compare lower-case versions.",
+    "Handle the empty string first: s.size() - 1 on an empty string is not -1 but a huge number, because size() is unsigned."
+   ],
+   "differences": [
+    "s.size() - 1 wraps around to a huge value when s is empty (unsigned arithmetic); in Python len(s) - 1 is simply -1.",
+    "std::isalnum and std::tolower need unsigned char values, like in the vowel exercise."
+   ],
+   "statement": "<p>Write <code>is_palindrome(s)</code>. Looking only at letters and digits, and treating upper and lower case alike, does <code>s</code> read the same in both directions?</p>",
+   "difficulty": "easy",
+   "starter": "#include <cctype>\n#include <string>\n\nbool is_palindrome(const std::string& s) {\n    (void)s;\n    return false;  // replace: two indexes moving toward each other\n}\n",
+   "solution": "#include <cctype>\n#include <string>\n\nbool is_palindrome(const std::string& s) {\n    if (s.empty()) return true;\n    std::size_t i = 0, j = s.size() - 1;\n    auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };\n    auto lower = [](char c) { return std::tolower(static_cast<unsigned char>(c)); };\n    while (i < j) {\n        if (!alnum(s[i])) ++i;\n        else if (!alnum(s[j])) --j;\n        else if (lower(s[i]) != lower(s[j])) return false;\n        else { ++i; --j; }\n    }\n    return true;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(is_palindrome(\"A man, a plan, a canal: Panama\"), true);\n    CHECK_EQ(is_palindrome(\"race a car\"), false);\n    CHECK_EQ(is_palindrome(\"\"), true);\n    CHECK_EQ(is_palindrome(\"0P\"), false);\n    return lfz::summary();\n}\n"
+  },
+  "py-celsius": {
+   "title": "Celsius to Fahrenheit",
+   "signature": "double celsius_to_fahrenheit(double c)",
+   "hints": [
+    "The whole function is one line of arithmetic: multiply, divide, add.",
+    "Write c * 9 / 5 + 32. C++ works left to right for * and /, so c * 9 happens first, then / 5, then + 32.",
+    "Watch out for 9 / 5 on its own: both are whole numbers (int), so C++ gives 1, not 1.8. Because c is a double, c * 9 is already a double and the division keeps the fraction."
+   ],
+   "differences": [
+    "In C++ the function says its types: it takes a double and returns a double.",
+    "9 / 5 is 1 in C++ (whole-number division) but 1.8 in Python. Python's / always gives a float; C++ only does when one side is a floating-point number."
+   ],
+   "statement": "<p>Write <code>celsius_to_fahrenheit(c)</code>. It returns the temperature in Fahrenheit.</p>\n<p>The formula is F = C × 9 / 5 + 32.</p>",
+   "difficulty": "easy",
+   "starter": "double celsius_to_fahrenheit(double c) {\n    (void)c;  // remove this line when you use c\n    return 0;  // replace with the formula\n}\n",
+   "solution": "double celsius_to_fahrenheit(double c) {\n    return c * 9 / 5 + 32;\n}\n",
+   "tests": "int main() {\n    CHECK_NEAR(celsius_to_fahrenheit(0), 32.0);\n    CHECK_NEAR(celsius_to_fahrenheit(100), 212.0);\n    CHECK_NEAR(celsius_to_fahrenheit(-40), -40.0);\n    return lfz::summary();\n}\n"
+  },
+  "py-even": {
+   "title": "Even or odd",
+   "signature": "bool is_even(int n)",
+   "hints": [
+    "A number is even when dividing by 2 leaves no remainder. % gives the remainder.",
+    "Compare the remainder with 0, not with 1: in C++ -3 % 2 is -1, so \"n % 2 == 1\" says -3 is not odd."
+   ],
+   "differences": [
+    "C++ % keeps the sign of the left number: -3 % 2 is -1. Python's % keeps the sign of the right number: -3 % 2 is 1. Testing \"== 0\" works in both languages.",
+    "C++ prints a bool as 1 or 0 unless you ask for true/false; Python prints True or False."
+   ],
+   "statement": "<p>Write <code>is_even(n)</code>. It returns <code>True</code> when the whole number <code>n</code> is even and <code>False</code> otherwise. Zero and negative even numbers count as even.</p>",
+   "difficulty": "easy",
+   "starter": "bool is_even(int n) {\n    (void)n;\n    return false;  // replace: true when n is even\n}\n",
+   "solution": "bool is_even(int n) {\n    return n % 2 == 0;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(is_even(4), true);\n    CHECK_EQ(is_even(7), false);\n    CHECK_EQ(is_even(0), true);\n    CHECK_EQ(is_even(-2), true);\n    CHECK_EQ(is_even(-3), false);\n    return lfz::summary();\n}\n"
+  },
+  "py-fizzbuzz": {
+   "title": "FizzBuzz",
+   "signature": "std::vector<std::string> fizzbuzz(int n)",
+   "hints": [
+    "Loop from 1 to n and push one string per number onto a std::vector<std::string>.",
+    "Check \"divisible by both\" first (i % 15 == 0); otherwise 15 would stop at \"Fizz\".",
+    "std::to_string(i) turns the number into text."
+   ],
+   "differences": [
+    "Python's str(i) is std::to_string(i) in C++.",
+    "A Python list grows with append; a std::vector grows with push_back."
+   ],
+   "statement": "<p>Write <code>fizzbuzz(n)</code>. It returns a list of <code>n</code> strings for the numbers 1 to n:</p>\n<ul><li>multiples of both 3 and 5 become <code>&quot;FizzBuzz&quot;</code></li><li>other multiples of 3 become <code>&quot;Fizz&quot;</code></li><li>other multiples of 5 become <code>&quot;Buzz&quot;</code></li><li>every other number becomes the number as a string</li></ul>",
+   "difficulty": "easy",
+   "starter": "#include <string>\n#include <vector>\n\nstd::vector<std::string> fizzbuzz(int n) {\n    (void)n;\n    return {};  // replace: one string for each number from 1 to n\n}\n",
+   "solution": "#include <string>\n#include <vector>\n\nstd::vector<std::string> fizzbuzz(int n) {\n    std::vector<std::string> out;\n    for (int i = 1; i <= n; ++i) {\n        if (i % 15 == 0) {\n            out.push_back(\"FizzBuzz\");\n        } else if (i % 3 == 0) {\n            out.push_back(\"Fizz\");\n        } else if (i % 5 == 0) {\n            out.push_back(\"Buzz\");\n        } else {\n            out.push_back(std::to_string(i));\n        }\n    }\n    return out;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(fizzbuzz(15), (std::vector<std::string>{\"1\", \"2\", \"Fizz\", \"4\", \"Buzz\", \"Fizz\", \"7\", \"8\", \"Fizz\", \"Buzz\", \"11\", \"Fizz\", \"13\", \"14\", \"FizzBuzz\"}));\n    CHECK_EQ(fizzbuzz(0), std::vector<std::string>{});\n    return lfz::summary();\n}\n"
+  },
+  "py-largest": {
+   "title": "Largest number",
+   "signature": "std::optional<int> largest(const std::vector<int>& numbers)",
+   "hints": [
+    "If the vector is empty there is no largest number: return std::nullopt.",
+    "Otherwise start with the first element as the best so far, then compare every element with it.",
+    "Start from numbers[0], not from 0: with all-negative numbers, 0 would wrongly win."
+   ],
+   "differences": [
+    "Python returns None for \"no answer\". In C++ the return type std::optional<int> says \"an int, or nothing\"; std::nullopt is the nothing.",
+    "const std::vector<int>& passes the vector by reference without copying it, and const promises not to change it. Python always passes a reference to the same list."
+   ],
+   "statement": "<p>Write <code>largest(numbers)</code>. It returns the largest number in the list, or <code>None</code> for an empty list.</p>\n<p>Do not use the built-in <code>max</code>. Walk the list yourself.</p>",
+   "difficulty": "easy",
+   "starter": "#include <optional>\n#include <vector>\n\nstd::optional<int> largest(const std::vector<int>& numbers) {\n    (void)numbers;\n    return std::nullopt;  // replace: walk the vector and keep the biggest so far\n}\n",
+   "solution": "#include <optional>\n#include <vector>\n\nstd::optional<int> largest(const std::vector<int>& numbers) {\n    if (numbers.empty()) {\n        return std::nullopt;\n    }\n    int best = numbers[0];\n    for (int x : numbers) {\n        if (x > best) {\n            best = x;\n        }\n    }\n    return best;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(largest({3, 9, 2}), std::optional<int>(9));\n    CHECK_EQ(largest({5}), std::optional<int>(5));\n    CHECK_EQ(largest({-7, -2, -9}), std::optional<int>(-2));\n    CHECK_EQ(largest({}), std::optional<int>());\n    return lfz::summary();\n}\n"
+  },
+  "py-reverse": {
+   "title": "Reverse a string",
+   "signature": "std::string reverse_text(std::string s)",
+   "hints": [
+    "s is your own copy (it was passed by value), so you may change it and return it.",
+    "Swap the first and last characters, then move both ends inward, until they meet. Or use std::reverse(s.begin(), s.end()) from <algorithm>."
+   ],
+   "differences": [
+    "The parameter std::string s is a copy, so reversing it does not change the caller's string. Python strings cannot be changed at all; s[::-1] builds a new one.",
+    "A std::string holds bytes. Reversing bytes breaks letters that take several bytes in UTF-8 (such as é or ಅ); Python reverses whole characters. These tests use plain ASCII."
+   ],
+   "statement": "<p>Write <code>reverse_text(s)</code>. It returns the string written backwards.</p>",
+   "difficulty": "easy",
+   "starter": "#include <algorithm>\n#include <string>\n\nstd::string reverse_text(std::string s) {\n    return s;  // replace: return s written backwards\n}\n",
+   "solution": "#include <algorithm>\n#include <string>\n\nstd::string reverse_text(std::string s) {\n    std::reverse(s.begin(), s.end());\n    return s;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(reverse_text(\"abc\"), std::string(\"cba\"));\n    CHECK_EQ(reverse_text(\"a b\"), std::string(\"b a\"));\n    CHECK_EQ(reverse_text(\"\"), std::string(\"\"));\n    return lfz::summary();\n}\n"
+  },
+  "py-sumto": {
+   "title": "Sum from 1 to n",
+   "signature": "long long sum_to(int n)",
+   "hints": [
+    "Start a running total at 0, then add each i from 1 to n in a for loop.",
+    "for (int i = 1; i <= n; ++i) runs zero times when n is 0 or negative, so the total stays 0.",
+    "The last test is 5,000,050,000, more than an int can hold (about 2.1 billion). Keep the total in a long long."
+   ],
+   "differences": [
+    "Python integers grow as large as needed. A C++ int has a fixed size (usually 32 bits, up to 2,147,483,647); going past it is undefined behaviour, so the total uses long long (64 bits).",
+    "C++ has no range(): the for loop spells out the start, the condition and the step."
+   ],
+   "statement": "<p>Write <code>sum_to(n)</code>. It returns 1 + 2 + ... + n. For <code>n</code> of 0 or less it returns 0.</p>\n<p>Use a loop. Do not use the built-in <code>sum</code>.</p>",
+   "difficulty": "easy",
+   "starter": "long long sum_to(int n) {\n    (void)n;\n    return 0;  // replace: add 1 + 2 + ... + n with a loop\n}\n",
+   "solution": "long long sum_to(int n) {\n    long long total = 0;\n    for (int i = 1; i <= n; ++i) {\n        total += i;\n    }\n    return total;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(sum_to(4), 10LL);\n    CHECK_EQ(sum_to(1), 1LL);\n    CHECK_EQ(sum_to(100), 5050LL);\n    CHECK_EQ(sum_to(0), 0LL);\n    CHECK_EQ(sum_to(-5), 0LL);\n    CHECK_EQ(sum_to(100000), 5000050000LL);  // too big for a 32-bit int\n    return lfz::summary();\n}\n"
+  },
+  "py-vowels": {
+   "title": "Count the vowels",
+   "signature": "int count_vowels(const std::string& s)",
+   "hints": [
+    "Loop over the characters with for (char ch : s) and count the ones that are vowels.",
+    "Make each character lower case first with std::tolower so A and a both count.",
+    "Pass std::tolower an unsigned char: std::tolower(static_cast<unsigned char>(ch)). A plain char can be negative, which std::tolower does not allow."
+   ],
+   "differences": [
+    "Python's \"ch in 'aeiou'\" becomes a few == comparisons, or std::string(\"aeiou\").find(c) != std::string::npos.",
+    "std::tolower comes from <cctype> and needs a non-negative value, hence the cast to unsigned char."
+   ],
+   "statement": "<p>Write <code>count_vowels(s)</code>. It returns how many of the characters in <code>s</code> are vowels (a, e, i, o, u). Upper and lower case both count.</p>",
+   "difficulty": "easy",
+   "starter": "#include <cctype>\n#include <string>\n\nint count_vowels(const std::string& s) {\n    (void)s;\n    return 0;  // replace: count a, e, i, o, u in either case\n}\n",
+   "solution": "#include <cctype>\n#include <string>\n\nint count_vowels(const std::string& s) {\n    int n = 0;\n    for (char ch : s) {\n        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));\n        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') {\n            ++n;\n        }\n    }\n    return n;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(count_vowels(\"Hello World\"), 3);\n    CHECK_EQ(count_vowels(\"AEIOU\"), 5);\n    CHECK_EQ(count_vowels(\"xyz\"), 0);\n    CHECK_EQ(count_vowels(\"\"), 0);\n    return lfz::summary();\n}\n"
+  },
+  "py-words": {
+   "title": "Split into words",
+   "signature": "std::vector<std::string> split_words(const std::string& text)",
+   "hints": [
+    "std::istringstream in(text); then while (in >> w) gives one whitespace-separated piece at a time.",
+    "Lower-case each piece, then find the first and last characters that are not punctuation with find_first_not_of and find_last_not_of.",
+    "If find_first_not_of returns std::string::npos, the piece was all punctuation: skip it."
+   ],
+   "differences": [
+    "Python's split() and strip(chars) are a stream read (>>) and find_first_not_of / find_last_not_of with substr in C++.",
+    "std::string::npos is the \"not found\" value, a very large unsigned number, not -1."
+   ],
+   "statement": "<p>Write <code>split_words(text)</code>. It returns a list of lower-case words.</p>\n<ul><li>split on whitespace</li><li>remove these characters from the start and end of each word: <code>. , ! ? ; : &quot; &#x27; ( )</code></li><li>leave characters inside a word alone, so <code>it&#x27;s</code> stays <code>it&#x27;s</code></li><li>drop anything that ends up empty</li></ul>",
+   "difficulty": "medium",
+   "starter": "#include <cctype>\n#include <sstream>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> split_words(const std::string& text) {\n    (void)text;\n    return {};  // replace: lower-case words with punctuation trimmed from both ends\n}\n",
+   "solution": "#include <cctype>\n#include <sstream>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> split_words(const std::string& text) {\n    const std::string trim = \".,!?;:\\\"'()\";\n    std::vector<std::string> out;\n    std::istringstream in(text);\n    std::string w;\n    while (in >> w) {  // >> splits on any whitespace: spaces, tabs, new lines\n        for (char& ch : w) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));\n        const auto first = w.find_first_not_of(trim);\n        if (first == std::string::npos) continue;  // nothing left after trimming\n        const auto last = w.find_last_not_of(trim);\n        out.push_back(w.substr(first, last - first + 1));\n    }\n    return out;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(split_words(\"Hello, world! It's (really) fine.\"), (std::vector<std::string>{\"hello\", \"world\", \"it's\", \"really\", \"fine\"}));\n    CHECK_EQ(split_words(\"  one\\ttwo\\nthree  \"), (std::vector<std::string>{\"one\", \"two\", \"three\"}));\n    CHECK_EQ(split_words(\" ... \\\"?\\\" \"), std::vector<std::string>{});\n    CHECK_EQ(split_words(\"\"), std::vector<std::string>{});\n    return lfz::summary();\n}\n"
+  }
+ },
+ "lessons": {
+  "py-01": {
+   "outcome": "Store values in variables, do arithmetic with whole and decimal numbers, and write a function that returns a result.",
+   "intro": "<p>A <b>variable</b> is a named box for a value. In C++ every variable has a <b>type</b> that you write when you create it: <code>int</code> for whole numbers, <code>double</code> for numbers with a decimal point, <code>std::string</code> for text and <code>bool</code> for true or false. The type decides what the value can be and how arithmetic behaves.</p><p>A C++ program starts in <code>main</code>. <code>std::cout &lt;&lt;</code> prints values; <code>\"\\n\"</code> ends the line.</p>",
+   "examples": [
+    {
+     "file": "1-values.cpp",
+     "title": "Values and their types",
+     "explain": "By default a bool prints as 1 or 0; std::boolalpha makes it print true or false.",
+     "code": "#include <iostream>\n#include <string>\n\nint main() {\n    double temperature = 21.5;  // a double: a number with a decimal point\n    int count = 3;              // an int: a whole number\n    std::string name = \"Asha\";  // text\n    bool ready = true;          // true or false\n    std::cout << temperature << \" \" << count << \" \" << name << \" \" << ready << \"\\n\";\n    std::cout << std::boolalpha << ready << \"\\n\";  // print bools as words\n}\n",
+     "output": "21.5 3 Asha 1\ntrue\n"
+    },
+    {
+     "file": "2-arithmetic.cpp",
+     "title": "Arithmetic, and the one surprise: whole-number division",
+     "explain": "When both sides of / are int, C++ throws the fraction away. Make one side a double (2.0) to keep it. % is the remainder.",
+     "code": "#include <iostream>\n\nint main() {\n    std::cout << 7 + 2 << \" \" << 7 - 2 << \" \" << 7 * 2 << \"\\n\";\n    std::cout << 7 / 2 << \" \" << 7 % 2 << \"\\n\";    // both sides are int: the fraction is dropped\n    std::cout << 7 / 2.0 << \"\\n\";                  // one side is a double: 3.5\n    std::cout << -7 / 2 << \" \" << -7 % 2 << \"\\n\";  // int division rounds toward zero\n}\n",
+     "output": "9 5 14\n3 1\n3.5\n-3 -1\n"
+    },
+    {
+     "file": "3-function.cpp",
+     "title": "A function returns its result",
+     "explain": "The first int says what the function returns; the two in brackets are its inputs. return hands the result back. A function declared to return int must return one: forgetting is a bug the compiler warns about with -Wall.",
+     "code": "#include <iostream>\n\nint area(int width, int height) {\n    return width * height;\n}\n\nint main() {\n    std::cout << area(3, 4) << \"\\n\";\n}\n",
+     "output": "12\n"
+    }
+   ],
+   "differences": [
+    "Python works out types for you; C++ needs them written (int, double, std::string, bool).",
+    "7 / 2 is 3 in C++ and 3.5 in Python. Python's // is C++'s / on two ints, except for negatives: Python rounds down (-7 // 2 is -4), C++ rounds toward zero (-7 / 2 is -3).",
+    "An int has a fixed size (usually up to 2,147,483,647). Python integers never overflow."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What do these three lines print? Decide first, then compile and run them.",
+    "explain": "Python prints 3.0 for 9 / 3, because Python's / always gives a decimal. C++ prints 3: both sides are int.",
+    "code": "#include <iostream>\n\nint main() {\n    std::cout << 9 / 3 << \"\\n\";\n    std::cout << 9 / 2 << \" \" << 9 % 2 << \"\\n\";\n    std::cout << 2 + 3 * 4 << \"\\n\";\n}\n",
+    "output": "3\n4 1\n14\n"
+   }
+  },
+  "py-02": {
+   "outcome": "Make decisions with if / else if / else and repeat work with for and while loops.",
+   "intro": "<p>A <b>condition</b> is an expression that is true or false, written in round brackets after <code>if</code> or <code>while</code>. The code to run goes inside curly braces <code>{ }</code>. C++ uses the braces, not the indentation, to decide what belongs to the if or the loop; indent anyway so people can read it.</p><p>A <b>for</b> loop has three parts: where to start, when to keep going, and what to do after each pass.</p>",
+   "examples": [
+    {
+     "file": "1-if.cpp",
+     "title": "Choosing with if",
+     "explain": "Python's elif is else if in C++.",
+     "code": "#include <iostream>\n#include <string>\n\nstd::string sign(int n) {\n    if (n > 0) {\n        return \"positive\";\n    } else if (n < 0) {\n        return \"negative\";\n    }\n    return \"zero\";\n}\n\nint main() {\n    std::cout << sign(5) << \" \" << sign(-2) << \" \" << sign(0) << \"\\n\";\n}\n",
+     "output": "positive negative zero\n"
+    },
+    {
+     "file": "2-loops.cpp",
+     "title": "Counting with for, repeating with while",
+     "explain": "for (int i = 1; i < 5; ++i) is Python's for i in range(1, 5). ++i adds one to i. The while loop runs until its condition is false: 20, 10, 5, 16, 8, 4, 2, 1 is seven steps.",
+     "code": "#include <iostream>\n#include <string>\n\nint main() {\n    int total = 0;\n    for (int i = 1; i < 5; ++i) {  // i takes 1, 2, 3, 4\n        total = total + i;\n    }\n    std::cout << total << \"\\n\";\n\n    for (char ch : std::string(\"cat\")) {  // one character at a time\n        std::cout << ch << \"\\n\";\n    }\n\n    int n = 20, steps = 0;\n    while (n > 1) {  // halve even numbers, otherwise 3n + 1\n        if (n % 2 == 0) {\n            n = n / 2;\n        } else {\n            n = 3 * n + 1;\n        }\n        ++steps;\n    }\n    std::cout << steps << \"\\n\";\n}\n",
+     "output": "10\nc\na\nt\n7\n"
+    }
+   ],
+   "differences": [
+    "Python uses indentation to group lines; C++ uses { } (indentation is only for readers).",
+    "Python's elif is else if; and / or / not are &&, || and ! in C++.",
+    "range(a, b) has no direct C++ twin: write the start, the condition and the step in the for loop."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "How many lines does this print, and what are they?",
+    "explain": "The loop stops before i reaches 3, like range(3) in Python.",
+    "code": "#include <iostream>\n\nint main() {\n    for (int i = 0; i < 3; ++i) {\n        if (i % 2 == 0) {\n            std::cout << i << \" even\\n\";\n        } else {\n            std::cout << i << \" odd\\n\";\n        }\n    }\n}\n",
+    "output": "0 even\n1 odd\n2 even\n"
+   }
+  },
+  "py-03": {
+   "outcome": "Read characters from a string, take parts of it, change its case and search it.",
+   "intro": "<p>A <code>std::string</code> is a sequence of characters, numbered from 0. <code>s[0]</code> is the first character and <code>s.size()</code> is how many there are. Unlike Python strings, a C++ string can be changed in place.</p>",
+   "examples": [
+    {
+     "file": "1-strings.cpp",
+     "title": "Indexing, parts, case and search",
+     "explain": "substr takes a start and a length, not a start and an end like Python's s[0:5]. find returns a position, or std::string::npos when the text is not there.",
+     "code": "#include <cctype>\n#include <iostream>\n#include <string>\n\nint main() {\n    std::string s = \"tokenizer\";\n    std::cout << s.size() << \" \" << s[0] << \" \" << s.back() << \"\\n\";\n    std::cout << s.substr(0, 5) << \"\\n\";  // start at 0, take 5 characters\n\n    std::string word = \"Python\";\n    std::string lower = word;  // a copy: changing lower does not change word\n    for (char& c : lower) {    // & means: the real character, so we can change it\n        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));\n    }\n    std::string backwards(word.rbegin(), word.rend());\n    std::cout << lower << \" \" << word << \" \" << backwards << \"\\n\";\n\n    std::cout << std::boolalpha << (s.find(\"ken\") != std::string::npos) << \"\\n\";\n}\n",
+     "output": "9 t r\ntoken\npython Python nohtyP\ntrue\n"
+    }
+   ],
+   "differences": [
+    "s.substr(start, length) versus Python's s[start:end].",
+    "std::string can be changed in place (s[0] = 'b'); Python strings are immutable.",
+    "Assigning one std::string to another copies it. Assigning a Python list copies only the reference: both names share one list.",
+    "A std::string stores bytes, so letters such as é take two positions. Python strings count characters."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What does this print?",
+    "explain": "b = a makes a separate copy in C++, so changing b leaves a alone. (Python strings cannot be changed at all.)",
+    "code": "#include <iostream>\n#include <string>\n\nint main() {\n    std::string a = \"cat\";\n    std::string b = a;\n    b[0] = 'b';\n    std::cout << a << \" \" << b << \"\\n\";\n}\n",
+    "output": "cat bat\n"
+   }
+  }
+ },
+ "coverage": {
+  "exercises": {
+   "py-celsius": {
+    "title": "Celsius to Fahrenheit",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-even": {
+    "title": "Even or odd",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-sumto": {
+    "title": "Sum from 1 to n",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-largest": {
+    "title": "Largest number",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-fizzbuzz": {
+    "title": "FizzBuzz",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-reverse": {
+    "title": "Reverse a string",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-vowels": {
+    "title": "Count the vowels",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-readtext": {
+    "title": "Read a text file",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-countchars": {
+    "title": "Count characters",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-topn": {
+    "title": "Most frequent items",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-words": {
+    "title": "Split into words",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "py-vocab": {
+    "title": "Build a vocabulary",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-tokenizer": {
+    "title": "A character tokenizer",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-pairs": {
+    "title": "Training pairs",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-split": {
+    "title": "Train and validation split",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-bigrams": {
+    "title": "Count bigrams",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-probs": {
+    "title": "Counts to probabilities",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "py-sample": {
+    "title": "Sample from a distribution",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Depends on Python's own random-number sequence; a C++ version needs a different test contract (pass the random number in)."
+   },
+   "py-generate": {
+    "title": "Generate a sequence",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Builds on py-sample's random sequence; same reason."
+   },
+   "py-loss": {
+    "title": "Average loss",
+    "set": "python",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-duplicate": {
+    "title": "Contains a duplicate",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-anagram": {
+    "title": "Anagrams",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-pair-sum": {
+    "title": "Pair with a given sum",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-missing-number": {
+    "title": "The missing number",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-range-sum": {
+    "title": "Range sums in constant time",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-top-k": {
+    "title": "Most frequent values",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-longest-run": {
+    "title": "Longest run of consecutive numbers",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-subarray-sum": {
+    "title": "Count subarrays with a given sum",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-palindrome": {
+    "title": "Palindrome, ignoring punctuation",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-sorted-pair": {
+    "title": "Pair with a given sum in a sorted list",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-move-zeros": {
+    "title": "Move zeros to the end",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-stock": {
+    "title": "Best day to buy and sell",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-sorted-squares": {
+    "title": "Squares of a sorted list",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-three-sum": {
+    "title": "Three numbers that sum to zero",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-max-window": {
+    "title": "Largest sum of k neighbours",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-longest-unique": {
+    "title": "Longest stretch without a repeated character",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-min-subarray-len": {
+    "title": "Shortest stretch reaching a total",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-brackets": {
+    "title": "Balanced brackets",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-rpn": {
+    "title": "Evaluate reverse Polish notation",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-min-stack": {
+    "title": "A stack that knows its minimum",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-queue-stacks": {
+    "title": "A queue made of two stacks",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-next-greater": {
+    "title": "Next greater value",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-binary-search": {
+    "title": "Binary search",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-lower-bound": {
+    "title": "First position at least x",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-int-sqrt": {
+    "title": "Whole-number square root",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-single-number": {
+    "title": "The number that appears once",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-count-bits": {
+    "title": "Count the one-bits",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-merge-sort": {
+    "title": "Merge sort",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-quick-sort": {
+    "title": "Quicksort",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-subsets": {
+    "title": "All subsets",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-permutations": {
+    "title": "All orderings",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-reverse-list": {
+    "title": "Reverse a linked list",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-middle-node": {
+    "title": "Middle of a linked list",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-has-cycle": {
+    "title": "Does the list loop?",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-merge-lists": {
+    "title": "Merge two sorted lists",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-climb": {
+    "title": "Ways to climb stairs",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-kadane": {
+    "title": "Largest sum of a stretch",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": "checked example, run on your computer"
+   },
+   "dsa-coins": {
+    "title": "Fewest coins",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-tree-depth": {
+    "title": "Depth of a binary tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-invert-tree": {
+    "title": "Mirror a binary tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-level-order": {
+    "title": "A tree, level by level",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-diameter": {
+    "title": "Longest path in a tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-bst-insert": {
+    "title": "Insert into and search a binary search tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-bst-valid": {
+    "title": "Is it a binary search tree?",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-bst-kth": {
+    "title": "The k-th smallest value in a search tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-kth-largest": {
+    "title": "The k-th largest value",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-k-closest": {
+    "title": "The k closest points",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-islands": {
+    "title": "Count the islands",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-shortest-path": {
+    "title": "Fewest steps between two nodes",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-course-schedule": {
+    "title": "Can every course be taken?",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-cheapest-flight": {
+    "title": "Cheapest route with limited stops",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-mst": {
+    "title": "Minimum spanning tree",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "dsa-floyd": {
+    "title": "Shortest paths between every pair",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "mat-csr": {
+    "title": "Storing a sparse matrix",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "mat-csr-matvec": {
+    "title": "Multiplying with a sparse matrix",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "mat-circulant": {
+    "title": "A circulant matrix without the matrix",
+    "set": "dsa",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "C++ version not written yet."
+   },
+   "gen-softmax": {
+    "title": "Softmax with a temperature",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-topk-topp": {
+    "title": "Top-k and top-p sampling",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-beam": {
+    "title": "Greedy decoding against beam search",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-rmsnorm": {
+    "title": "RMSNorm against LayerNorm",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-rope": {
+    "title": "Rotary position embeddings",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-gqa": {
+    "title": "KV cache size and grouped-query attention",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-kv-cache": {
+    "title": "Attention with a KV cache",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-quant": {
+    "title": "Quantising weights to 8 bits",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-speculative": {
+    "title": "Speculative decoding",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-chunk": {
+    "title": "Cutting documents into chunks",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-cosine": {
+    "title": "Dense retrieval: cosine similarity",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-bm25": {
+    "title": "Keyword retrieval: BM25",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-rrf": {
+    "title": "Hybrid search: reciprocal rank fusion",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-mmr": {
+    "title": "Diverse results: maximal marginal relevance",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-pack": {
+    "title": "Packing a context: budget and order",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-recall-mrr": {
+    "title": "Recall@k and mean reciprocal rank",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-qa-f1": {
+    "title": "Exact match and token F1",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-ndcg": {
+    "title": "Graded relevance: nDCG@k",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-sft-loss": {
+    "title": "The fine-tuning loss, with the prompt masked",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-lora": {
+    "title": "LoRA: a low-rank update",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-reward": {
+    "title": "Reward models: the Bradley-Terry loss",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-dpo": {
+    "title": "Direct preference optimisation",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-tool-call": {
+    "title": "Checking a tool call before running it",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-cost": {
+    "title": "What a request costs",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-agent-loop": {
+    "title": "An agent loop with a step limit",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-rate-limit": {
+    "title": "A token-bucket rate limiter",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-cache": {
+    "title": "A response cache for an LLM app",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "gen-stream": {
+    "title": "Reading a streamed answer",
+    "set": "gen",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Generative-AI exercises use Python libraries and model APIs; kept in Python."
+   },
+   "sql-filter": {
+    "title": "Filter and sort",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-group": {
+    "title": "Totals per category",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-having": {
+    "title": "Groups that pass a test",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-case": {
+    "title": "Buckets with CASE",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-nulls": {
+    "title": "Missing values",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-left-join": {
+    "title": "Customers and their accounts",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-anti-join": {
+    "title": "Customers who never transacted",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-self-join": {
+    "title": "Pairs in the same city",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-second": {
+    "title": "The second-highest value",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-top-n": {
+    "title": "Top two per customer",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-running": {
+    "title": "A running balance",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-lag": {
+    "title": "Month-over-month change",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-dedupe": {
+    "title": "Duplicates to remove",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-outliers": {
+    "title": "Unusually large debits",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-streak": {
+    "title": "Three days in a row",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "sql-retention": {
+    "title": "Retention by signup month",
+    "set": "sql",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "SQL stays SQL: the query is the same whichever language calls it."
+   },
+   "ds-bayes": {
+    "title": "A fraud alert and Bayes' rule",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-expected": {
+    "title": "Expected value and variance",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-binomial": {
+    "title": "At least k out of n",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-ci-mean": {
+    "title": "A confidence interval for a mean",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-z-test": {
+    "title": "A p-value from a z-score",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-bootstrap": {
+    "title": "A bootstrap interval for the median",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-permutation": {
+    "title": "A permutation test",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-ab-test": {
+    "title": "Two conversion rates: the z-test",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-sample-size": {
+    "title": "How many users does a test need?",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-srm": {
+    "title": "Sample ratio mismatch",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-holm": {
+    "title": "Many metrics at once: Holm's correction",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-kfold": {
+    "title": "K-fold cross-validation, by hand",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-impute": {
+    "title": "Missing values, learned from training data",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-stratified": {
+    "title": "Stratified folds",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-scaler-leak": {
+    "title": "Scaling without leakage",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-target-encoding": {
+    "title": "Target encoding without leakage",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-auc": {
+    "title": "ROC-AUC from ranks",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-logloss": {
+    "title": "Log loss and the Brier score",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-threshold": {
+    "title": "Choosing a threshold by cost",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "ds-woe": {
+    "title": "Weight of evidence and information value",
+    "set": "ds",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Statistics exercises use Python's numeric tools; kept in Python."
+   },
+   "sys-amdahl": {
+    "title": "Amdahl's law",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "sys-blocks": {
+    "title": "Sharing a loop among threads",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "sys-cache": {
+    "title": "A direct-mapped cache",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "sys-traverse": {
+    "title": "Row order against column order",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-index": {
+    "title": "Which element is mine?",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-saxpy": {
+    "title": "A first kernel: a times x plus y",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-transpose": {
+    "title": "Two dimensions: transpose",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-blur": {
+    "title": "Reading neighbours: a blur",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-matmul": {
+    "title": "One thread per output: matrix product",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-reduce": {
+    "title": "A sum without a shared total",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "gpu-scan": {
+    "title": "Running totals in log n rounds",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "mr-wordcount": {
+    "title": "Word count",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "mr-mean": {
+    "title": "A mean that survives a combiner",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "mpi-tree": {
+    "title": "Who sends to whom in a tree sum",
+    "set": "sys",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Systems exercises are written in Python for now; a deliberate C++ systems branch is future work."
+   },
+   "num-bisection": {
+    "title": "Bisection",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-newton": {
+    "title": "Newton's method",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-diff": {
+    "title": "Slopes from function values",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-trapezoid": {
+    "title": "The trapezoidal rule",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-simpson": {
+    "title": "Simpson's rule",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-lagrange": {
+    "title": "The polynomial through given points",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-backsub": {
+    "title": "Back substitution",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-gauss": {
+    "title": "Gaussian elimination with pivoting",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-lu": {
+    "title": "LU factorisation",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-jacobi": {
+    "title": "Jacobi iteration",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "num-seidel": {
+    "title": "Gauss-Seidel iteration",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "sto-step": {
+    "title": "A chain after n steps",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "sto-stationary": {
+    "title": "The stationary distribution",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "sto-mm1": {
+    "title": "A single-server queue",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "sto-pagerank": {
+    "title": "PageRank",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "sto-topsv": {
+    "title": "The best-fit direction",
+    "set": "num",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Numerical exercises use NumPy; a C++ version would teach a different library, so they stay in Python for now."
+   },
+   "de-safe-number": {
+    "title": "A number that cannot crash the pipeline",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-profile-columns": {
+    "title": "Profile before you transform",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-orphans": {
+    "title": "Children without a parent",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-fd-violation": {
+    "title": "A dependency the data breaks",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-fanout": {
+    "title": "Join after you aggregate",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-dedupe-first": {
+    "title": "One row per key, the first one loaded",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-core-load": {
+    "title": "From raw text to a typed core table",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-spark-lazy": {
+    "title": "Late deliveries, the lazy way",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-spark-shuffle": {
+    "title": "The shuffle, by hand",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-row-reasons": {
+    "title": "Every reason a row is rejected",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-dedupe-keep-first": {
+    "title": "Duplicates and conflicting keys",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-orphans": {
+    "title": "Order lines without a parent",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-scd2-versions": {
+    "title": "Slowly changing dimension, type 2",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-star-join": {
+    "title": "Query a star schema",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-point-in-time": {
+    "title": "The version valid at the time",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-precision-recall": {
+    "title": "How good is a quality check?",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-reconcile": {
+    "title": "A reconciliation gate",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-mom-growth": {
+    "title": "Month over month growth",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-pareto": {
+    "title": "The categories that make 80% of revenue",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-repeat-rate": {
+    "title": "How many customers come back?",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-skewed-tasks": {
+    "title": "Find the straggler tasks",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-join-strategy": {
+    "title": "Broadcast or sort-merge?",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-sql-index": {
+    "title": "Make the lookups use an index",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-dag-order": {
+    "title": "A run order for the DAG",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-dag-downstream": {
+    "title": "What a failed gate stops",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-kafka-partition": {
+    "title": "Keys, partitions and order",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-watermark-late": {
+    "title": "A watermark decides what is too late",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   },
+   "de-idempotent-upsert": {
+    "title": "Exactly-once results from at-least-once input",
+    "set": "de",
+    "python": "runs in the browser",
+    "cpp": null,
+    "reason": "Data-engineering exercises use Python and PySpark; kept in Python."
+   }
+  },
+  "lessons": {
+   "gen-01": {
+    "python": true,
+    "cpp": false
+   },
+   "gen-02": {
+    "python": true,
+    "cpp": false
+   },
+   "gen-03": {
+    "python": true,
+    "cpp": false
+   },
+   "gen-04": {
+    "python": true,
+    "cpp": false
+   },
+   "py-01": {
+    "python": true,
+    "cpp": true
+   },
+   "py-02": {
+    "python": true,
+    "cpp": true
+   },
+   "py-03": {
+    "python": true,
+    "cpp": true
+   },
+   "py-04": {
+    "python": true,
+    "cpp": false
+   },
+   "py-05": {
+    "python": true,
+    "cpp": false
+   },
+   "py-06": {
+    "python": true,
+    "cpp": false
+   },
+   "py-07": {
+    "python": true,
+    "cpp": false
+   },
+   "py-08": {
+    "python": true,
+    "cpp": false
+   },
+   "s1-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s2-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s3-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s3-02": {
+    "python": true,
+    "cpp": false
+   },
+   "s4-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s5-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s6-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s7-01": {
+    "python": true,
+    "cpp": false
+   },
+   "s8-01": {
+    "python": true,
+    "cpp": false
+   },
+   "sys-01": {
+    "python": true,
+    "cpp": false
+   },
+   "sys-02": {
+    "python": true,
+    "cpp": false
+   },
+   "sys-03": {
+    "python": true,
+    "cpp": false
+   },
+   "de-00": {
+    "python": true,
+    "cpp": false
+   },
+   "de-01": {
+    "python": true,
+    "cpp": false
+   },
+   "de-02": {
+    "python": true,
+    "cpp": false
+   },
+   "de-03": {
+    "python": true,
+    "cpp": false
+   },
+   "de-04": {
+    "python": true,
+    "cpp": false
+   },
+   "de-05": {
+    "python": true,
+    "cpp": false
+   },
+   "de-06": {
+    "python": true,
+    "cpp": false
+   },
+   "de-07": {
+    "python": true,
+    "cpp": false
+   },
+   "de-08": {
+    "python": true,
+    "cpp": false
+   },
+   "de-09": {
+    "python": true,
+    "cpp": false
+   },
+   "de-10": {
+    "python": true,
+    "cpp": false
+   },
+   "de-11": {
+    "python": true,
+    "cpp": false
+   },
+   "de-12": {
+    "python": true,
+    "cpp": false
+   },
+   "de-13": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-01": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-02": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-03": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-04": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-05": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-06": {
+    "python": true,
+    "cpp": false
+   },
+   "rp-07": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-01": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-02": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-03": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-04": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-05": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-06": {
+    "python": true,
+    "cpp": false
+   },
+   "flp-07": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-01": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-02": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-03": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-04": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-05": {
+    "python": true,
+    "cpp": false
+   },
+   "gp-06": {
+    "python": true,
+    "cpp": false
+   }
+  }
+ }
+}

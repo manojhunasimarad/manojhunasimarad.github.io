@@ -1,0 +1,13 @@
+{
+ "title": "Celsius to Fahrenheit",
+ "signature": "double celsius_to_fahrenheit(double c)",
+ "hints": [
+  "The whole function is one line of arithmetic: multiply, divide, add.",
+  "Write c * 9 / 5 + 32. C++ works left to right for * and /, so c * 9 happens first, then / 5, then + 32.",
+  "Watch out for 9 / 5 on its own: both are whole numbers (int), so C++ gives 1, not 1.8. Because c is a double, c * 9 is already a double and the division keeps the fraction."
+ ],
+ "differences": [
+  "In C++ the function says its types: it takes a double and returns a double.",
+  "9 / 5 is 1 in C++ (whole-number division) but 1.8 in Python. Python's / always gives a float; C++ only does when one side is a floating-point number."
+ ]
+}

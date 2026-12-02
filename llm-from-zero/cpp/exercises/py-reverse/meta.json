@@ -1,0 +1,12 @@
+{
+ "title": "Reverse a string",
+ "signature": "std::string reverse_text(std::string s)",
+ "hints": [
+  "s is your own copy (it was passed by value), so you may change it and return it.",
+  "Swap the first and last characters, then move both ends inward, until they meet. Or use std::reverse(s.begin(), s.end()) from <algorithm>."
+ ],
+ "differences": [
+  "The parameter std::string s is a copy, so reversing it does not change the caller's string. Python strings cannot be changed at all; s[::-1] builds a new one.",
+  "A std::string holds bytes. Reversing bytes breaks letters that take several bytes in UTF-8 (such as é or ಅ); Python reverses whole characters. These tests use plain ASCII."
+ ]
+}

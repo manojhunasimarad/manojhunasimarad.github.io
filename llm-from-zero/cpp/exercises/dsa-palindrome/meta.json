@@ -1,0 +1,13 @@
+{
+ "title": "Palindrome, ignoring punctuation",
+ "signature": "bool is_palindrome(const std::string& s)",
+ "hints": [
+  "Put one index at the start and one at the end, and move them toward each other.",
+  "Skip characters that are not letters or digits (std::isalnum), then compare lower-case versions.",
+  "Handle the empty string first: s.size() - 1 on an empty string is not -1 but a huge number, because size() is unsigned."
+ ],
+ "differences": [
+  "s.size() - 1 wraps around to a huge value when s is empty (unsigned arithmetic); in Python len(s) - 1 is simply -1.",
+  "std::isalnum and std::tolower need unsigned char values, like in the vowel exercise."
+ ]
+}

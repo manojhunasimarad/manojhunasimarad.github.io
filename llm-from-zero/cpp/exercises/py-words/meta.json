@@ -1,0 +1,13 @@
+{
+ "title": "Split into words",
+ "signature": "std::vector<std::string> split_words(const std::string& text)",
+ "hints": [
+  "std::istringstream in(text); then while (in >> w) gives one whitespace-separated piece at a time.",
+  "Lower-case each piece, then find the first and last characters that are not punctuation with find_first_not_of and find_last_not_of.",
+  "If find_first_not_of returns std::string::npos, the piece was all punctuation: skip it."
+ ],
+ "differences": [
+  "Python's split() and strip(chars) are a stream read (>>) and find_first_not_of / find_last_not_of with substr in C++.",
+  "std::string::npos is the \"not found\" value, a very large unsigned number, not -1."
+ ]
+}

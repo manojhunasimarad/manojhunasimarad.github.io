@@ -1,0 +1,23 @@
+{
+ "outcome": "Read characters from a string, take parts of it, change its case and search it.",
+ "intro": "<p>A <code>std::string</code> is a sequence of characters, numbered from 0. <code>s[0]</code> is the first character and <code>s.size()</code> is how many there are. Unlike Python strings, a C++ string can be changed in place.</p>",
+ "examples": [
+  {
+   "file": "1-strings.cpp",
+   "title": "Indexing, parts, case and search",
+   "explain": "substr takes a start and a length, not a start and an end like Python's s[0:5]. find returns a position, or std::string::npos when the text is not there."
+  }
+ ],
+ "differences": [
+  "s.substr(start, length) versus Python's s[start:end].",
+  "std::string can be changed in place (s[0] = 'b'); Python strings are immutable.",
+  "Assigning one std::string to another copies it. Assigning a Python list copies only the reference: both names share one list.",
+  "A std::string stores bytes, so letters such as é take two positions. Python strings count characters."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "What does this print?",
+  "explain": "b = a makes a separate copy in C++, so changing b leaves a alone. (Python strings cannot be changed at all.)"
+ }
+}

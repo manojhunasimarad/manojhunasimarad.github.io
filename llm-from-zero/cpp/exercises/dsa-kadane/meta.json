@@ -1,0 +1,12 @@
+{
+ "title": "Largest sum of a stretch",
+ "signature": "long long max_subarray(const std::vector<int>& nums)",
+ "hints": [
+  "At each value, the best stretch ending here either starts fresh at this value or extends the best stretch ending at the previous one.",
+  "Start current and best at nums[0], not at 0: with all-negative values, 0 would be wrong.",
+  "std::max needs both arguments of the same type; std::max<long long>(a, b) says which."
+ ],
+ "differences": [
+  "std::max(a, b) fails to compile when a is an int and b a long long; Python's max mixes number types freely."
+ ]
+}

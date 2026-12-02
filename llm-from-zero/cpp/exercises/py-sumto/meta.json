@@ -1,0 +1,13 @@
+{
+ "title": "Sum from 1 to n",
+ "signature": "long long sum_to(int n)",
+ "hints": [
+  "Start a running total at 0, then add each i from 1 to n in a for loop.",
+  "for (int i = 1; i <= n; ++i) runs zero times when n is 0 or negative, so the total stays 0.",
+  "The last test is 5,000,050,000, more than an int can hold (about 2.1 billion). Keep the total in a long long."
+ ],
+ "differences": [
+  "Python integers grow as large as needed. A C++ int has a fixed size (usually 32 bits, up to 2,147,483,647); going past it is undefined behaviour, so the total uses long long (64 bits).",
+  "C++ has no range(): the for loop spells out the start, the condition and the step."
+ ]
+}

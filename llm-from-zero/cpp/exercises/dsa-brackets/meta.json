@@ -1,0 +1,13 @@
+{
+ "title": "Balanced brackets",
+ "signature": "bool balanced(const std::string& s)",
+ "hints": [
+  "Push every opening bracket onto a std::stack<char>.",
+  "On a closing bracket, the top of the stack must be its partner. If the stack is empty or the top is wrong, the string is not balanced.",
+  "At the end the stack must be empty: unclosed openers mean not balanced."
+ ],
+ "differences": [
+  "std::stack splits Python's pop() in two: top() reads the last item and pop() removes it without returning it.",
+  "Calling top() or pop() on an empty std::stack is undefined behaviour (Python raises an IndexError), so check empty() first."
+ ]
+}

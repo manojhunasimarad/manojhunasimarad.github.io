@@ -1,0 +1,13 @@
+{
+ "title": "Largest sum of k neighbours",
+ "signature": "std::optional<long long> max_window_sum(const std::vector<int>& nums, int k)",
+ "hints": [
+  "Sum the first k values. Then slide: add the value entering the window and subtract the one leaving it.",
+  "Check the bad cases first: k less than 1, or k larger than the number of values.",
+  "Compare k with the size as signed ints. If you compare an int with nums.size() directly, a negative k turns into a huge unsigned number and the check passes by mistake."
+ ],
+ "differences": [
+  "Comparing a signed int with an unsigned size_t converts the int: -1 becomes 18446744073709551615. Python has no unsigned integers, so this trap does not exist there.",
+  "The window sum is a long long so large inputs cannot overflow."
+ ]
+}

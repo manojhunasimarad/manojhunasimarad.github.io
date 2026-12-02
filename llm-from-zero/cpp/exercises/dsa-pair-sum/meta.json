@@ -1,0 +1,13 @@
+{
+ "title": "Pair with a given sum",
+ "signature": "std::optional<std::pair<int, int>> pair_with_sum(const std::vector<int>& nums, int target)",
+ "hints": [
+  "Walk the vector once. For each x, the partner you need is target - x.",
+  "Keep a std::unordered_map<int, int> from each value seen so far to its first position. If the partner is already in the map, you have the pair.",
+  "Look up the partner before you add x, so a value cannot pair with itself. emplace does not overwrite, so the first position is kept."
+ ],
+ "differences": [
+  "Python's dict is std::unordered_map; \"key in d\" is d.find(key) != d.end().",
+  "nums.size() is an unsigned size_t. Comparing it with a signed int gives a warning; the loop casts it once."
+ ]
+}
