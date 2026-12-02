@@ -1,6 +1,7 @@
 import {emptyState,validateGraph,mergeLearning,plan,trackNodes,missing,demonstrated,saveEvidence,reviewTopic,logSession,activity,dayKey} from './learning-engine.mjs';
 import {goalProgress,progressInputs} from './journey-core.mjs';
 import {budgetPlan} from './clock-core.mjs';
+import {START_KEY,LANG_KEY,beginnerNow,needsStart,continueTarget,nextLesson,startRoute,startChoiceHTML,readLang,GOAL_OUTCOMES} from './start.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),key='lfz-learning-v1';
 const emit=name=>{try{globalThis.dispatchEvent?.(new Event(name));}catch{}};
@@ -22,8 +23,26 @@ export async function createLearning({notice,download,items,listen}) {
   const cards=nodes=>nodes.map(n=>`<article class="lesson-card"><div class="topline"><span class="meta">${esc(n.group)} · ~${n.hours} h</span>${badge(n.id)}</div><h3>${link(n.id)}</h3><p>${esc(n.summary)}</p><p><strong>${missing(n,state).length?'Build foundations:':'Ready to explore:'}</strong> ${missing(n,state).map(link).join(', ')||'No outstanding prerequisites on this path.'}</p><a class="button" href="#topic/${n.id}">Open topic & practice →</a></article>`).join('');
   // The next topic is the same "Now" the progress bar shows: topics marked known on the ETL page or
   // tested out of with exercises count too, not only the ones demonstrated here.
-  function nowTopic(p){try{const get=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};const keys=(()=>{try{return Object.keys(localStorage);}catch{return [];}})();const g=goalProgress(graph,state.settings.track,progressInputs(get,keys,state));return g.now?byId.get(g.now.id):g.total&&!g.now?null:p.next;}catch{return p.next;}}
-  function today(){
+  // A learner who chose "I'm new to programming" starts with Python until its exercises are solved, even though
+  // shorter standalone topics (Git) sort first on the shared path.
+  function beginnerFirst(){return beginnerNow(lget,graph,{demonstrated:demonstrated(state,'python')});}
+  function nowTopic(p){const b=beginnerFirst();if(b)return b;try{const get=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};const keys=(()=>{try{return Object.keys(localStorage);}catch{return [];}})();const g=goalProgress(graph,state.settings.track,progressInputs(get,keys,state));return g.now?byId.get(g.now.id):g.total&&!g.now?null:p.next;}catch{return p.next;}}
+  const lget=k=>{try{return localStorage.getItem(k);}catch{return null;}},lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+  const lessonMap=new Map(items.filter(x=>!x.text).map(x=>[x.id,x]));
+  // First visit: a short start choice instead of an automatic tour (audit B03). "today?start" shows it again.
+  function startChoice(){
+    $('#screen').innerHTML=startChoiceHTML({tracks:graph.tracks,lang:readLang(lget)});
+    const chosenLang=()=>document.querySelector('input[name="sc-lang"]:checked')?.value||'python';
+    const save=(route,track)=>{lset(LANG_KEY,chosenLang());lset(START_KEY,{route,lang:chosenLang(),at:Date.now()});emit('lfz-lang');
+      if(track&&track!==state.settings.track){const settings={...state.settings,track,updated:Date.now()};if(commit({...state,settings}))graphTrack=track;}};
+    document.querySelectorAll('input[name="sc-lang"]').forEach(r=>r.onchange=()=>{lset(LANG_KEY,chosenLang());emit('lfz-lang');});
+    document.querySelectorAll('[data-start-route]').forEach(b=>b.onclick=e=>{const route=b.dataset.startRoute,r=startRoute(route);
+      if(route==='coder'){const g=$('#sc-goals');g.hidden=!g.hidden;b.setAttribute('aria-expanded',String(!g.hidden));if(!g.hidden)g.querySelector('button')?.focus();return;}
+      e.preventDefault();save(route,r.track);location.hash=r.go;});
+    document.querySelectorAll('[data-start-goal]').forEach(b=>b.onclick=()=>{save('coder',b.dataset.startGoal);location.hash='#today';today();});
+  }
+  function today(forceStart=false){
+    if(forceStart||needsStart(lget,state)){startChoice();return;}
     const p=plan(graph,state),a=activity(state),next=nowTopic(p),track=graph.tracks.find(t=>t.id===state.settings.track),project=graph.projects.find(x=>x.needs.every(id=>demonstrated(state,id))&&state.projects[x.id]?.status!=='demonstrated');
     const due=p.due[0],isEtl=state.settings.track==='etl',when=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
     const heroTitle=due?due.title:next?.title||'Your chosen path is demonstrated';
@@ -36,30 +55,42 @@ export async function createLearning({notice,download,items,listen}) {
     const breaks=timer.rounds>1?`<p class="small muted">Your ${p.minutes}-minute budget: ${timer.rounds} rounds of ${timer.work} min with ${timer.rest}-min break${timer.rounds>2?'s':''} between them. The parts below share the ${work} working minutes.</p>`:'';
     const session=`${due?`<article><span class="step-label">RECALL · ${review} MIN</span><h3>${link(due.id)}</h3><p>Close your notes. Explain the idea, then check it.</p></article>`:''}${next?`<article><span class="step-label">LEARN · ${learnMins} MIN</span><h3>${link(next.id)}</h3><p>Read the short explanation and one linked lesson. Stop at your time limit.</p></article><article><span class="step-label">USE · ${buildMins} MIN</span><h3>Make one small thing</h3><p>${esc(next.project)}</p></article>`:`<article><span class="step-label">CONSOLIDATE</span><h3>Explain or extend an artifact</h3><p>Review a past project, write a regression test or explore another path.</p></article>`}`+breaks;
     const topicOptions=(()=>{const mine=new Set(p.nodes.map(n=>n.id)),opt=n=>`<option value="${n.id}" ${n.id===next?.id?'selected':''}>${esc(n.title)}</option>`;return `<optgroup label="${esc(track.title)}">${p.nodes.map(opt).join('')}</optgroup><optgroup label="Other topics">${graph.nodes.filter(n=>!mine.has(n.id)).map(opt).join('')}</optgroup>`;})();
-    $('#screen').innerHTML=`<div class="td">
-    <header class="td-head"><div><p class="eyebrow">TODAY · ${esc(when.toUpperCase())}</p><h1>${due?'Recall first, then build':'One next step'}</h1><p class="intro">${esc(track.title)} · ${p.minutes}-minute plan · ${state.settings.weeklyDays} days a week</p></div>
-      <div class="td-head-act"><button type="button" class="button" data-open-daily>Daily start</button><a class="button" href="#clock">Study clock</a></div></header>
+    // Today, short (audit D02/Phase 2): one next thing, what it achieves, how long, where you are, at most one review prompt.
+    const solved=(()=>{try{return JSON.parse(lget('lfz-solved-v1'))?.ids||{};}catch{return {};}})();
+    const cont=continueTarget(lget),nl=next?nextLesson(next,lessonMap,solved):null;
+    const goalNodes=p.nodes.length,goalDone=p.done,pct=goalNodes?Math.round(100*goalDone/goalNodes):0;
+    const nlHref=nl?`#lesson/${nl.id}`:next?`#topic/${next.id}`:'#projects';
+    const leadTitle=cont?cont.label:nl?nl.title:heroTitle;
+    const leadKicker=cont?'CONTINUE WHERE YOU LEFT OFF':nl?`NEXT · LESSON ${nl.n} OF ${nl.of} IN ${esc(next.title.toUpperCase())}`:due?'DUE FOR RECALL':'YOUR GOAL';
+    const leadHref=cont?cont.to.replace(/^s:/,'').replace(/^p:/,'index.html'):nlHref;
+    const leadText=cont?`You were here last${cont.section?' ('+esc(cont.section)+')':''}.`+(nl&&nl.title!==cont.label?` Next after it: ${esc(nl.title)}.`:''):nl?esc(next.outcome.replace(/^Demonstrate:\s*/,'You will be able to: ')):esc(heroText);
+    const timeLine=nl?`Reading about ${nl.minutes||5} min${nl.exercises.length?` · then ${nl.exercises.length===1?'one small exercise':nl.exercises.length+' small exercises'}, a few minutes each`:''}`:`About ${p.minutes} minutes`;
+    $('#screen').innerHTML=`<div class="td td-simple">
+    <header class="td-head"><div><p class="eyebrow">TODAY · ${esc(when.toUpperCase())}</p><h1>${cont?'Pick up where you left off':'Your next step'}</h1></div></header>
+    <section class="hero daily-hero td-hero"><p class="eyebrow">${leadKicker}</p><h2>${esc(leadTitle)}</h2><p>${leadText}</p>
+      <p class="td-time small">${esc(timeLine)}</p>
+      <div class="hero-actions"><a class="button primary" href="${esc(leadHref)}">${cont?'Continue':'Start the lesson'} →</a>${due||next?startBtn.replace('class="primary"','class="secondary"').replace(/<a class="button" href="#[^"]*">Start without a timer<\/a>/,''):''}</div></section>
+    <section class="td-progress" aria-label="Progress on your goal"><p><b>${esc(track.title)}</b> · ${goalDone} of ${goalNodes} topics done <a href="#progress">See progress</a> · <a href="#today?start">Change goal or language</a></p><div class="td-bar" role="img" aria-label="${pct}% of topics on this goal demonstrated"><i style="width:${pct}%"></i></div></section>
+    ${due?`<section class="td-review"><p><b>Quick review:</b> ${esc(due.title)} is ready for a ${review||5}-minute recall from memory. <a href="#topic/${due.id}?review">Review now</a></p></section>`:''}
+    <details class="td-more"><summary>Plan details: today's session, log, this week and settings</summary>
     <div class="td-grid"><div class="td-main">
-      <section class="hero daily-hero td-hero"><p class="eyebrow">${due?'DUE FOR RECALL':'YOUR NEXT STEP · '+esc(track.title.toUpperCase())}</p><h2>${esc(heroTitle)}</h2><p>${esc(heroText)}</p>
-        <div class="hero-actions">${startBtn}<a class="button" href="#roadmap">Why this one</a></div>
-        <p class="small muted timer-hint">The timer starts when the page opens. Unsure whether now is the time? Press <b>What now?</b> at the top.</p></section>
       <div class="section-head"><h2>Your session</h2><a href="#quiz">Quick quiz →</a></div><div class="session-grid">${session}</div>
-      ${isEtl?`<section class="panel td-build"><div class="section-head"><h2>Build: the ETL step guide</h2><a href="#etl">All steps →</a></div><div data-journey="build"></div></section>`:`<a class="etl-cta" href="#etl"><span><b>ETL step guide</b><small>Commands, expected output and boxes to tick for each step of your pipeline.</small></span><span class="go">Open →</span></a>`}
+      ${isEtl?`<section class="panel td-build"><div class="section-head"><h2>Build: the ETL step guide</h2><a href="#etl">All steps →</a></div><div data-journey="build"></div></section>`:''}
       <section class="panel td-log"><h2>Log what you did</h2><p class="muted">One line is enough: what you did, and where you pick up next time. ${a.minutes} minutes logged in the last 7 days.</p><form id="log-session"><div class="td-log-row"><label class="fields">Topic<select id="session-topic">${topicOptions}</select></label><label class="fields td-mins">Minutes<input id="actual-minutes" type="number" min="1" max="180" value="${p.minutes}" required></label></div><label class="fields">What did you do?<input id="session-note" type="text" minlength="10" maxlength="1000" placeholder="Wrote a word counter and tested empty input" required></label><button class="primary">Log completed study</button></form></section>
     </div>
     <aside class="td-side">
       <section class="panel"><h2>Today's five steps</h2><div data-journey="today"></div></section>
       <section class="panel"><h2>Your goal</h2><div data-journey="goal"></div></section>
       <section class="panel td-week"><h2>This week</h2><div class="week-strip">${a.week.map(d=>`<span class="${a.days.has(d)?'active':''}" title="${d}: ${a.days.has(d)?'study logged':'no session'}">${['S','M','T','W','T','F','S'][new Date(d+'T12:00:00').getDay()]}<i aria-hidden="true">${a.days.has(d)?'●':'·'}</i></span>`).join('')}</div>
-        <p class="td-stats"><span><b>${a.activeDays}</b>/${state.settings.weeklyDays} days</span><span><b>${a.streak}</b> day streak</span><span><b>${p.due.length}</b> recall due</span><span><b>${p.done}</b>/${p.nodes.length} demonstrated</span></p>
-        <p class="small muted">A missed day is a chance to restart; your evidence stays.</p></section>
-      <details class="panel td-settings"><summary>Change goal or time</summary><div class="daily-controls"><label>Your goal<select id="goal">${graph.tracks.map(t=>`<option value="${t.id}" ${t.id===state.settings.track?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label><label>Time on a study day<select id="daily-minutes">${[10,20,40,60].map(n=>`<option ${n===state.settings.minutes?'selected':''} value="${n}">${n} minutes</option>`).join('')}</select></label><label>Study days a week<select id="weekly-days">${[1,2,3,4,5,6,7].map(n=>`<option ${n===state.settings.weeklyDays?'selected':''}>${n}</option>`).join('')}</select></label></div></details>
-      <section class="panel td-links"><h2>Shortcuts</h2><ul><li><a href="index.html#/etl/check">ETL quick check: skip what you know</a></li><li><a href="index.html#/etl?goal=whole">ETL topics in order</a></li><li><a href="#library">Learn &amp; listen</a> · <a href="${audioHref}">Android audio</a></li><li><a href="#projects">${project?esc(project.title):'Project briefs'}</a></li></ul></section>
-    </aside></div></div>`;
+        <p class="td-stats"><span><b>${a.activeDays}</b>/${state.settings.weeklyDays} days</span><span><b>${p.due.length}</b> recall due</span><span><b>${p.done}</b>/${p.nodes.length} demonstrated</span></p></section>
+      <section class="panel td-settings"><h2>Goal and time</h2><div class="daily-controls"><label>Your goal<select id="goal">${graph.tracks.map(t=>`<option value="${t.id}" ${t.id===state.settings.track?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label><label>Time on a study day<select id="daily-minutes">${[10,20,40,60].map(n=>`<option ${n===state.settings.minutes?'selected':''} value="${n}">${n} minutes</option>`).join('')}</select></label><label>Study days a week<select id="weekly-days">${[1,2,3,4,5,6,7].map(n=>`<option ${n===state.settings.weeklyDays?'selected':''}>${n}</option>`).join('')}</select></label></div><p class="small muted">${esc(GOAL_OUTCOMES[state.settings.track]||'')}</p>
+        <p class="small"><button type="button" class="linkish" data-open-daily>Open the daily start</button> · <a href="#clock">Study clock (optional timetable)</a></p></section>
+      ${isEtl?`<section class="panel td-links"><h2>ETL shortcuts</h2><ul><li><a href="index.html#/etl/check">ETL quick check: skip what you know</a></li><li><a href="index.html#/etl?goal=whole">ETL topics in order</a></li><li><a href="#etl">ETL step guide</a></li></ul></section>`:''}
+    </aside></div></details></div>`;
     $('[data-open-daily]').onclick=()=>window.lfzCoach?.open(0);
     emit('lfz-progress');
     for(const selector of ['#goal','#daily-minutes','#weekly-days'])$(selector).onchange=()=>{const settings={track:$('#goal').value,minutes:Number($('#daily-minutes').value),weeklyDays:Number($('#weekly-days').value),updated:Date.now()};if(commit({...state,settings})){graphTrack=settings.track;today();notice('Your plan has been updated.');}};
-    try{const pre=JSON.parse(localStorage.getItem('lfz-log-prefill'));localStorage.removeItem('lfz-log-prefill');if(pre&&Date.now()-pre.at<3*3600e3){if(pre.topic&&byId.has(pre.topic))$('#session-topic').value=pre.topic;$('#actual-minutes').value=pre.minutes;const f=$('#log-session');f.classList.add('prefilled');$('#session-note').placeholder=`What did you do in "${pre.title}"? Where do you pick up next time?`;setTimeout(()=>{f.scrollIntoView({block:'center'});$('#session-note').focus({preventScroll:true});},120);f.querySelector('button.primary').insertAdjacentHTML('beforebegin','<p class="small"><b>Your timed session is filled in.</b> Add one line, then press Log completed study.</p>');}}catch{}
+    try{const pre=JSON.parse(localStorage.getItem('lfz-log-prefill'));localStorage.removeItem('lfz-log-prefill');if(pre&&Date.now()-pre.at<3*3600e3){if(pre.topic&&byId.has(pre.topic))$('#session-topic').value=pre.topic;$('#actual-minutes').value=pre.minutes;const f=$('#log-session');f.closest('details')?.setAttribute('open','');f.classList.add('prefilled');$('#session-note').placeholder=`What did you do in "${pre.title}"? Where do you pick up next time?`;setTimeout(()=>{f.scrollIntoView({block:'center'});$('#session-note').focus({preventScroll:true});},120);f.querySelector('button.primary').insertAdjacentHTML('beforebegin','<p class="small"><b>Your timed session is filled in.</b> Add one line, then press Log completed study.</p>');}}catch{}
     $('#log-session').onsubmit=e=>{e.preventDefault();try{if(commit(logSession(state,{id:crypto.randomUUID(),topic:$('#session-topic').value,minutes:Number($('#actual-minutes').value),note:$('#session-note').value}))){today();notice('Study logged. Page views and listening never add study time automatically.');}}catch(err){notice(err.message);}};
   }
   function topic(id,review=false){
@@ -106,5 +137,5 @@ export async function createLearning({notice,download,items,listen}) {
     $('#learning-export').onclick=()=>download('lfz-learning-'+dayKey()+'.json',JSON.stringify(state,null,2));
     $('#learning-import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>5000000)throw Error('Learning backups must be under 5 MB.');if(commit(mergeLearning(state,JSON.parse(await f.text()),graph))){progress();notice('Learning plan merged. Newer records win; repeated imports do not duplicate sessions.');}}catch(err){notice(err.message);}};
   }
-  return {quizHistory(){return Object.values(state.quizAttempts||{}).sort((a,b)=>b.updated-a.updated);}, topicTitle(id){return byId.get(id)?.title||id;}, saveQuiz(id,result){return commit({...state,quizAttempts:{...state.quizAttempts,[id]:result}});}, render(hash){if(hash.startsWith('topic/')){const [id,query]=hash.slice(6).split('?');topic(id,query==='review');return true;}const view={today,roadmap,projects,progress}[hash];if(view){view();return true;}return false;},documents(){return graph.nodes.map(n=>({id:'topic-'+n.id,title:n.title,text:n.summary+' '+n.question+' '+n.answer+' Practice: '+n.project,url:'studio.html#topic/'+n.id})).concat(graph.nodes.filter(n=>state.topics[n.id]?.evidence).map(n=>({id:'evidence-'+n.id,title:'Your evidence: '+n.title,text:state.topics[n.id].answer+' '+state.topics[n.id].evidence,url:'studio.html#topic/'+n.id})));}};
+  return {quizHistory(){return Object.values(state.quizAttempts||{}).sort((a,b)=>b.updated-a.updated);}, topicTitle(id){return byId.get(id)?.title||id;}, saveQuiz(id,result){return commit({...state,quizAttempts:{...state.quizAttempts,[id]:result}});}, render(hash){if(hash==='today?start'){today(true);return true;}if(hash.startsWith('topic/')){const [id,query]=hash.slice(6).split('?');topic(id,query==='review');return true;}const view={today,roadmap,projects,progress}[hash];if(view){view();return true;}return false;},documents(){return graph.nodes.map(n=>({id:'topic-'+n.id,title:n.title,text:n.summary+' '+n.question+' '+n.answer+' Practice: '+n.project,url:'studio.html#topic/'+n.id})).concat(graph.nodes.filter(n=>state.topics[n.id]?.evidence).map(n=>({id:'evidence-'+n.id,title:'Your evidence: '+n.title,text:state.topics[n.id].answer+' '+state.topics[n.id].evidence,url:'studio.html#topic/'+n.id})));}};
 }

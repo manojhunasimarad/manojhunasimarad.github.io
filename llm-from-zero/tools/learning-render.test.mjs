@@ -10,10 +10,10 @@ test('Every learning route renders all 75 topic connections, unknown-topic fallb
   const screen={innerHTML:''},sink={};
   try{
     globalThis.fetch=async()=>({ok:true,json:async()=>graph});
-    globalThis.localStorage={getItem:()=>null};
+    globalThis.localStorage={getItem:k=>k==='lfz-start-v1'?JSON.stringify({route:'coder',at:1}):null};   // past the first-visit start choice
     globalThis.document={querySelector:s=>s==='#screen'?screen:sink,querySelectorAll:()=>[]};
     const ui=await createLearning({notice:()=>{},download:()=>{},listen:()=>{},items:[...studio.episodes,...course.lessons]});
-    for(const route of ['today','roadmap','projects','progress',...graph.nodes.map(n=>'topic/'+n.id),...graph.nodes.map(n=>'topic/'+n.id+'?review')]){assert.equal(ui.render(route),true,route);assert(screen.innerHTML.includes('<h1>'),route);assert(!screen.innerHTML.includes('undefined'),route);}
+    for(const route of ['today','roadmap','projects','progress',...graph.nodes.map(n=>'topic/'+n.id),...graph.nodes.map(n=>'topic/'+n.id+'?review')]){assert.equal(ui.render(route),true,route);assert(/<h1[ >]/.test(screen.innerHTML),route);assert(!screen.innerHTML.includes('undefined'),route);}
     ui.render('topic/missing');assert(screen.innerHTML.includes('Topic not found'));
     assert.equal(ui.render('library'),false);assert.equal(ui.documents().length,75);
     ui.render('topic/python');assert(screen.innerHTML.includes('#topic/text'));assert(screen.innerHTML.includes('#topic/probability'));
@@ -28,7 +28,7 @@ test('Today and topic Start buttons start exactly the plan they describe, for ev
   const screen={innerHTML:''},sink={};
   try{
     for(const minutes of BUDGETS)for(const withDue of [false,true]){
-      const base=emptyState(),store={'lfz-learning-v1':JSON.stringify({...base,settings:{track:'apps',minutes,weeklyDays:5,updated:5},topics:withDue?{python:{status:'learning',due:'2000-01-01',step:0,updated:5,answer:'x',evidence:'y'}}:{}})};
+      const base=emptyState(),store={'lfz-start-v1':JSON.stringify({route:'coder',at:1}),'lfz-learning-v1':JSON.stringify({...base,settings:{track:'apps',minutes,weeklyDays:5,updated:5},topics:withDue?{python:{status:'learning',due:'2000-01-01',step:0,updated:5,answer:'x',evidence:'y'}}:{}})};
       globalThis.fetch=async()=>({ok:true,json:async()=>graph});
       globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];},key:()=>null,length:0};
       globalThis.document={querySelector:s=>s==='#screen'?screen:sink,querySelectorAll:()=>[]};
@@ -43,8 +43,31 @@ test('Today and topic Start buttons start exactly the plan they describe, for ev
         if(route==='today'||route==='topic/python')assert.deepEqual(p.plan,budgetPlan(minutes).plan,`${route} @${minutes}`);
         assert(!/2 × 25 min|25-min round/.test(screen.innerHTML),`${route} @${minutes}: no hard-coded 25-minute promise`);
       }
-      ui.render('today');assert(/Start without a timer/.test(screen.innerHTML),'starting without a timer stays available');
+      ui.render('today');assert(/class="button primary" href="#(lesson|topic)\/[^"]+">Start the lesson →/.test(screen.innerHTML),'starting without a timer stays the main action');
       assert.equal(/RECALL · \d+ MIN/.test(screen.innerHTML),withDue,'the due-recall state is really exercised');
     }
+  }finally{Object.assign(globalThis,originals);}
+});
+
+// Audit B03: no automatic tour; a first visit gets a short start choice that leads straight to a lesson.
+test('first visit shows the start choice; after a choice, Today shows one concrete next lesson',async()=>{
+  const originals={fetch:globalThis.fetch,document:globalThis.document,localStorage:globalThis.localStorage};
+  const screen={innerHTML:''},sink={},store={};
+  try{
+    globalThis.fetch=async()=>({ok:true,json:async()=>graph});
+    globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+    globalThis.document={querySelector:s=>s==='#screen'?screen:sink,querySelectorAll:()=>[]};
+    const ui=await createLearning({notice:()=>{},download:()=>{},listen:()=>{},items:[...studio.episodes,...course.lessons]});
+    ui.render('today');
+    assert.match(screen.innerHTML,/I'm new to programming/);
+    assert.match(screen.innerHTML,/data-start-route="beginner"/);
+    assert.match(screen.innerHTML,/name="sc-lang" value="cpp"/);
+    assert.doesNotMatch(screen.innerHTML,/Docker|token|sync your|ETL quick check/i,'no setup before the first lesson');
+    store['lfz-start-v1']=JSON.stringify({route:'beginner',lang:'python',at:1});
+    ui.render('today');
+    assert.match(screen.innerHTML,/LESSON 1 OF \d+ IN PYTHON ESSENTIALS/);
+    assert.match(screen.innerHTML,/href="#lesson\/py-01">Start the lesson/);
+    assert.match(screen.innerHTML,/<details class="td-more">/,'plan details are optional');
+    ui.render('today?start');assert.match(screen.innerHTML,/I'm new to programming/,'the start choice can be reopened');
   }finally{Object.assign(globalThis,originals);}
 });

@@ -102,6 +102,7 @@ self.LFZ_CONFIG = {
   "self.mjs",
   "self-core.mjs",
   "clock-core.mjs",
+  "start.mjs",
   "clock.mjs",
   "coach-core.mjs",
   "coach.mjs",

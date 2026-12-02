@@ -117,6 +117,7 @@ dialog.sh-palette::backdrop { background: rgba(10, 14, 20, .5); }
 .sh-pal-keys { border: 0; background: none; color: var(--accent); text-decoration: underline; font: inherit; padding: 0; cursor: pointer; min-height: 24px; }
 .skip { position: absolute; left: 8px; top: -100px; z-index: 200; padding: 12px 16px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 2px solid var(--accent); }
 .skip:focus { top: 8px; }
+label[data-file-button]:focus-visible, label:has(+ input[type="file"].visually-hidden:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sh-pal-box { width: min(640px, 100%); min-width: 0; max-height: 76vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.35); overflow: hidden; }
 .sh-pal-in { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
@@ -688,3 +689,36 @@ body[data-page="studio"] aside.td-side, body[data-page="studio"] aside.eg-aside 
 .me-marks label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .me-error { color: var(--recall); font-weight: 600; }
 .eg-ftbox { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+
+/* ---------- the way in: start choice and a short Today (audit B03, Phase 2) ---------- */
+.start-choice { max-width: 46rem; }
+.start-choice h1 { margin: 6px 0 10px; }
+.start-choice .intro { max-width: 62ch; }
+.sc-lang { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; margin: 18px 0; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.sc-lang legend { font-weight: 700; padding: 0 6px; }
+.sc-lang label { display: flex; align-items: baseline; gap: 8px; min-height: 32px; }
+.sc-lang small { color: var(--muted); }
+.sc-routes { display: grid; gap: 10px; }
+.sc-route { display: grid; gap: 4px; text-align: left; justify-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; min-height: 56px; font: inherit; cursor: pointer; }
+.sc-route b { font-size: 17px; }
+.sc-route span { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.sc-route.primary { border: 2px solid var(--accent); background: var(--accent-soft); }
+.sc-route.primary b, .sc-route.primary span { color: var(--ink); }
+.sc-route:hover, .sc-route:focus-visible { border-color: var(--accent); }
+.sc-goals { margin-top: 18px; }
+.sc-goals ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.sc-goal { display: grid; gap: 3px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.sc-goal span { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.td-simple { max-width: 52rem; }
+.td-simple .td-hero { display: block; }
+.td-simple .td-hero p { max-width: 65ch; }
+.td-time { color: var(--muted); margin-top: 8px !important; }
+.td-progress { margin: 18px 0 8px; }
+.td-progress p { margin: 0 0 8px; }
+.td-bar { height: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.td-bar i { display: block; height: 100%; background: var(--done); }
+.td-review { margin: 14px 0; padding: 12px 16px; border-left: 4px solid var(--recall); background: var(--recall-soft); border-radius: 0 10px 10px 0; }
+.td-review p { margin: 0; }
+.td-more { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 10px; }
+.td-more > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.linkish { border: 0; background: none; padding: 0; min-height: 24px; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; }

@@ -1,4 +1,5 @@
 import { studyDay } from './clock-core.mjs';
+import { beginnerNow } from './start.mjs';
 // The progress bar under the header, on every page: how far along your goal you are, the topic to
 // work on now, and today's five steps (plan, learn, use, recall, log) ticking themselves as you work.
 // Tap it for the daily start. It also fills the progress panels on Today, Progress and the ETL guide
@@ -25,6 +26,8 @@ export function snapshot(now = new Date()) {
   const track = learning.settings?.track || 'apps';
   const solvedState = read(SOLVED_KEY, null);
   const goal = goalProgress(graph, track, progressInputs(k => read(k, null), Object.keys(localStorage), learning));
+  // Same "now" as Today for a beginner (start.mjs): Python first.
+  try { const b = beginnerNow(k => localStorage.getItem(k), graph); if (b && goal.now?.id !== b.id && !(goal.known || []).some(k => k.id === b.id)) goal.now = { id: b.id, title: b.title, hours: b.hours, group: b.group, practice: b.practice || [], checkpoint: b.checkpoint || null }; } catch {}
   const ticks = read(GUIDE_KEY, null) || emptyGuide();
   const build = guide ? guideProgress(guide, ticks) : null;
   const day = studyDay(now), today = todayState(read(TODAY_KEY, null), day);
