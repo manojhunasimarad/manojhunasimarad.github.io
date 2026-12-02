@@ -785,6 +785,10 @@ figure.out pre { background: var(--surface-2); border: 1px dashed var(--line-str
 .res-facts { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
 
 /* ===== Review pass, Dec 2026: lessons as steps, Run buttons, calmer chrome ===== */
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("vendor/fonts/AtkinsonHyperlegibleNext.woff") format("woff"); font-weight: 200 800; font-style: normal; font-display: swap; }
+:root { --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { font-family: var(--font-body); font-size: 16px; }
+h1, h2, h3 { font-family: var(--font-body); }
 .sh-bottom { grid-template-columns: repeat(5, 1fr) !important; }
 .sh-bottom a { font-size: 12px !important; min-height: 44px; }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; min-height: 0; }

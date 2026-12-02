@@ -1,6 +1,6 @@
 // Written by build_web.py. Read by the page (boot.js) and by the offline worker (sw.js).
 self.LFZ_CONFIG = {
- "build": "5.3.0-review-20261202",
+ "build": "5.3.0-review-20261202b",
  "version": "5.3.0",
  "pyodideVersion": "0.29.4",
  "pyodideUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/",
@@ -175,6 +175,7 @@ self.LFZ_CONFIG = {
   "code-run.mjs",
   "lesson-steps.mjs",
   "cpp-worker.js",
-  "py-snippet-worker.js"
+  "py-snippet-worker.js",
+  "vendor/fonts/AtkinsonHyperlegibleNext.woff"
  ]
 };

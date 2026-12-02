@@ -1,10 +1,10 @@
-<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.apps-back{color:var(--muted);font-size:12.5px;text-decoration:none;padding:6px 8px;border-radius:6px;white-space:nowrap}.apps-back:hover,.apps-back:focus-visible{text-decoration:underline;color:inherit}
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("/day/fonts/AtkinsonHyperlegibleNext.woff") format("woff");font-weight:200 800;font-style:normal;font-display:swap}
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.apps-back{color:var(--muted);font-size:12.5px;text-decoration:none;padding:6px 8px;border-radius:6px;white-space:nowrap}.apps-back:hover,.apps-back:focus-visible{text-decoration:underline;color:inherit}
+@media (pointer:coarse){.seg button{min-height:40px;min-width:44px;padding:8px 12px;font-size:14px}.apps-back{display:inline-block;padding:8px 2px}.btn.sm{min-height:40px;padding-left:14px;padding-right:14px}.modepill{min-height:40px}}
 </style></head><body>
 <title>Dalal Dojo · Trading desk (paper)</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
 /* Layout: a trading desk. Watchlist rail | chart + market depth | coach rail, with the order blotter under the chart. */
 :root{
@@ -14,9 +14,9 @@
   --buy:#1f5fdc; --buy-soft:#e4ecfc; --sell:#d6431f; --sell-soft:#fce7e1; --on-trade:#ffffff;
   --up:#0d8a53; --down:#cc3340; --up-soft:#dff3ea; --down-soft:#fbe4e6;
   --focus:#1f5fdc; --scrim:rgba(15,22,32,.38); --shadow:0 18px 50px rgba(18,28,40,.18);
-  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
-  --f-ui:"Figtree","Segoe UI",system-ui,-apple-system,sans-serif;
-  --f-num:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --f-display:"Atkinson Hyperlegible Next","Segoe UI",system-ui,sans-serif;
+  --f-ui:"Atkinson Hyperlegible Next","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-num:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
   --r:6px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -308,7 +308,7 @@ input,select,textarea{font:inherit;color:inherit}
     <section class="panel watch" aria-label="Watchlist">
       <div class="wl-head"><input id="wlSearch" type="search" placeholder="Filter, e.g. bank" aria-label="Filter watchlist" autocomplete="off"></div>
       <ul class="wl" id="wl" role="listbox" aria-label="Instruments"></ul>
-      <div class="wl-foot" id="wlFoot">Press B or S to trade the selected stock.</div>
+      <div class="wl-foot" id="wlFoot"></div>
     </section>
 
     <section class="panel center" aria-label="Chart and market depth">
@@ -1539,7 +1539,7 @@ function renderTop() {
   $('#rankLv').textContent = ri + 1; $('#rankName').textContent = RANKS[ri][1];
   $('#xpTxt').textContent = next ? `${A.xp} / ${next[0]} XP` : `${A.xp} XP`;
   $('#xpFill').style.width = (next ? (A.xp - RANKS[ri][0]) / (next[0] - RANKS[ri][0]) * 100 : 100) + '%';
-  $('#wlFoot').textContent = !feed || feed.mode === 'sim' ? 'Practice prices are simulated, starting near recent NSE levels. Press B or S to trade.' : feed.mode === 'replay' ? 'Real 1-minute prices from a past session. Press B or S to trade.' : 'Live NSE prices via the companion app. Paper orders only.';
+  $('#wlFoot').textContent = !feed || feed.mode === 'sim' ? 'Practice prices are simulated, starting near recent NSE levels.' + (matchMedia('(hover: hover)').matches ? ' Press B or S to trade.' : '') : feed.mode === 'replay' ? 'Real 1-minute prices from a past session. Press B or S to trade.' : 'Live NSE prices via the companion app. Paper orders only.';
   const mb = $('#modeBtn'); mb.dataset.mode = feed ? feed.mode : 'sim';
   $('#modeLbl').textContent = !feed || feed.mode === 'sim' ? 'Practice market' : feed.mode === 'replay' ? `Replay · ${dFmt(feed.date)}` : `Live · ${feed.source === 'kite' ? 'Kite' : 'Yahoo'}`;
 }
