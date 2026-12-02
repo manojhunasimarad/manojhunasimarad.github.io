@@ -26,7 +26,20 @@ async function learningStep() {
   return { due: p.due[0] ? { id: p.due[0].id, title: p.due[0].title } : null, next };
 }
 
+// Coaching is opt-in (audit D05): the daily start and the "start a timer?" nudge are off unless chosen, and
+// nothing about work hours or bedtime is assumed until the person saves their own routine on the Study clock.
+// One-time migration: people who already used the site (they saw the old tour) keep the behaviour they had.
+export const COACH_MIGRATED = 'lfz-coach-v2';
+export function migrateCoach(get, set) {
+  if (get(COACH_MIGRATED) != null) return;
+  const returning = get('lfz-tour-v1') != null;
+  if (returning) { if (get(OPEN_KEY) == null) set(OPEN_KEY, 'true'); if (get(NUDGE_KEY) == null) set(NUDGE_KEY, 'true'); }
+  set(COACH_MIGRATED, JSON.stringify({ at: Date.now(), returning }));
+}
+export const routineSaved = get => get('lfz-clock-settings') != null;
 export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal }) {
+  try { migrateCoach(k => localStorage.getItem(k), (k, v) => localStorage.setItem(k, v)); } catch {}
+  const hasRoutine = () => { try { return routineSaved(k => localStorage.getItem(k)); } catch { return false; } };
   const settings = () => normalise(read('lfz-clock-settings', DEFAULTS));
   const timerNow = () => {
     const st = read(TIMER_KEY, null);
@@ -54,7 +67,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
   async function openGuide(auto = false, at = 1) {
     if (sequenceOpen() && auto) return;
     const s = settings(), step = await learningStep();
-    const a = advise({ now: new Date(), settings: s, week: buildWeek(s), timer: timerNow(), step, recent: read(RECENT_KEY, []), log: read(LOG_KEY, []) });
+    const a = advise({ now: new Date(), settings: s, routine: hasRoutine(), week: buildWeek(s), timer: timerNow(), step, recent: read(RECENT_KEY, []), log: read(LOG_KEY, []) });
     if (auto && a.mode === 'running') return;
     current = a; write(SEEN_KEY, Date.now()); write(SNOOZE_KEY, null);
     await railReady();
@@ -67,16 +80,17 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
       return `<div class="ds-grid"><div class="ds-col">${goalPanel(j)}</div><div class="ds-col"><h3 class="ds-h">Today · ${j.steps.done} of 5</h3>${todayPanel(j, { compact: true })}</div></div>
         ${last ? `<p class="ds-last"><b>Last time</b> (${esc(last.day)}, ${esc(String(last.minutes))} min): ${esc(last.note)}</p>` : ''}
         ${j.recallDue ? `<p class="ds-due"><b>${j.recallDue} recall review${j.recallDue > 1 ? 's' : ''} due.</b> Do them first: 5 to 15 minutes from memory.</p>` : ''}
-        <label class="ds-auto"><input type="checkbox" data-c="auto"${read(OPEN_KEY, true) ? ' checked' : ''}> Open this daily start when I come to the site</label>`;
+        <label class="ds-auto"><input type="checkbox" data-c="auto"${read(OPEN_KEY, false) ? ' checked' : ''}> Open this daily start when I come to the site</label>
+        <label class="ds-auto"><input type="checkbox" data-c="nudge"${read(NUDGE_KEY, false) ? ' checked' : ''}> Remind me to start a timer when I work without one</label>`;
     };
     const doNow = () => `<div class="coach-now ${esc(a.tone)}"><p class="coach-kicker">${esc(a.kicker)}</p><p class="coach-title">${esc(a.title)}</p><p>${esc(a.text)}</p>
       ${a.steps.length ? `<ol class="coach-steps">${a.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
       <div class="coach-act">${a.open ? `<button type="button" data-c="open">${esc(a.open.label)}</button>` : ''}${st && !a.quiet ? '<button type="button" data-c="snooze">Remind me in 10 min</button>' : ''}</div>
       <details class="coach-rule"><summary>When do I press Start?</summary><p>${esc(RULE)}</p>
-        <ul><li><b>Learn</b>: 25 min, 5-min break, 25 min. Morning, before work.</li><li><b>Use</b>: exercise or one project step, 25-min rounds. Evening.</li><li><b>Recall</b>: 15 min, no notes, about 50 min before sleep.</li><li>Opened a lesson or exercise without a timer? After ${NUDGE_AFTER} seconds the site asks whether to start one.</li></ul></details></div>`;
+        <ul><li><b>Learn</b>: new material, when your head is fresh.</li><li><b>Use</b>: an exercise or one project step.</li><li><b>Recall</b>: a few minutes from memory, no notes, on a later day.</li><li>Timers are optional. You can turn on a reminder to start one in the daily start's settings.</li></ul></details></div>`;
     const finish = () => `<ol class="seq-list"><li><b>When the timer rings</b>: write one line of where you stopped, then stand up and move for the break.</li>
         <li><b>When the session ends</b>: press <i>Log it on Today</i> (it fills in the topic and minutes) and add one line: what you did, where you pick up.</li>
-        <li><b>About 50 minutes before sleep</b>: 15 minutes of recall, from memory, no notes.</li>
+        <li><b>On a later day</b>: a few minutes of recall, from memory, no notes. Spacing reviews out is what helps you remember.</li>
         <li><b>Away from the site?</b> Tick a step by hand on the progress bar's daily start, or on Today.</li></ol>
       <p class="seq-note">${t.week ? `This week: ${t.week} timed rounds, ${t.weekMins} min.` : 'No timed rounds yet this week.'} <a href="${esc(href('s:#clock', page))}" data-c="clock">Study clock &amp; phone alarms</a> · <a href="${esc(href('s:#today', page))}" data-c="clock">Log on Today</a></p>`;
     const steps = [
@@ -94,7 +108,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
       else if (c === 'open' && current?.open) { closeGuide(); go(current.open.to); }
       else if (c === 'snooze') { write(SNOOZE_KEY, Date.now() + 10 * 60000); closeGuide(); }
     });
-    seq.el.addEventListener('change', e => { if (e.target.dataset.c === 'auto') write(OPEN_KEY, e.target.checked); });
+    seq.el.addEventListener('change', e => { if (e.target.dataset.c === 'auto') write(OPEN_KEY, e.target.checked); if (e.target.dataset.c === 'nudge') write(NUDGE_KEY, e.target.checked); });
   }
 
   /* ---------------------------------------------------------------- small reminders */
@@ -122,7 +136,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
     const now = new Date(), s = settings(), week = buildWeek(s), tm = timerNow();
     // 1. a study block starts (or starts in 5 minutes) while the site is open
     const hit = blockAlarm(week, last, now);
-    if (hit && !tm && !isNight(s, now)) {
+    if (hit && !tm && hasRoutine() && !isNight(s, now)) {
       const b = hit.block, k = KINDS[b.kind];
       signal(hit.pre ? `In 5 min: ${b.title}` : `Now: ${b.title}`, hit.pre ? 'Get ready: water, phone away, open the page.' : 'Open the page and start the timer.');
       nudge.dataset.kind = 'block';
@@ -131,7 +145,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
     }
     // 2. sleep time
     const sl = new Date(now); const [h, m] = s.sleep.split(':').map(Number); sl.setHours(h, m, 0, 0);
-    if (sl > last && sl <= now) {
+    if (hasRoutine() && sl > last && sl <= now) {
       signal('Sleep time', s.sleep + ': finish this and stop.');
       nudge.dataset.kind = 'sleep';
       showNudge('rest', `<p class="sh-prompt-kicker">${esc(s.sleep)} · your sleep time</p><h2>Stop here for today</h2><p>${tm ? 'Let this round end, write one line of where you are, and close the laptop.' : 'Write one line of where you are, then screens off.'}</p>`, { ok: { label: 'OK' } });
@@ -139,7 +153,7 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
     last = now;
     // 3. working on something with no timer running
     const p = where(page, location.hash), secs = (Date.now() - since) / 1000;
-    if (!tm && nudge.hidden && !guideOpen() && read(NUDGE_KEY, true) && WORK_PAGE.test(p) && secs >= NUDGE_AFTER && !dismissed().includes(p) && !isNight(s, now) && document.visibilityState === 'visible') {
+    if (!tm && nudge.hidden && !guideOpen() && read(NUDGE_KEY, false) && WORK_PAGE.test(p) && secs >= NUDGE_AFTER && !dismissed().includes(p) && !isNight(s, now) && document.visibilityState === 'visible') {
       const kind = kindFor(p), k = KINDS[kind], pl = kind === 'recall' ? [15, 0, 1] : k.plan, title = pageTitle() || k.name;
       nudge.dataset.kind = 'work';
       showNudge(k.colour, `<p class="sh-prompt-kicker">No timer running</p><h2>Working on “${esc(title)}”?</h2><p>Start the timer now, so the break comes on time and this counts in your week. ${esc(k.name)}: ${esc(planText(pl))}.</p>`,
@@ -172,9 +186,9 @@ export function mountCoach({ page, href, where, TIMER_KEY, RECENT_KEY, signal })
 
   // Open by itself when you come to the site: not on every page change, not while a timer runs.
   const seen = read(SEEN_KEY, 0), snoozed = read(SNOOZE_KEY, null), quiet = new URLSearchParams(location.search).has('nocoach');
-  // The very first visit (on each device) gets the tour; after that, the daily start when you come back.
-  if (!quiet && tourDue()) setTimeout(() => { if (!sequenceOpen()) startTour({ go: to => href(to, page), page }); }, 700);
-  else if (read(OPEN_KEY, true) && Date.now() - seen > SHOW_AGAIN_MIN * 60000 && !(snoozed && snoozed > Date.now()) && !timerNow() && !quiet)
+  // No automatic tour (audit B03): first visits get the start choice on Today. The daily start opens by
+  // itself only for people who chose that.
+  if (read(OPEN_KEY, false) && Date.now() - seen > SHOW_AGAIN_MIN * 60000 && !(snoozed && snoozed > Date.now()) && !timerNow() && !quiet)
     setTimeout(() => openGuide(true, 0), 700);
 }
 

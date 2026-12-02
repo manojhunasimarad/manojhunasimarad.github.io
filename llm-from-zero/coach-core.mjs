@@ -65,7 +65,7 @@ export function tally(log = [], date = new Date()) {
 //   start = { kind, plan, title, link } for the main button (starts the timer and opens the page)
 //   open  = { to, label } a page to open without starting anything
 export function advise(ctx) {
-  const { now, settings, week, timer, step, recent = [], log = [] } = ctx;
+  const { now, settings, week, timer, step, recent = [], log = [], routine = true } = ctx;
   const t = tally(log, now), done = t.today ? ` Today so far: ${t.today} round${t.today > 1 ? 's' : ''}, ${t.todayMins} min.` : '';
   const nn = nowAndNext(week, now);
   const nextLine = nn.next ? `${nn.minsToNext >= 1440 || nn.next.day !== now.getDay() ? DAY[nn.next.day] + ' ' : ''}${nn.next.start}: ${KINDS[nn.next.kind].name}, ${nn.next.title}` : '';
@@ -76,6 +76,13 @@ export function advise(ctx) {
     return { mode: 'running', tone: timer.phase === 'break' ? 'rest' : KINDS[timer.kind]?.colour || 'learn', kicker: what, title: timer.phase === 'break' ? 'Away from the screen' : 'Stay on this one thing',
       text: timer.phase === 'break' ? 'Stand up and move until the break ends. The site rings when it is time to sit back down.' : `Keep working on ${timer.title || 'what you started'}. Do not switch pages to "check something". When it rings: write one line of where you stopped, then the break.`,
       steps: [], start: null, open: timer.link ? { to: timer.link, label: 'Back to ' + (timer.title || 'the page') } : null };
+  }
+  // No routine saved: no assumptions about work hours, bedtime or study blocks. Just the next step.
+  if (!routine) {
+    const s = make('learn', [25, 0, 1], null);
+    return { mode: 'free', tone: 'learn', kicker: 'Your next step', title: s.short ? s.short[0].toUpperCase() + s.short.slice(1) : 'Pick up where you left off',
+      text: `Open it when it suits you. A timer is optional.${done} Want advice that fits your day? Set your own routine on the Study clock.`,
+      steps: [`Open ${s.label}.`], start: s, open: null };
   }
   if (isNight(settings, now)) {
     return { mode: 'night', tone: 'rest', kicker: `Past your sleep time (${settings.sleep})`, title: 'Sleep now. Study tomorrow.',

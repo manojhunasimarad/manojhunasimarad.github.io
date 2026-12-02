@@ -122,7 +122,7 @@ export const STEPS = [
   { id: 'plan', label: 'Plan', title: 'Pick today\'s one thing', how: 'Open the daily start (the progress bar or "What now?") and read your next step.' },
   { id: 'learn', label: 'Learn', title: 'Read or listen', how: 'One Learn round, or 10 minutes on a lesson, topic or guide page.' },
   { id: 'use', label: 'Use', title: 'Build or practise', how: 'One Use round, a solved exercise, a ticked guide box, or 10 minutes on an exercise.' },
-  { id: 'recall', label: 'Recall', title: 'Recall from memory', how: 'A Recall round, a recall review, a quiz, or 3 minutes on recall cards. Best about 50 minutes before sleep.' },
+  { id: 'recall', label: 'Recall', title: 'Recall from memory', how: 'A Recall round, a recall review, a quiz, or 3 minutes on recall cards.' },
   { id: 'log', label: 'Log', title: 'Write one line', how: 'Log the session on Today: what you did and where you pick up next time.' }
 ];
 export const emptyToday = day => ({ day, plan: 0, secs: { learn: 0, use: 0, recall: 0 }, manual: {} });

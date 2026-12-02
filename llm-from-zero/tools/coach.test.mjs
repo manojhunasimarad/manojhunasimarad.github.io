@@ -77,3 +77,30 @@ test('Only pages where you are working get the "start the timer?" question', () 
   for (const p of ['s:lesson/de-00', 's:topic/de-sql', 'p:/ex/sql-filter', 'p:/recall', 'p:/paper/ab12']) assert(WORK_PAGE.test(p), p);
   for (const p of ['s:today', 's:roadmap', 'p:/', 'p:/etl?goal=whole', 's:clock', 'p:/practice/python']) assert(!WORK_PAGE.test(p), p);
 });
+
+// Audit D05: no assumed routine for visitors who never set one; coaching pop-ups are opt-in.
+import {migrateCoach, COACH_MIGRATED} from '../coach.mjs';
+test('Without a saved routine the advice never says sleep, work hours or study blocks', async () => {
+  const {advise} = await import('../coach-core.mjs');
+  const {DEFAULTS, normalise, buildWeek} = await import('../clock-core.mjs');
+  const s = normalise(DEFAULTS), week = buildWeek(s);
+  for (const hour of [1, 9, 11, 15, 21, 23]) {
+    const now = new Date(2026, 11, 2, hour, 10);
+    const a = advise({ now, settings: s, week, timer: null, step: { due: null, next: { id: 'python', title: 'Python essentials', practice: [] } }, routine: false });
+    assert.equal(a.mode, 'free', `${hour}:10`);
+    assert.doesNotMatch(a.title + a.text, /sleep|work comes first|bedtime|screens off/i, `${hour}:10`);
+  }
+  const withRoutine = advise({ now: new Date(2026, 11, 2, 23, 50), settings: s, week, timer: null, step: null, routine: true });
+  assert.equal(withRoutine.mode, 'night', 'people who set a routine still get routine advice');
+});
+test('Coaching migration: new visitors start with pop-ups off; returning visitors keep what they had', () => {
+  const store = new Map(), get = k => store.has(k) ? store.get(k) : null, set = (k, v) => store.set(k, v);
+  migrateCoach(get, set);
+  assert.equal(get('lfz-coach-open'), null); assert.equal(get('lfz-coach-nudge'), null);
+  const old = new Map([['lfz-tour-v1', '{"version":1,"done":1}']]), g2 = k => old.has(k) ? old.get(k) : null, s2 = (k, v) => old.set(k, v);
+  migrateCoach(g2, s2);
+  assert.equal(g2('lfz-coach-open'), 'true'); assert.equal(g2('lfz-coach-nudge'), 'true');
+  old.set('lfz-coach-open', 'false'); migrateCoach(g2, s2);
+  assert.equal(g2('lfz-coach-open'), 'false', 'runs once; an explicit choice is never overwritten');
+  assert.ok(g2(COACH_MIGRATED));
+});

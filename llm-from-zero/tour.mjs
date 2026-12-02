@@ -145,13 +145,13 @@ export function welcomeSteps({ go, page }) {
   return [
     { label: 'Welcome', kicker: 'Day 0 · about 2 minutes', title: 'Your learning site, in one short tour',
       html: `<p>Every study day here is the same five small steps. The site shows them, ticks them as you go, and reminds you of the next one.</p>
-        <ol class="seq-flow"><li><b>Plan</b><span>open the site, read your one next step</span></li><li><b>Learn</b><span>a lesson or a guide page, 25 min</span></li><li><b>Use</b><span>an exercise or one project step</span></li><li><b>Recall</b><span>from memory, before sleep</span></li><li><b>Log</b><span>one line: what you did, where you pick up</span></li></ol>
+        <ol class="seq-flow"><li><b>Plan</b><span>open the site, read your one next step</span></li><li><b>Learn</b><span>a short lesson or a guide page</span></li><li><b>Use</b><span>an exercise or one project step</span></li><li><b>Recall</b><span>from memory, on a later day</span></li><li><b>Log</b><span>one line: what you did, where you pick up</span></li></ol>
         <p class="seq-note">Use <kbd>←</kbd> <kbd>→</kbd> or swipe to move. You can reopen this tour any time from Settings or search.</p>` },
     { label: 'Your goal', kicker: 'Set once, change any time on Today', title: 'What are you working towards?',
       html: `<div class="seq-form"><label>Goal<select id="seq-goal" data-autofocus>${GOALS.map(([v, t]) => opt(v, t, st.track)).join('')}</select></label>
         <label>Time on a study day<select id="seq-min">${[10, 20, 40, 60].map(n => opt(n, n + ' minutes', st.minutes)).join('')}</select></label>
         <label>Study days a week<select id="seq-days">${[1, 2, 3, 4, 5, 6, 7].map(n => opt(n, String(n), st.weeklyDays)).join('')}</select></label></div>
-        <p class="seq-note">The progress bar, Today's next step and the daily start all follow this goal. The ETL project is a good first goal: it is the project you are building now.</p>`,
+        <p class="seq-note">The progress bar and Today's next step follow this goal. New to programming? Choose "Build useful AI apps": it starts with Python basics.</p>`,
       primary: { label: 'Save and continue →', run: () => {
         const v = id => document.getElementById(id)?.value;
         saveSettings({ track: v('seq-goal'), minutes: Number(v('seq-min')), weeklyDays: Number(v('seq-days')) });
@@ -165,17 +165,26 @@ export function welcomeSteps({ go, page }) {
     { label: 'Practice', kicker: 'Section 3 of 6', title: 'Practice: write code that is tested', target: ['.sh-sections [data-sec="practice"]', '.sh-bottom [data-sec="practice"]'],
       html: `<p>Exercises run real Python and SQL in this browser, with tests, hints and a solution that unlocks after your own attempt. The first visit downloads Python (about 12 MB); after that it works offline.</p><p>Get one wrong on purpose sometimes: the feedback is part of the lesson.</p>` },
     { label: 'Review', kicker: 'Section 4 of 6', title: 'Review: recall before you forget', target: ['.sh-sections [data-sec="review"]', '.sh-bottom [data-sec="review"]'],
-      html: `<p>Recall cards come back on a schedule (1, 3, 7, 14 days…). Answer from memory first, then check. 15 minutes about 50 minutes before sleep is the habit that makes the rest stick.</p>` },
+      html: `<p>Recall cards come back on a schedule (1, 3, 7, 14 days…). Answer from memory first, then check. Spreading short reviews over days helps you remember more than re-reading.</p>` },
     { label: 'Projects', kicker: 'Section 5 of 6', title: 'Projects: the ETL step guide', target: ['.sh-sections [data-sec="projects"]', '.sh-bottom [data-sec="projects"]'],
       html: `<p><b>ETL step guide</b>: every step of your pipeline with what you learn, the exact commands (PowerShell or Docker), the output you should see, questions with answers, and boxes to tick when you have done it yourself.</p><p><b>ETL project</b> shows which topics each step needs, and <b>Check what you know</b> lets you skip what you already know in about 15 minutes.</p>` },
     { label: 'Progress', kicker: 'Section 6 of 6', title: 'Progress: what you can show', target: ['.sh-sections [data-sec="progress"]', '.sh-bottom [data-sec="progress"]'],
       html: `<p>Your path, ticked guide boxes, recall queue and evidence, and the learning map with why each topic comes before the next.</p>` },
     { label: 'What now?', kicker: 'Any time you are unsure', title: 'Press “What now?”', target: '#sh-now',
-      html: `<p>It looks at the clock, your routine and your plan, and tells you what to do at this moment: study, get ready, work comes first, or sleep. One button starts the timer and opens the page.</p><p>Search is next to it (<kbd>Ctrl</kbd> <kbd>K</kbd>), and the gear holds sync across devices and offline download.</p>` },
+      html: `<p>It tells you your next step and opens it. If you save your own routine on the Study clock, it also fits the advice to your day.</p><p>Search is next to it (<kbd>Ctrl</kbd> <kbd>K</kbd>), and the gear holds sync across devices and offline download.</p>` },
+    // The last step follows the goal chosen above (audit B03): it used to send every goal to ETL setup and sync.
     { label: 'Start', kicker: 'You are set', title: 'Your first session',
-      html: `<ol class="seq-list"><li><b>Skip what you know</b>: the ETL quick check, about 15 minutes.</li><li><b>Set up once</b>: the guide's one-time setup (Python, Docker, your key).</li><li><b>Turn on sync</b> under Settings, so the phone and the laptop share progress.</li></ol>
-        <div class="seq-links"><a class="button" href="${esc(go('p:#/etl/check'))}" data-close-seq>ETL quick check</a><a class="button" href="${esc(go('s:#etl/setup'))}" data-close-seq>One-time setup</a><a class="button" href="${esc(go('s:#setup'))}" data-close-seq>Sync &amp; offline</a></div>`,
-      primary: { label: 'Show my daily start →', run: api => { api.close('finished'); setTimeout(() => window.lfzCoach?.open(0), 60); return false; } } }
+      html: () => {
+        const t = learningSettings().track;
+        const etl = t === 'etl';
+        return (etl
+          ? `<ol class="seq-list"><li><b>Skip what you know</b>: the ETL quick check, about 15 minutes.</li><li><b>Read the first step</b> of the ETL step guide. Its one-time setup (Python, Docker) is only needed when you reach the steps that run code on your computer.</li></ol>
+        <div class="seq-links"><a class="button" href="${esc(go('p:#/etl/check'))}" data-close-seq>ETL quick check</a><a class="button" href="${esc(go('s:#etl'))}" data-close-seq>ETL step guide</a></div>`
+          : `<ol class="seq-list"><li><b>Open Today</b>: it names your next lesson and how long it takes.</li><li><b>New to programming?</b> Lesson 1 is about ten minutes, then a small exercise checks your code.</li></ol>
+        <div class="seq-links"><a class="button" href="${esc(go('s:#today'))}" data-close-seq>Open Today</a><a class="button" href="${esc(go('s:#lesson/py-01'))}" data-close-seq>Lesson 1</a></div>`)
+          + `<p class="seq-note">Optional, any time later: sync between devices and offline download are under Settings.</p>`;
+      },
+      primary: { label: 'Finish', run: api => { api.close('finished'); return false; } } }
   ];
 }
 
