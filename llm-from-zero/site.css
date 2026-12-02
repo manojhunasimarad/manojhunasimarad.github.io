@@ -624,7 +624,7 @@ a.etl-cta small { display: block; color: var(--muted); }
 .pm-node.fresh { transform-box: fill-box; transform-origin: center; animation: pm-pop .9s ease-out both; }
 .pm-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .pm-key { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 6px; border: 1px solid var(--line-strong); }
-.pm-key.done { background: var(--use-soft); border-color: var(--use); color: var(--use); }
+.pm-key.done { background: var(--use-soft); border-color: var(--use); color: var(--ink); }   /* green text on the green tint was 4.42:1 */
 .pm-key.now { border: 2px solid var(--accent); color: var(--accent-strong); font-weight: 700; }
 .pm-key.locked { border-style: dashed; }
 @keyframes pm-pulse { 0%, 100% { stroke-width: 2.6; } 50% { stroke-width: 4; } }
