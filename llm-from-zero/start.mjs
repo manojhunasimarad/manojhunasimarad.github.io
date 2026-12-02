@@ -30,9 +30,11 @@ export function needsStart(get, learning) {
   return !(busy || solved || recent);
 }
 
+export const BAD_LABEL = /could not (start|load)|^loading\b|not found/i;
 /** The exact page to continue: the last lesson, exercise or step opened in the past 14 days. */
 export function continueTarget(get, now = Date.now()) {
-  const r = (readJSON(get, RECENT_KEY, []) || []).find(x => x && x.to && x.label && now - (x.at || 0) < 14 * 864e5);
+  // Skip entries saved while an error screen was showing (older versions stored its heading as the title).
+  const r = (readJSON(get, RECENT_KEY, []) || []).find(x => x && x.to && x.label && !BAD_LABEL.test(x.label) && now - (x.at || 0) < 14 * 864e5);
   return r ? { to: r.to, label: r.label, section: r.section || '' } : null;
 }
 

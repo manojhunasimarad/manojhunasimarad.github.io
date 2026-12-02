@@ -131,6 +131,8 @@ function mount() {
   function remember(place, hit) {
     if (place !== where(page, location.hash) || !/^(s:(lesson|topic)\/|p:\/(ex|lesson|paper|review)\/|p:\/etl\?)/.test(place)) return;
     const h1 = document.querySelector('main h1, #view h1, #screen h1'), label = (h1 && h1.textContent.trim()) || place;
+    // Never remember an error or loading screen as the place to continue from.
+    if (document.querySelector('#boot h1') || /could not (start|load)|^loading\b|not found/i.test(label)) return;
     const to = place.startsWith('s:') ? 's:#' + place.slice(2) : 'p:#' + place.slice(2);
     const list = read(RECENT_KEY, []).filter(r => r.to !== to);
     list.unshift({ to, label: label.slice(0, 90), section: hit ? hit.tab.name : '', at: Date.now() });

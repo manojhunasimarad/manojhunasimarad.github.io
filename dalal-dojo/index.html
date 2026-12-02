@@ -1521,7 +1521,7 @@ function renderTop() {
   const sec = feed ? feed.sec : T_PRE;
   const ph = !feed || !A.day && !running ? 'closed' : phaseOf(sec);
   $('#simClock').textContent = hms(sec);
-  $('#simDate').textContent = feed ? dFmt(feed.date) : dFmt(A.nextDate);
+  $('#simDate').textContent = 'Practice day · ' + (feed ? dFmt(feed.date) : dFmt(A.nextDate)); $('#simDate').title = 'A simulated trading day, not today\'s real market';
   const pe = $('#phase'); pe.dataset.p = ph; pe.textContent = PHASE_LABEL[ph];
   for (const [i, s] of [[0, 'NIFTY 50'], [1, 'NIFTY BANK']]) {
     const I = feed && feed.inst[s], el = $('#idx' + i);

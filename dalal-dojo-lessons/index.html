@@ -1532,7 +1532,7 @@ function renderTop() {
       <span class="belt-band" style="--belt:${b.color}"></span>
       <span class="belt-meta"><b>${b.name} belt</b><small>${nb ? `${S.xp} / ${nb.xp} XP` : `${S.xp} XP · top belt`}</small><span class="xpbar"><i style="width:${pct.toFixed(1)}%"></i></span></span>
     </button>
-    <div class="nw"><small>${S.mode === "sim" ? "Simulator" : "Live paper"} account</small><b>${fmtINR(nw, 0)}</b><span class="${cls(ch)}">${fmtPct(ch)}</span></div>
+    <div class="nw"><small title="Separate from the Trading desk account">Lessons ${S.mode === "sim" ? "simulator" : "live paper"} account</small><b>${fmtINR(nw, 0)}</b><span class="${cls(ch)}">${fmtPct(ch)}</span></div>
     <button class="icon-btn" data-act="settings" aria-label="Settings">${svg("sliders")}</button>`;
 }
 function renderTabs() {

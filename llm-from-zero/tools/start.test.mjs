@@ -46,3 +46,12 @@ test('syncing two devices keeps the newest C++ draft per exercise and loses noth
   assert.equal(m.lang, 'cpp', 'this device keeps its own language choice when it has one');
   assert.deepEqual(mergePrefs(emptyPrefs(), null).cpp.drafts, {});
 });
+
+test('Continue skips a place saved while an error screen was showing', () => {
+  const now = Date.now();
+  const get = getFrom({ 'lfz-nav-recent': [
+    { to: 'p:#/ex/py-celsius', label: 'The app could not start', section: 'Exercises', at: now - 1000 },
+    { to: 's:#lesson/py-01', label: 'Values, variables and arithmetic', section: 'Lessons', at: now - 5000 }
+  ] });
+  assert.equal(continueTarget(get, now).label, 'Values, variables and arithmetic');
+});
