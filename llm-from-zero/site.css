@@ -770,3 +770,16 @@ figure.out pre { background: var(--surface-2); border: 1px dashed var(--line-str
 .sh-langbar { margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--ink); border-bottom: 1px solid var(--line); font-size: 14px; }
 .sh-langbar[hidden] { display: none; }
 @media (max-width: 520px) { .section-head .search { flex: 1 1 100%; max-width: none; } }
+
+/* revised lessons: frame, check, optional resources (creator-references addendum) */
+.ls-frame { max-width: 70ch; padding: 10px 14px; border-left: 4px solid var(--use); background: var(--use-soft); border-radius: 0 10px 10px 0; margin: 0 0 16px; }
+.ls-frame p { margin: 4px 0; }
+.ls-check { margin-top: 26px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ls-check h2 { font-size: 19px; margin-top: 0; }
+.ls-answer > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.ls-explore { margin: 20px 0; border: 1px dashed var(--line-strong); border-radius: 12px; padding: 6px 14px; color: var(--ink); }
+.ls-explore > summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; color: var(--muted); }
+.res-list { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 12px; }
+.res p { margin: 3px 0; max-width: 70ch; }
+.res-k { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.res-facts { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }

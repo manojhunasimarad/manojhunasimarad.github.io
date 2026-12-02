@@ -1,0 +1,113 @@
+{
+ "version": 1,
+ "note": "Per-lesson frame for revised lessons: what the learner will be able to do, why it matters, and one active-recall or transfer task with hints before the answer. Every task's code is run by tools/check-guide.py (Python with python3, C++ with g++/clang++) and must print exactly 'output'.",
+ "lessons": {
+  "py-01": {
+   "outcome": "Store values in variables, do arithmetic, and write a function that returns its result.",
+   "why": "Everything later in the course, from a temperature converter to a model's loss, is values, arithmetic and functions that hand back an answer.",
+   "check": {
+    "kind": "debug",
+    "python": {
+     "code": "def average(a, b):\n    total = a + b\n    total / 2\n\nprint(average(3, 4))\n",
+     "output": "None\n",
+     "question": "What does this print, and what one change makes it print 3.5?",
+     "hints": [
+      "When a function reaches its last line without a return, what does it hand back?",
+      "Line 3 works out total / 2. What happens to that value afterwards?"
+     ],
+     "answer": "It prints None. The function computes total / 2 and throws it away. Write return total / 2 on line 3 and it prints 3.5."
+    },
+    "cpp": {
+     "code": "#include <iostream>\n\nint average(int a, int b) {\n    int total = a + b;\n    return total / 2;\n}\n\nint main() {\n    std::cout << average(3, 4) << \"\\n\";\n}\n",
+     "output": "3\n",
+     "question": "What does this print, and why is it not 3.5?",
+     "hints": [
+      "What type are total and 2?",
+      "When both sides of / are int, what happens to the fraction?"
+     ],
+     "answer": "It prints 3. Both sides of / are int, so C++ drops the fraction. Return a double and divide by 2.0: double average(int a, int b) { return (a + b) / 2.0; } prints 3.5."
+    }
+   }
+  },
+  "py-02": {
+   "outcome": "Choose between cases with if / elif / else, and repeat work with for and while loops.",
+   "why": "Decisions and loops turn a one-off calculation into a program that handles any input, which every exercise from here on needs.",
+   "check": {
+    "kind": "dry-run",
+    "python": {
+     "code": "total = 0\nfor i in range(1, 6):\n    if i % 2 == 0:\n        total += i\nprint(total)\n",
+     "output": "6\n",
+     "question": "Dry-run it: write down i and total after each pass. What is printed?",
+     "hints": [
+      "range(1, 6) stops before 6. Which values does i take?",
+      "Only even i are added. Which of 1, 2, 3, 4, 5 are even?"
+     ],
+     "answer": "6. i takes 1, 2, 3, 4, 5; only 2 and 4 are even, so total goes 0, 0, 2, 2, 6, 6."
+    },
+    "cpp": {
+     "code": "#include <iostream>\n\nint main() {\n    int total = 0;\n    for (int i = 1; i < 6; ++i) {\n        if (i % 2 == 0) {\n            total += i;\n        }\n    }\n    std::cout << total << \"\\n\";\n}\n",
+     "output": "6\n",
+     "question": "Dry-run it: write down i and total after each pass. What is printed?",
+     "hints": [
+      "The loop runs while i < 6. Which values does i take?",
+      "Only even i are added. Which of 1, 2, 3, 4, 5 are even?"
+     ],
+     "answer": "6. i takes 1, 2, 3, 4, 5; only 2 and 4 are even, so total goes 0, 0, 2, 2, 6, 6."
+    }
+   }
+  },
+  "s1-01": {
+   "outcome": "Take one gradient-descent step by hand, and say what a learning rate that is too large does.",
+   "why": "Every model in this course learns by repeating this one step; if you can do it on paper you can debug it in code.",
+   "check": {
+    "kind": "predict",
+    "python": {
+     "code": "w, lr = 0.0, 0.1\ngrad = 2 * (w - 3)      # derivative of (w - 3) ** 2\nw = w - lr * grad\nprint(round(w, 6))\n",
+     "output": "0.6\n",
+     "question": "f(w) = (w - 3)^2 has its minimum at w = 3. Starting at w = 0 with learning rate 0.1, what is w after one step? What would a learning rate of 1.1 do?",
+     "hints": [
+      "The gradient is 2(w - 3). What is it at w = 0?",
+      "The step is w - lr * gradient. A negative gradient means w moves which way?"
+     ],
+     "answer": "0.6. The gradient at 0 is -6, so w becomes 0 - 0.1 x (-6) = 0.6, closer to 3. With 1.1 the step is 6.6: w lands at 6.6, 3.6 from the minimum instead of 3. It overshoots and the error grows each step."
+    }
+   }
+  },
+  "s2-01": {
+   "outcome": "Compute the gradient of a small expression by the chain rule, one node at a time, as an autograd engine does.",
+   "why": "backward() in micrograd and in PyTorch is exactly this, repeated over every node; knowing it by hand is how you find a gradient bug.",
+   "check": {
+    "kind": "predict",
+    "python": {
+     "code": "a, b, c = 2.0, -3.0, 10.0\nd = a * b\ne = d + c\nL = e ** 2\ndL_de = 2 * e\ndL_dd = dL_de * 1      # + passes the gradient through unchanged\ndL_da = dL_dd * b      # * multiplies by the other input\nprint(L, dL_da)\n",
+     "output": "16.0 -24.0\n",
+     "question": "With a = 2, b = -3, c = 10: d = a * b, e = d + c, L = e ** 2. Work out L and dL/da on paper, then compare with the code.",
+     "hints": [
+      "Start at the end: dL/de = 2e. What is e?",
+      "Addition passes the gradient through unchanged, so dL/dd = dL/de.",
+      "Multiplication multiplies by the other input: dL/da = dL/dd x b."
+     ],
+     "answer": "L = 16 and dL/da = -24. e = -6 + 10 = 4, so dL/de = 8; the + passes 8 to d; d = a x b, so dL/da = 8 x b = 8 x (-3) = -24."
+    }
+   }
+  },
+  "s4-01": {
+   "outcome": "Trace the tensor shapes through one attention head, and say why the scores are divided by the square root of the head size.",
+   "why": "Most transformer bugs are shape bugs. If you can say the shape at every line, you can read and fix attention code.",
+   "check": {
+    "kind": "predict",
+    "python": {
+     "code": "import numpy as np\nB, T, C, head = 4, 8, 32, 16\nx = np.zeros((B, T, C))\nWq = np.zeros((C, head)); Wk = np.zeros((C, head)); Wv = np.zeros((C, head))\nq, k, v = x @ Wq, x @ Wk, x @ Wv\natt = q @ k.transpose(0, 2, 1) / head ** 0.5\nout = att @ v\nprint(att.shape, out.shape)\n",
+     "output": "(4, 8, 8) (4, 8, 16)\n",
+     "question": "Batch 4, 8 tokens, 32 channels, one head of size 16. What are the shapes of att and out? (The weights are zero: only the shapes matter here.)",
+     "hints": [
+      "q, k and v each map 32 channels to 16: shape (4, 8, 16).",
+      "q @ k-transposed multiplies (8, 16) by (16, 8) for each of the 4 sequences.",
+      "att @ v multiplies (8, 8) by (8, 16)."
+     ],
+     "answer": "att is (4, 8, 8): one score for every pair of positions in each sequence. out is (4, 8, 16): each position gets a weighted mix of the 16-number values. Dividing by sqrt(16) = 4 keeps the scores' spread near 1, so softmax does not collapse onto one position."
+    }
+   }
+  }
+ }
+}

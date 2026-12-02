@@ -3,7 +3,7 @@
   "tests": 536,
   "passed": 536,
   "starters_rejected": 198,
-  "seconds": 34.8,
+  "seconds": 32.7,
   "results": [
     {
       "id": "py-celsius",

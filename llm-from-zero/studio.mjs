@@ -9,6 +9,7 @@ import {renderGuide} from './etl-guide.mjs';
 import {renderSelf} from './self.mjs';
 import {loadCpp,lang as currentLang,langSwitch,bindLangSwitch,lessonCppHTML,exerciseLinks,renderCppExercise,cppState} from './cpp-ui.mjs';
 import {GOAL_OUTCOMES} from './start.mjs';
+import {loadExtras,resourcesFor,frameHTML,checkHTML,resourcesHTML,bindCheck} from './lesson-extras.mjs';
 let quiz;
 let learning;
 const $ = s => document.querySelector(s), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -124,7 +125,7 @@ function bindReport(x, langNow) {
   ta.oninput = sync; sync();
   $('#report-copy').onclick = async () => { try { await navigator.clipboard.writeText(text()); $('#report-msg').textContent = ' Copied.'; } catch { $('#report-msg').textContent = ' Could not copy on this device.'; } };
 }
-let cppData = null;
+let cppData = null, extras = null;
 function lesson(id) {
   const x=items.find(x=>x.id===id); if(!x){$('#screen').innerHTML='<h1>Lesson not found</h1><a href="#library">Back to lessons</a>';return;}
   const concept=data.concepts.find(c=>c.id===x.concept), nav=!x.text?lessonNav(id):null, isCourse=!x.text;
@@ -137,13 +138,18 @@ function lesson(id) {
   <p class="ls-meta">Reading about ${reading} min${exIds.length?` · then ${exIds.length===1?'one small exercise':exIds.length+' small exercises'}`:''}${nav&&nav.prev?` · Before this: <a href="#lesson/${nav.prev.id}">${esc(nav.prev.title)}</a>`:nav?' · No earlier lesson needed':''}</p>
   <div class="ls-bar">${isCourse?langSwitch(L):''}<div class="actions"><button data-listen="${x.id}">▶ Listen</button><button data-transcript="${x.id}">Download text</button></div></div>
   ${isCourse&&L==='cpp'&&!cl?`<p class="info">This lesson is in Python only for now. C++ versions exist for the first three lessons of Stage 0 and for the exercises marked C++ below; the rest say why not.</p>`:''}
+  ${frameHTML(extras?.guide?.lessons?.[id],{showOutcome:!showCpp})}
   ${showCpp?lessonCppHTML(cppData,id)+`<details class="ls-python"><summary>Read the original Python lesson</summary>${pyReader}</details>`:pyReader}
+  ${checkHTML(extras?.guide?.lessons?.[id],isCourse?L:'python')}
   ${exIds.length?`<section class="ls-try"><h2>Try it</h2><p class="small muted">Start with the first one. Each checks your code and explains what went wrong.</p>${cppData?exerciseLinks(cppData,exIds,titles,L):`<ul class="try-list">${exIds.map(e=>`<li><a class="button" href="index.html#/ex/${esc(e)}">Open exercise ${esc(e)}</a></li>`).join('')}</ul>`}</section>`:''}
+  ${resourcesHTML(resourcesFor(extras?.resources,id,isCourse?L:'python'),isCourse?L:'python',{online:navigator.onLine!==false})}
   ${concept&&isLastOfUnit?`<div class="info"><strong>Checkpoint for this unit:</strong> ${esc(concept.prove)} <a href="#notebook">Save your evidence →</a></div>`:''}
   <nav class="ls-next" aria-label="Lesson navigation">${nav&&nav.prev?`<a class="button" href="#lesson/${nav.prev.id}">← ${esc(nav.prev.title)}</a>`:''}${nav&&nav.next?`<a class="button primary" href="#lesson/${nav.next.id}">Next: ${esc(nav.next.title)} →</a>`:`<a class="button" href="#library">All lessons</a>`}</nav>
   ${reportBox(x,isCourse?(showCpp?'C++':'Python'):'audio briefing')}`;
   bindActions(); bindLangSwitch($('#screen'),()=>lesson(id)); bindReport(x,isCourse?(showCpp?'C++':'Python'):'audio briefing');
+  bindCheck($('#screen'));
   if(!cppData&&isCourse) loadCpp().then(d=>{cppData=d;if(location.hash==='#lesson/'+id)lesson(id);}).catch(()=>{});
+  if(!extras) loadExtras().then(d=>{extras=d;if(location.hash==='#lesson/'+id)lesson(id);}).catch(()=>{});
 }
 function cppExercise(id) {
   $('#screen').innerHTML='<h1>Opening the C++ exercise…</h1>';
