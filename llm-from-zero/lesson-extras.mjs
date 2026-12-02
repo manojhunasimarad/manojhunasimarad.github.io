@@ -20,7 +20,7 @@ export function resourcesFor(resources, lessonId, lang) {
 
 export function frameHTML(g, { showOutcome = true } = {}) {
   if (!g) return '';
-  return `<div class="ls-frame">${showOutcome ? `<p><b>You will be able to:</b> ${esc(g.outcome)}</p>` : ''}<p><b>Why it matters:</b> ${esc(g.why)}</p></div>`;
+  return `<div class="ls-frame">${showOutcome ? `<p><b>You will be able to:</b> ${esc(g.outcome)}</p>` : ''}<details class="ls-why"><summary>Why it matters</summary><p>${esc(g.why)}</p></details></div>`;
 }
 
 export function checkHTML(g, lang) {

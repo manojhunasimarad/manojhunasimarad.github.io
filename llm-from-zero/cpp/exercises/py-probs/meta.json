@@ -1,0 +1,13 @@
+{
+ "title": "Counts to probabilities",
+ "signature": "std::vector<double> to_probs(const std::vector<int>& row)",
+ "hints": [
+  "Add up the row first: int total = 0; for (int c : row) total += c;",
+  "If total is 0, every position gets 1.0 / row.size(). Otherwise each one gets static_cast<double>(c) / total.",
+  "Without the cast, c / total divides two ints and gives 0 for every count smaller than the total."
+ ],
+ "differences": [
+  "/ between two ints throws the fraction away in C++. Python's / always gives a float.",
+  "sum(row) is a short loop (or std::accumulate from <numeric>)."
+ ]
+}

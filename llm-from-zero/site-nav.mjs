@@ -25,24 +25,23 @@ export const SECTIONS = [
     { name: 'Ask your sources', to: 's:#lab', match: ['s:lab'] }] },
   { id: 'practice', name: 'Practice', key: 'p', icon: 'code', tabs: [
     { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/', 's:cpp/'] },
-    { name: 'Mock interview', to: 'p:#/mock', match: ['p:/mock'] }] },
-  { id: 'review', name: 'Review', key: 'r', icon: 'loop', tabs: [
-    { name: 'Recall cards', to: 'p:#/recall', match: ['p:/recall'] },
-    { name: 'Quiz', to: 'p:#/quiz', match: ['p:/quiz', 'p:/quiz/'] },
-    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'], hidden: true, parent: 'Quiz' }] },
-  { id: 'projects', name: 'Projects', key: 'j', icon: 'box', tabs: [
     { name: 'Projects', to: 's:#projects', match: ['s:projects'] },
     { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'], hidden: true, parent: 'Projects' },
     { name: 'ETL project', to: 'p:#/etl?goal=whole', match: ['p:/etl'] },
     { name: 'ETL step guide', to: 's:#etl', match: ['s:etl', 's:etl/'], hidden: true, parent: 'ETL project' },
     { name: 'Check what you know', to: 'p:#/etl/check', match: ['p:/etl/check'], hidden: true, parent: 'ETL project' },
-    { name: 'Reuse notebook', to: 's:#notebook', match: ['s:notebook'] }] },
+    { name: 'Mock interview', to: 'p:#/mock', match: ['p:/mock'] }] },
+  { id: 'review', name: 'Review', key: 'r', icon: 'loop', tabs: [
+    { name: 'Recall cards', to: 'p:#/recall', match: ['p:/recall'] },
+    { name: 'Quiz', to: 'p:#/quiz', match: ['p:/quiz', 'p:/quiz/'] },
+    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'], hidden: true, parent: 'Quiz' }] },
   { id: 'progress', name: 'Progress', key: 'g', icon: 'chart', tabs: [
     { name: 'Progress & reviews', to: 's:#progress', match: ['s:progress'] },
     { name: 'Learning map', to: 's:#roadmap', match: ['s:roadmap', 's:topic/'] },
     { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'], hidden: true, parent: 'Learning map' },
     { name: 'Format experiment', to: 's:#me', match: ['s:me'], hidden: true, parent: 'Progress & reviews' },
-    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'], hidden: true, parent: 'Progress & reviews' }] },
+    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'], hidden: true, parent: 'Progress & reviews' },
+    { name: 'Notebook', to: 's:#notebook', match: ['s:notebook'] }] },
   { id: 'settings', name: 'Settings', key: 's', icon: 'gear', hidden: true, tabs: [
     { name: 'Setup, sync & offline', to: 's:#setup', match: ['s:setup'] },
     { name: 'Practice settings', to: 'p:#/settings', match: ['p:/settings'] }] }

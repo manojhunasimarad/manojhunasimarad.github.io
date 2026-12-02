@@ -1,7 +1,7 @@
 // Written by build_web.py. Read by the page (boot.js) and by the offline worker (sw.js).
 self.LFZ_CONFIG = {
- "build": "5.2.1-learner-20261202b",
- "version": "5.1.0",
+ "build": "5.3.0-review-20261202",
+ "version": "5.3.0",
  "pyodideVersion": "0.29.4",
  "pyodideUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/",
  "pyodideCore": [
@@ -171,6 +171,10 @@ self.LFZ_CONFIG = {
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
   "icons/apple-touch-icon.png",
-  "icons/favicon.png"
+  "icons/favicon.png",
+  "code-run.mjs",
+  "lesson-steps.mjs",
+  "cpp-worker.js",
+  "py-snippet-worker.js"
  ]
 };

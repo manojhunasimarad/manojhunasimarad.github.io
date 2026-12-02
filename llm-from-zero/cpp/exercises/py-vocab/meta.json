@@ -1,0 +1,12 @@
+{
+ "title": "Build a vocabulary",
+ "signature": "std::vector<char> vocabulary(const std::string& text)",
+ "hints": [
+  "A std::set keeps one copy of each value, already sorted: std::set<char> seen(text.begin(), text.end());",
+  "Turn the set into a vector with the same begin/end trick: return std::vector<char>(seen.begin(), seen.end());"
+ ],
+ "differences": [
+  "sorted(set(text)) is two steps in C++ too: a std::set (unique and sorted) and then a vector made from it.",
+  "A char is one byte, so a letter such as é counts as two entries here. Python works in whole characters."
+ ]
+}

@@ -61,8 +61,11 @@ function typeset(el) {
   const nodes = $$(".tex", el);
   if (!nodes.length) return;
   const go = () => { if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise(nodes).catch(() => {}); };
-  if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(go);
-  else window.addEventListener("load", () => { if (window.MathJax && MathJax.startup) MathJax.startup.promise.then(go); }, { once: true });
+  if (window.MathJax && MathJax.startup && MathJax.startup.promise) { MathJax.startup.promise.then(go); return; }
+  // MathJax (2 MB) loads only on pages that show maths.
+  let sc = document.getElementById("mathjax-lazy");
+  if (!sc) { sc = document.createElement("script"); sc.id = "mathjax-lazy"; sc.src = "vendor/mathjax/tex-svg.js"; sc.async = true; document.head.append(sc); }
+  sc.addEventListener("load", () => { if (window.MathJax && MathJax.startup) MathJax.startup.promise.then(go); }, { once: true });
 }
 
 const chip = d => d ? `<span class="chip ${esc(d)}">${esc(d)}</span>` : "";

@@ -12,7 +12,7 @@ test('Every place in both apps belongs to exactly the section you would expect',
     's:library': 'learn', 's:lesson/py-01': 'learn', 'p:/learn': 'learn', 'p:/lesson/py-01': 'learn', 'p:/read': 'learn', 'p:/read?x=1': 'learn', 'p:/paper/0a1b': 'learn', 'p:/ask': 'learn', 'p:/lists/build': 'learn', 's:lab': 'learn',
     'p:/practice/python': 'practice', 'p:/ex/py-1': 'practice', 'p:/review/py-1': 'practice', 'p:/mock': 'practice',
     'p:/recall': 'review', 'p:/recall?id=3': 'review', 'p:/quiz': 'review', 'p:/quiz/run': 'review', 's:quiz': 'review',
-    'p:/etl': 'projects', 'p:/etl?goal=whole': 'projects', 'p:/etl/check': 'projects', 'p:/etl/check?t=x': 'projects', 's:projects': 'projects', 's:notebook': 'projects',
+    'p:/etl': 'practice', 'p:/etl?goal=whole': 'practice', 'p:/etl/check': 'practice', 'p:/etl/check?t=x': 'practice', 's:projects': 'practice', 's:notebook': 'progress',
     's:progress': 'progress', 's:roadmap': 'progress', 's:topic/python': 'progress', 's:topic/python?review': 'progress', 'p:/map': 'progress', 'p:/skill/x': 'progress', 'p:/roles': 'progress', 'p:/certs': 'progress',
     's:setup': 'settings', 'p:/settings': 'settings'
   };
@@ -33,7 +33,7 @@ test('Every tab target resolves back to its own tab, and links stay on the same 
   assert.equal(href('s:#today', 'studio'), '#today');
   assert.equal(href('p:#/recall', 'studio'), 'index.html#/recall');
   assert.equal(href('s:#clock', 'practice'), 'studio.html#clock');
-  assert.equal(SECTIONS.filter(s => !s.hidden).length, 6);
+  assert.equal(SECTIONS.filter(s => !s.hidden).length, 5, 'five bottom tabs at most, like other learning apps');
   assert.equal(new Set(SECTIONS.map(s => s.key)).size, SECTIONS.length);
 });
 

@@ -1,0 +1,13 @@
+{
+ "title": "Most frequent items",
+ "signature": "std::vector<std::pair<std::string, int>> top_n(const std::map<std::string, int>& counts, int n)",
+ "hints": [
+  "Copy the map into a vector of pairs: std::vector<std::pair<std::string, int>> items(counts.begin(), counts.end());",
+  "Sort with your own rule: std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { ... }). Return true when a should come first.",
+  "Higher count first (a.second > b.second); when the counts are equal, the smaller item first (a.first < b.first). Then keep only the first n with resize."
+ ],
+ "differences": [
+  "Python's sorted(key=lambda kv: (-kv[1], kv[0])) becomes a comparison function: given two items, say whether the first goes before the second.",
+  "A std::map is always sorted by key, while a Python dict keeps insertion order. Neither is sorted by count: you sort a copy."
+ ]
+}

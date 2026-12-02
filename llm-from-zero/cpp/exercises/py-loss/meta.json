@@ -1,0 +1,13 @@
+{
+ "title": "Average loss",
+ "signature": "double average_loss(const std::vector<std::vector<int>>& counts, const std::vector<int>& ids)",
+ "hints": [
+  "vocab_size is counts.size(). Loop over neighbouring pairs a = ids[i], b = ids[i + 1].",
+  "Row total: add up counts[a]. Then p = (counts[a][b] + 1.0) / (row_total + vocab_size). The 1.0 makes it a double division.",
+  "Add -std::log(p) for each pair (std::log is the natural log, from <cmath>) and divide by the number of pairs at the end."
+ ],
+ "differences": [
+  "math.log is std::log from <cmath>: both are the natural logarithm.",
+  "Writing 1.0 instead of 1 keeps the division in doubles; with ints the fraction would be thrown away."
+ ]
+}

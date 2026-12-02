@@ -1,6 +1,6 @@
 {
  "app": "llm-from-zero",
- "version": "5.2.1",
+ "version": "5.3.0",
  "date": "2026-12-02",
  "counts": {
   "subscriptions": 111,
@@ -39,6 +39,18 @@
   "Every exercise is checked before release: its reference solution must pass its tests and its starter must fail them."
  ],
  "changelog": [
+  {
+   "version": "5.3.0",
+   "date": "2026-12-02",
+   "changes": [
+    "Lessons come in short steps, one idea per screen, with Back and Next. \"Show as one page\" brings back the long view and is remembered.",
+    "Every example has a Run button: Python runs here, and so does C++ (a 19 MB compiler downloads on the first C++ run, then works offline).",
+    "C++ exercises run their tests in the browser and show each passing and failing case. C++ now covers all eight Stage 0 lessons and 25 exercises; programs that read files still need your own computer.",
+    "Answers to \"Predict before you run\" stay hidden until you ask. Finishing a lesson marks it read and counts toward a streak (one missed day a week is forgiven).",
+    "Five tabs at the bottom: Projects moved into Practice and the notebook into Progress. Settings shows the everyday options first; the laptop and developer notes are folded away.",
+    "The 2 MB maths renderer now loads only on pages that show maths."
+   ]
+  },
   {
    "version": "5.2.1",
    "date": "2026-12-02",

@@ -3,6 +3,7 @@
 // The program's exit code is 0 only when every test passes.
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -16,12 +17,23 @@ inline std::string show(const std::string& s) { return "\"" + s + "\""; }
 inline std::string show(const char* s) { return show(std::string(s)); }
 inline std::string show(bool b) { return b ? "true" : "false"; }
 inline std::string show(char c) { return std::string("'") + c + "'"; }
+// Declared first so that a vector of pairs, an optional vector or a map of vectors can all be shown.
 template <typename T> std::string show(const T& v);
+template <typename A, typename B> std::string show(const std::pair<A, B>& p);
+template <typename T> std::string show(const std::optional<T>& o);
+template <typename T> std::string show(const std::vector<T>& v);
+template <typename K, typename V> std::string show(const std::map<K, V>& m);
 template <typename A, typename B> std::string show(const std::pair<A, B>& p) { return "(" + show(p.first) + ", " + show(p.second) + ")"; }
 template <typename T> std::string show(const std::optional<T>& o) { return o ? show(*o) : "nullopt (no value)"; }
 template <typename T> std::string show(const std::vector<T>& v) {
   std::string out = "{";
   for (std::size_t i = 0; i < v.size(); ++i) out += (i ? ", " : "") + show(v[i]);
+  return out + "}";
+}
+template <typename K, typename V> std::string show(const std::map<K, V>& m) {
+  std::string out = "{";
+  bool first = true;
+  for (const auto& kv : m) { out += (first ? "" : ", ") + show(kv.first) + ": " + show(kv.second); first = false; }
   return out + "}";
 }
 template <typename T> std::string show(const T& v) { std::ostringstream o; o << v; return o.str(); }

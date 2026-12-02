@@ -1,8 +1,11 @@
 // C++ on the learning desk (Phase 4). One concept, one active language: the lesson page shows the C++
 // companion when C++ is chosen, and each covered exercise has a C++ page with its own draft, hints, a test
-// file to download and honest "Run on your computer" instructions. Nothing here compiles or runs C++ in the
-// browser, and nothing is sent anywhere: a local pass is recorded as self-reported, never as verified.
+// file to download. "Run tests" compiles and runs the learner's code with the tests in this browser (clang built
+// for WebAssembly, see code-run.mjs); nothing is sent anywhere. A pass here is recorded as verified; a pass the
+// learner reports from their own computer stays self-reported.
 import { LANG_KEY, LANGS, readLang } from './start.mjs';
+import { runCpp, cppSaved, cppNeedsComputer, explainCrash, CPP_DOWNLOAD_MB } from './code-run.mjs';
+import { markActiveDay } from './lesson-steps.mjs';
 
 export const CPP_KEY = 'lfz-cpp-v1';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +63,7 @@ export function exerciseLinks(d, ids, titles, current) {
   return `<ul class="try-list">${ids.map(id => {
     const cov = d?.coverage?.exercises?.[id], has = !!d?.exercises?.[id], t = esc(titles.get(id) || id);
     const py = `<a class="button${current === 'python' ? ' primary' : ''}" href="index.html#/ex/${esc(id)}">Python: open and run here</a>`;
-    const cpp = has ? `<a class="button${current === 'cpp' ? ' primary' : ''}" href="#cpp/${esc(id)}">C++: write here, run on your computer</a>` : '';
+    const cpp = has ? `<a class="button${current === 'cpp' ? ' primary' : ''}" href="#cpp/${esc(id)}">C++: open and run here</a>` : '';
     const note = current === 'cpp' && !has ? `<p class="small muted">Python only: ${esc(cov?.reason || 'C++ version not written yet.')}</p>` : '';
     return `<li><b>${t}</b><div class="actions">${current === 'cpp' ? cpp + py : py + cpp}</div>${note}</li>`;
   }).join('')}</ul>`;
@@ -70,29 +73,50 @@ export function exerciseLinks(d, ids, titles, current) {
 export function renderCppExercise(screen, d, id, { statement = '', lessonId = null, next = null } = {}) {
   const v = d.exercises[id];
   if (!v) { screen.innerHTML = `<h1>No C++ version of this exercise yet</h1><p>${esc(d.coverage.exercises[id]?.reason || '')}</p><p><a href="index.html#/ex/${esc(id)}">Open the Python version</a></p>`; return; }
-  const st = cppState(), draft = st.drafts[id]?.code ?? v.starter, tried = (st.downloads[id] || 0) > 0 || (st.drafts[id] && st.drafts[id].code !== v.starter);
-  screen.innerHTML = `<p class="eyebrow">PRACTICE · C++ VERSION</p><h1>${esc(v.title)}</h1>
+  const st = cppState(), draft = st.drafts[id]?.code ?? v.starter, tried = (st.downloads[id] || 0) > 0 || (st.runs?.[id] || 0) > 0 || (st.drafts[id] && st.drafts[id].code !== v.starter);
+  const passed = st.local[id]?.passed && st.local[id]?.kind === 'browser', files = cppNeedsComputer(v.solution);
+  screen.innerHTML = `<p class="eyebrow">PRACTICE · C++</p><h1>${esc(v.title)}</h1>
     <div class="cpp-ex">
       <section class="ls-statement"><h2>The task</h2>${statement}<p>In C++ the function is <code>${esc(v.signature)}</code>.</p></section>
       <section><h2>Your code</h2><label class="visually-hidden" for="cpp-code">Your C++ code for ${esc(v.title)}</label>
         <textarea id="cpp-code" class="code-input" spellcheck="false" autocapitalize="off" autocomplete="off" rows="${Math.min(22, Math.max(8, draft.split('\n').length + 2))}">${esc(draft)}</textarea>
         <p class="small muted" id="cpp-saved" aria-live="polite">${st.drafts[id] ? 'Your draft is saved in this browser.' : 'Changes are saved in this browser as you type.'}</p>
-        <div class="actions"><button type="button" class="primary" data-cpp="download">Download file to run</button><button type="button" data-cpp="copy">Copy file</button><button type="button" data-cpp="reset">Start again from the starter</button></div></section>
-      <section class="run-local"><h2>Run it on your computer</h2>
-        <p>This site runs Python in the browser but not C++. The file you download has your code and the tests in one place, so one command checks it:</p>
-        <pre data-lang="shell"><code>g++ -std=c++17 -Wall -Wextra ${esc(id)}.cpp -o ${esc(id)} &amp;&amp; ./${esc(id)}</code></pre>
-        <details><summary>Windows, and getting a compiler</summary><p>On Windows with MSYS2 or MinGW: <code>g++ -std=c++17 -Wall -Wextra ${esc(id)}.cpp -o ${esc(id)}.exe</code>, then <code>${esc(id)}.exe</code>. With Visual Studio's Developer Command Prompt: <code>cl /std:c++17 /EHsc ${esc(id)}.cpp</code>. On macOS install the command line tools (<code>xcode-select --install</code>) and use <code>clang++</code> with the same options. On Linux install <code>g++</code> from your package manager.</p></details>
-        <p>It prints <b>PASS</b> or <b>FAIL</b> for each test. A FAIL shows what was expected and what your code returned. When the last line says every test passed, record it below.</p>
-        <p><label><input type="checkbox" data-cpp="local"${st.local[id]?.passed ? ' checked' : ''}> All tests passed when I ran it on my computer</label><br><span class="small muted">Recorded as <b>self-reported</b>. The site did not run your code, so this is not shown as a verified pass.</span></p></section>
+        <div class="actions">${files ? '' : '<button type="button" class="primary run-tests" data-cpp="run">▶ Run tests</button>'}<button type="button" data-cpp="reset">Start again</button></div>${files ? '<p class="info">This exercise reads a file, which the in-browser C++ runner cannot do. Run it on your own computer (below), or try the Python version, which runs here.</p>' : ''}
+        <div class="test-results" id="cpp-results" aria-live="polite">${passed ? '<p class="pass-line"><b>✓ You passed every test here before.</b> Run again any time.</p>' : ''}</div></section>
       <section><h2>Hints, one at a time</h2><ol class="hint-list">${v.hints.map((h, i) => `<li${i ? ' hidden' : ''}>${esc(h)}</li>`).join('')}</ol>${v.hints.length > 1 ? '<button type="button" data-cpp="hint">Show another hint</button>' : ''}</section>
-      <section><h2>Coming from Python?</h2><ul>${v.differences.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
-      <section><h2>Reference solution</h2>${tried || st.solution[id] ? `<details${st.solution[id] ? ' open' : ''} data-cpp="solution"><summary>Show the solution</summary>${codeBlock(v.solution, 'cpp')}</details>` : '<p class="muted">Unlocks after you change the starter or download your file once: try it yourself first.</p>'}</section>
-      <p class="actions">${lessonId ? `<a class="button" href="#lesson/${esc(lessonId)}">← Back to the lesson</a>` : ''}<a class="button" href="index.html#/ex/${esc(id)}">Python version (runs here)</a>${next ? `<a class="button" href="${esc(next.href)}">Next: ${esc(next.title)} →</a>` : ''}</p>
+      <details class="more"><summary>Coming from Python?</summary><ul>${v.differences.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+      <section><h2>Reference solution</h2>${tried || st.solution[id] ? `<details${st.solution[id] ? ' open' : ''} data-cpp="solution"><summary>Show the solution</summary>${codeBlock(v.solution, 'cpp')}</details>` : '<p class="muted">Unlocks after your first run: try it yourself first.</p>'}</section>
+      <details class="more run-local"${files ? ' open' : ''}><summary>${files ? 'Run it on your own computer' : 'Run it on your own computer instead'}</summary>
+        <p>Download one file with your code and the tests, then run one command:</p>
+        <pre data-lang="shell"><code>g++ -std=c++17 -Wall -Wextra ${esc(id)}.cpp -o ${esc(id)} &amp;&amp; ./${esc(id)}</code></pre>
+        <div class="actions"><button type="button" data-cpp="download">Download ${esc(id)}.cpp</button><button type="button" data-cpp="copy">Copy file</button></div>
+        <p class="small">Windows (MSYS2 or MinGW): <code>g++ -std=c++17 -Wall -Wextra ${esc(id)}.cpp -o ${esc(id)}.exe</code>, then <code>${esc(id)}.exe</code>. Visual Studio: <code>cl /std:c++17 /EHsc ${esc(id)}.cpp</code>. macOS: <code>xcode-select --install</code>, then <code>clang++</code> with the same options.</p>
+        <p><label><input type="checkbox" data-cpp="local"${st.local[id]?.passed && st.local[id]?.kind !== 'browser' ? ' checked' : ''}> All tests passed on my computer</label> <span class="small muted">(recorded as self-reported)</span></p></details>
+      <p class="actions">${lessonId ? `<a class="button" href="#lesson/${esc(lessonId)}">← Back to the lesson</a>` : ''}${next ? `<a class="button${passed ? ' primary' : ''}" data-next href="${esc(next.href)}">Next: ${esc(next.title)} →</a>` : ''}<a class="button" href="index.html#/ex/${esc(id)}">Same exercise in Python</a></p>
     </div>`;
   const ta = screen.querySelector('#cpp-code'), saved = screen.querySelector('#cpp-saved');
   let t = 0;
   ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { const s = cppState(); s.drafts[id] = { code: ta.value, updated: Date.now() }; saved.textContent = saveState(s) ? 'Draft saved in this browser.' : 'Could not save: browser storage is full or blocked.'; }, 300); });
   ta.addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); const a = ta.selectionStart; ta.setRangeText('    ', a, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+  const results = screen.querySelector('#cpp-results'), runBtn = screen.querySelector('[data-cpp="run"]');
+  if (runBtn) runBtn.onclick = async () => {
+    runBtn.disabled = true;
+    const s0 = cppState(); s0.drafts[id] = { code: ta.value, updated: Date.now() }; s0.runs = s0.runs || {}; s0.runs[id] = (s0.runs[id] || 0) + 1; saveState(s0);
+    const say = m => { results.innerHTML = `<p class="muted">${esc(m)}</p>`; };
+    say(!(await cppSaved()) ? `First C++ run: downloading the compiler (about ${CPP_DOWNLOAD_MB} MB, once). Wi-Fi helps.` : 'Compiling…');
+    try {
+      const r = await runCpp(testFile(d, id, ta.value), { onStatus: say });
+      markActiveDay();
+      results.innerHTML = resultsHTML(r);
+      if (r.ok) {
+        const s = cppState(); s.local[id] = { passed: true, at: Date.now(), kind: 'browser' }; saveState(s);
+        screen.querySelector('[data-next]')?.classList.add('primary');
+      }
+      if (!screen.querySelector('[data-cpp="solution"]')) { const keep = results.innerHTML; renderCppExercise(screen, d, id, { statement, lessonId, next }); screen.querySelector('#cpp-results').innerHTML = keep; }
+    } catch (e) {
+      results.innerHTML = `<p><b>Could not run here.</b> ${navigator.onLine === false ? 'You are offline and the compiler is not saved on this device yet.' : 'Try again in a moment, or run it on your own computer (below).'}</p><details class="small"><summary>Technical details</summary><pre data-lang="output">${esc(String(e.message).slice(0, 1500))}</pre></details>`;
+    } finally { runBtn.disabled = false; }
+  };
   screen.querySelector('[data-cpp="download"]').onclick = () => {
     const blob = new Blob([testFile(d, id, ta.value)], { type: 'text/x-c++src' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = id + '.cpp'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -105,6 +129,17 @@ export function renderCppExercise(screen, d, id, { statement = '', lessonId = nu
   screen.querySelector('[data-cpp="hint"]')?.addEventListener('click', e => { const next = screen.querySelector('.hint-list li[hidden]'); if (next) { next.hidden = false; next.setAttribute('tabindex', '-1'); next.focus(); } if (!screen.querySelector('.hint-list li[hidden]')) e.target.hidden = true; });
   screen.querySelector('[data-cpp="local"]').onchange = e => { const s = cppState(); if (e.target.checked) s.local[id] = { passed: true, at: Date.now(), kind: 'self-reported' }; else delete s.local[id]; saveState(s); };
   screen.querySelector('[data-cpp="solution"]')?.addEventListener('toggle', e => { if (e.target.open) { const s = cppState(); s.solution[id] = s.solution[id] || Date.now(); saveState(s); } });
+}
+/** Test results as a list: PASS lines short, FAIL lines with what was expected and what came back. */
+export function resultsHTML(r) {
+  if (r.stage === 'compile' || r.stage === 'link') return `<p class="fail-line"><b>Did not compile.</b> Fix the first error, then run again.</p><pre class="run-err" data-lang="output">${esc(r.diagnostics)}</pre>${explainCrash(r.diagnostics) ? `<p class="small">${esc(explainCrash(r.diagnostics))}</p>` : ''}`;
+  if (r.stage === 'timeout') return `<p class="fail-line"><b>Stopped.</b> ${esc(r.crash)}</p>`;
+  const out = r.output || '', blocks = out.split(/\n(?=PASS|FAIL)/), summary = /(\d+) of (\d+) tests passed\./.exec(out);
+  const items = blocks.filter(b => /^(PASS|FAIL)/.test(b)).map(b => { const ok = b.startsWith('PASS'); return `<li class="${ok ? 'pass' : 'fail'}"><b>${ok ? '✓' : '✗'}</b> <code>${esc(b.replace(/^(PASS|FAIL)\s+/, '').split('\n')[0])}</code>${ok ? '' : `<pre data-lang="output">${esc(b.split('\n').slice(1).join('\n').replace(/\n\n[\s\S]*$/, '').split('\n').map(l => l.trim()).filter(Boolean).join('\n'))}</pre>`}</li>`; });
+  const head = r.ok ? `<p class="pass-line"><b>✓ ${summary ? `All ${summary[2]} tests passed.` : 'All tests passed.'}</b> Nice work.</p>`
+    : `<p class="fail-line"><b>${summary ? `${summary[1]} of ${summary[2]} tests passed.` : 'Not passing yet.'}</b> Read the first ✗: what did you expect, and what came back?</p>`;
+  const crash = r.crash ? `<p class="fail-line"><b>The program crashed.</b> ${esc(explainCrash(r.crash) || r.crash)}</p>` : '';
+  return head + crash + (items.length ? `<ul class="test-list">${items.join('')}</ul>` : out ? `<pre data-lang="output">${esc(out)}</pre>` : '');
 }
 // A reset deletes a draft: ask in words on the page rather than a browser dialog (dialogs block automation and screen readers handle them poorly).
 let resetArmed = 0;

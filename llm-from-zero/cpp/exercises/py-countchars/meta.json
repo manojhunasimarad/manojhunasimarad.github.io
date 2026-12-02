@@ -1,0 +1,12 @@
+{
+ "title": "Count characters",
+ "signature": "std::map<char, int> count_chars(const std::string& text)",
+ "hints": [
+  "Make an empty std::map<char, int> counts; then loop: for (char ch : text) { ... }.",
+  "counts[ch] creates the entry with value 0 the first time you use it, so counts[ch] += 1; is the whole loop body."
+ ],
+ "differences": [
+  "counts[ch] on a std::map adds a missing key with a default value (0 for int). Python's d[ch] raises KeyError instead, which is why Python code uses d.get(ch, 0).",
+  "A std::map keeps its keys sorted; a Python dict keeps them in the order they were added."
+ ]
+}

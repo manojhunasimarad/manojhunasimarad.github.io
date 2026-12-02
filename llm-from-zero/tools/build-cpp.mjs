@@ -42,7 +42,7 @@ export function build() {
   const coverage = { exercises: {}, lessons: {} };
   for (const e of ex) {
     const cpp = !!variants[e.id];
-    coverage.exercises[e.id] = { title: e.title, set: e.set, python: 'runs in the browser', cpp: cpp ? 'checked example, run on your computer' : null,
+    coverage.exercises[e.id] = { title: e.title, set: e.set, python: 'runs in the browser', cpp: cpp ? (/#include\s*<fstream>/.test(variants[e.id].solution) ? 'reads files: run on your computer' : 'runs in the browser') : null,
       ...(cpp ? {} : { reason: EXERCISE_REASON[e.id] || SET_REASON[e.set] || 'C++ version not written yet.' }) };
   }
   for (const l of lessons) coverage.lessons[l.id] = { python: true, cpp: !!lessonVariants[l.id] };
@@ -50,7 +50,7 @@ export function build() {
   for (const id of Object.keys(lessonVariants)) if (!lessons.some(l => l.id === id)) throw Error('C++ companion for unknown lesson ' + id);
   return {
     version: 1,
-    runtime: { python: 'Python 3.12 (Pyodide 0.29.4), runs in this browser', cpp: 'C++17. Checked with g++ 13.3 and clang++ 18.1 (-Wall -Wextra -pedantic -Werror, plus AddressSanitizer/UBSan). Not run in this browser: you compile and run it on your own computer.' },
+    runtime: { python: 'Python 3.12 (Pyodide 0.29.4), runs in this browser', cpp: 'C++17, compiled and run in this browser by clang 8 built for WebAssembly (exceptions and file input/output do not work there). Also checked with g++ 13.3 and clang++ 18.1 (-Wall -Wextra -pedantic -Werror, plus AddressSanitizer/UBSan).' },
     compile: 'g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE && ./FILE',
     compileWindows: 'g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE.exe && FILE.exe',
     check: read('cpp/check.hpp'),

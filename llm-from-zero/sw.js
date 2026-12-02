@@ -5,6 +5,8 @@ importScripts("config.js");
 const C = self.LFZ_CONFIG;
 const SHELL = "lfz-shell-" + C.build;
 const RUNTIME = "lfz-python-" + C.pyodideVersion;
+// The C++ compiler (vendor/clang, about 19 MB) is saved the first time C++ runs and kept across app updates.
+const CPP_RUNTIME = "lfz-cpp-clang8-1";
 const scope = new URL(self.registration.scope);
 const pyodideBase = new URL(C.pyodideUrl, scope).href;
 
@@ -31,7 +33,7 @@ async function fetchRetry(url, opts = {}, tries = 2) {
 }
 // Every file the learning desk (studio.html) loads: reading offline is ready only when all are cached.
 // tools/offline.test.mjs fails if studio.html starts loading a file that is not on this list.
-const READING = ["auth.mjs", "clock-core.mjs", "clock.mjs", "cloud-sync.mjs", "coach-core.mjs", "coach.mjs", "cpp-ui.mjs", "lesson-extras.mjs", "content/lesson-guide.json", "content/resources.json", "content/cpp.json", "content/etl-guide.json", "content/etl-proofs.json", "content/learning-graph.json", "content/lessons.json", "content/quiz.json", "content/studio.json", "etl-core.mjs", "etl-guide.mjs", "etl-map.mjs", "etl-proof-core.mjs", "etl-proof.mjs", "explain.js", "journey-core.mjs", "learning-engine.mjs", "learning-ui.mjs", "learning.css", "offline.mjs", "quiz-core.mjs", "quiz-ui.mjs", "rail.mjs", "self-core.mjs", "self.mjs", "site-nav.mjs", "site.css", "start.mjs", "studio-core.mjs", "studio.css", "studio.html", "studio.mjs", "studio.webmanifest", "style.css", "sync-ui.mjs", "theme.js", "tour.mjs"];
+const READING = ["auth.mjs", "clock-core.mjs", "clock.mjs", "cloud-sync.mjs", "coach-core.mjs", "coach.mjs", "code-run.mjs", "cpp-ui.mjs", "lesson-extras.mjs", "content/lesson-guide.json", "content/resources.json", "content/cpp.json", "content/etl-guide.json", "content/etl-proofs.json", "content/learning-graph.json", "content/lessons.json", "content/quiz.json", "content/studio.json", "etl-core.mjs", "etl-guide.mjs", "etl-map.mjs", "etl-proof-core.mjs", "etl-proof.mjs", "explain.js", "journey-core.mjs", "learning-engine.mjs", "learning-ui.mjs", "learning.css", "lesson-steps.mjs", "offline.mjs", "quiz-core.mjs", "quiz-ui.mjs", "rail.mjs", "self-core.mjs", "self.mjs", "site-nav.mjs", "site.css", "start.mjs", "studio-core.mjs", "studio.css", "studio.html", "studio.mjs", "studio.webmanifest", "style.css", "sync-ui.mjs", "theme.js", "tour.mjs"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(C.precache)).then(() => self.skipWaiting()));
@@ -39,7 +41,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith("lfz-") && k !== SHELL && k !== RUNTIME).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith("lfz-") && k !== SHELL && k !== RUNTIME && k !== CPP_RUNTIME).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -60,6 +62,7 @@ self.addEventListener("fetch", e => {
   if (/^\/(studio-api|api)\//.test(url.pathname)) return;
   if (url.href.startsWith(pyodideBase)) { e.respondWith(fromCache(RUNTIME, req)); return; }
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (url.pathname.startsWith(scope.pathname + "vendor/clang/")) { e.respondWith(fromCache(CPP_RUNTIME, req)); return; }
   if (req.mode === "navigate") {
     // Hash routes need no SPA rewrite. Preserve studio.html and audio/index.html
     // instead of replacing every navigation with the Python practice shell.

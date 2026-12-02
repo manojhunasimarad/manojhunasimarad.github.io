@@ -65,7 +65,7 @@ export function startChoiceHTML({ tracks, lang }) {
   <p class="intro">Short lessons, small exercises that check your code and tell you what went wrong, and reviews spaced out so you remember. Everything stays on this device unless you turn on sync.</p>
   <fieldset class="sc-lang"><legend>Language for the programming basics</legend>
     <label><input type="radio" name="sc-lang" value="python"${lang === 'python' ? ' checked' : ''}> Python <small>runs here, in your browser</small></label>
-    <label><input type="radio" name="sc-lang" value="cpp"${lang === 'cpp' ? ' checked' : ''}> C++ <small>checked examples you compile and run on your own computer</small></label>
+    <label><input type="radio" name="sc-lang" value="cpp"${lang === 'cpp' ? ' checked' : ''}> C++ <small>also runs here (the first run downloads a 19 MB compiler)</small></label>
   </fieldset>
   <div class="sc-routes">
     <button type="button" class="sc-route primary" data-start-route="beginner"><b>I'm new to programming</b><span>Start with lesson 1, values and variables (about 10 minutes), then convert a temperature in code.</span></button>

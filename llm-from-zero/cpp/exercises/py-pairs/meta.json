@@ -1,0 +1,13 @@
+{
+ "title": "Training pairs",
+ "signature": "std::vector<std::pair<int, int>> make_pairs(const std::vector<int>& ids)",
+ "hints": [
+  "Loop over the positions that have a neighbour: for (std::size_t i = 0; i + 1 < ids.size(); ++i).",
+  "Write i + 1 < ids.size(), not i < ids.size() - 1: size() is unsigned, so for an empty vector size() - 1 wraps around to a huge number.",
+  "Inside the loop: pairs.push_back({ids[i], ids[i + 1]});"
+ ],
+ "differences": [
+  "A Python list comprehension becomes a loop that push_backs into a vector.",
+  "size() is unsigned in C++: 0 - 1 is not -1 but the largest possible number. Python's len() is an ordinary int."
+ ]
+}

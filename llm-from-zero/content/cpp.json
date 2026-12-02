@@ -2,11 +2,11 @@
  "version": 1,
  "runtime": {
   "python": "Python 3.12 (Pyodide 0.29.4), runs in this browser",
-  "cpp": "C++17. Checked with g++ 13.3 and clang++ 18.1 (-Wall -Wextra -pedantic -Werror, plus AddressSanitizer/UBSan). Not run in this browser: you compile and run it on your own computer."
+  "cpp": "C++17, compiled and run in this browser by clang 8 built for WebAssembly (exceptions and file input/output do not work there). Also checked with g++ 13.3 and clang++ 18.1 (-Wall -Wextra -pedantic -Werror, plus AddressSanitizer/UBSan)."
  },
  "compile": "g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE && ./FILE",
  "compileWindows": "g++ -std=c++17 -Wall -Wextra FILE.cpp -o FILE.exe && FILE.exe",
- "check": "// A tiny test helper for the C++ exercises. Portable C++17, no libraries beyond the standard library.\n// Each check prints what was tested, what was expected and what your code returned, then a summary.\n// The program's exit code is 0 only when every test passes.\n#include <cmath>\n#include <iostream>\n#include <optional>\n#include <sstream>\n#include <string>\n#include <utility>\n#include <vector>\n\nnamespace lfz {\ninline int passed = 0, failed = 0;\n\ninline std::string show(const std::string& s) { return \"\\\"\" + s + \"\\\"\"; }\ninline std::string show(const char* s) { return show(std::string(s)); }\ninline std::string show(bool b) { return b ? \"true\" : \"false\"; }\ninline std::string show(char c) { return std::string(\"'\") + c + \"'\"; }\ntemplate <typename T> std::string show(const T& v);\ntemplate <typename A, typename B> std::string show(const std::pair<A, B>& p) { return \"(\" + show(p.first) + \", \" + show(p.second) + \")\"; }\ntemplate <typename T> std::string show(const std::optional<T>& o) { return o ? show(*o) : \"nullopt (no value)\"; }\ntemplate <typename T> std::string show(const std::vector<T>& v) {\n  std::string out = \"{\";\n  for (std::size_t i = 0; i < v.size(); ++i) out += (i ? \", \" : \"\") + show(v[i]);\n  return out + \"}\";\n}\ntemplate <typename T> std::string show(const T& v) { std::ostringstream o; o << v; return o.str(); }\n\ntemplate <typename A, typename B>\nvoid check_eq(const std::string& what, const A& got, const B& want) {\n  const bool ok = got == want;\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << show(want) << \"\\n      got      \" << show(got) << \"\\n\";\n}\ninline void check_near(const std::string& what, double got, double want, double tol = 1e-9) {\n  const bool ok = std::fabs(got - want) <= tol * (1.0 + std::fabs(want));\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << want << \"\\n      got      \" << got << \"\\n\";\n}\ninline int summary() {\n  std::cout << \"\\n\" << passed << \" of \" << (passed + failed) << \" tests passed.\\n\";\n  if (failed) std::cout << \"Read the first FAIL above: what did you expect your code to return, and why did it return something else?\\n\";\n  return failed ? 1 : 0;\n}\n}  // namespace lfz\n\n#define CHECK_EQ(expr, want) lfz::check_eq(#expr, (expr), (want))\n#define CHECK_NEAR(expr, want) lfz::check_near(#expr, (expr), (want))\n",
+ "check": "// A tiny test helper for the C++ exercises. Portable C++17, no libraries beyond the standard library.\n// Each check prints what was tested, what was expected and what your code returned, then a summary.\n// The program's exit code is 0 only when every test passes.\n#include <cmath>\n#include <iostream>\n#include <map>\n#include <optional>\n#include <sstream>\n#include <string>\n#include <utility>\n#include <vector>\n\nnamespace lfz {\ninline int passed = 0, failed = 0;\n\ninline std::string show(const std::string& s) { return \"\\\"\" + s + \"\\\"\"; }\ninline std::string show(const char* s) { return show(std::string(s)); }\ninline std::string show(bool b) { return b ? \"true\" : \"false\"; }\ninline std::string show(char c) { return std::string(\"'\") + c + \"'\"; }\n// Declared first so that a vector of pairs, an optional vector or a map of vectors can all be shown.\ntemplate <typename T> std::string show(const T& v);\ntemplate <typename A, typename B> std::string show(const std::pair<A, B>& p);\ntemplate <typename T> std::string show(const std::optional<T>& o);\ntemplate <typename T> std::string show(const std::vector<T>& v);\ntemplate <typename K, typename V> std::string show(const std::map<K, V>& m);\ntemplate <typename A, typename B> std::string show(const std::pair<A, B>& p) { return \"(\" + show(p.first) + \", \" + show(p.second) + \")\"; }\ntemplate <typename T> std::string show(const std::optional<T>& o) { return o ? show(*o) : \"nullopt (no value)\"; }\ntemplate <typename T> std::string show(const std::vector<T>& v) {\n  std::string out = \"{\";\n  for (std::size_t i = 0; i < v.size(); ++i) out += (i ? \", \" : \"\") + show(v[i]);\n  return out + \"}\";\n}\ntemplate <typename K, typename V> std::string show(const std::map<K, V>& m) {\n  std::string out = \"{\";\n  bool first = true;\n  for (const auto& kv : m) { out += (first ? \"\" : \", \") + show(kv.first) + \": \" + show(kv.second); first = false; }\n  return out + \"}\";\n}\ntemplate <typename T> std::string show(const T& v) { std::ostringstream o; o << v; return o.str(); }\n\ntemplate <typename A, typename B>\nvoid check_eq(const std::string& what, const A& got, const B& want) {\n  const bool ok = got == want;\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << show(want) << \"\\n      got      \" << show(got) << \"\\n\";\n}\ninline void check_near(const std::string& what, double got, double want, double tol = 1e-9) {\n  const bool ok = std::fabs(got - want) <= tol * (1.0 + std::fabs(want));\n  (ok ? passed : failed)++;\n  std::cout << (ok ? \"PASS  \" : \"FAIL  \") << what << \"\\n\";\n  if (!ok) std::cout << \"      expected \" << want << \"\\n      got      \" << got << \"\\n\";\n}\ninline int summary() {\n  std::cout << \"\\n\" << passed << \" of \" << (passed + failed) << \" tests passed.\\n\";\n  if (failed) std::cout << \"Read the first FAIL above: what did you expect your code to return, and why did it return something else?\\n\";\n  return failed ? 1 : 0;\n}\n}  // namespace lfz\n\n#define CHECK_EQ(expr, want) lfz::check_eq(#expr, (expr), (want))\n#define CHECK_NEAR(expr, want) lfz::check_near(#expr, (expr), (want))\n",
  "exercises": {
   "dsa-binary-search": {
    "title": "Binary search",
@@ -133,6 +133,23 @@
    "solution": "#include <cctype>\n#include <string>\n\nbool is_palindrome(const std::string& s) {\n    if (s.empty()) return true;\n    std::size_t i = 0, j = s.size() - 1;\n    auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };\n    auto lower = [](char c) { return std::tolower(static_cast<unsigned char>(c)); };\n    while (i < j) {\n        if (!alnum(s[i])) ++i;\n        else if (!alnum(s[j])) --j;\n        else if (lower(s[i]) != lower(s[j])) return false;\n        else { ++i; --j; }\n    }\n    return true;\n}\n",
    "tests": "int main() {\n    CHECK_EQ(is_palindrome(\"A man, a plan, a canal: Panama\"), true);\n    CHECK_EQ(is_palindrome(\"race a car\"), false);\n    CHECK_EQ(is_palindrome(\"\"), true);\n    CHECK_EQ(is_palindrome(\"0P\"), false);\n    return lfz::summary();\n}\n"
   },
+  "py-bigrams": {
+   "title": "Count bigrams",
+   "signature": "std::vector<std::vector<int>> count_bigrams(const std::vector<int>& ids, int vocab_size)",
+   "hints": [
+    "Make the grid filled with zeros in one line: std::vector<std::vector<int>> counts(vocab_size, std::vector<int>(vocab_size, 0));",
+    "Loop over neighbours with i + 1 < ids.size() and add one: counts[ids[i]][ids[i + 1]] += 1;"
+   ],
+   "differences": [
+    "[[0] * n for _ in range(n)] is a vector of n vectors, each made of n zeros.",
+    "In Python, [[0] * n] * n would share one row n times (a classic bug). Copies in C++ are real copies, so the one-line constructor is safe."
+   ],
+   "statement": "<p>Write <code>count_bigrams(ids, vocab_size)</code>. It returns a grid (a list of lists) of size <code>vocab_size</code> × <code>vocab_size</code>.</p>\n<p><code>counts[a][b]</code> is how many times token <code>b</code> came directly after token <code>a</code> in <code>ids</code>.</p>",
+   "difficulty": "medium",
+   "starter": "#include <vector>\n\nstd::vector<std::vector<int>> count_bigrams(const std::vector<int>& ids, int vocab_size) {\n    (void)ids;\n    (void)vocab_size;\n    return {};  // replace: a vocab_size × vocab_size grid of counts\n}\n",
+   "solution": "#include <vector>\n\nstd::vector<std::vector<int>> count_bigrams(const std::vector<int>& ids, int vocab_size) {\n    std::vector<std::vector<int>> counts(vocab_size, std::vector<int>(vocab_size, 0));\n    for (std::size_t i = 0; i + 1 < ids.size(); ++i) counts[ids[i]][ids[i + 1]] += 1;\n    return counts;\n}\n",
+   "tests": "int main() {\n    using Grid = std::vector<std::vector<int>>;\n    CHECK_EQ(count_bigrams({0, 1, 0, 1, 2}, 3), (Grid{{0, 2, 0}, {1, 0, 1}, {0, 0, 0}}));\n    CHECK_EQ(count_bigrams({}, 2), (Grid{{0, 0}, {0, 0}}));\n    CHECK_EQ(count_bigrams({1}, 2), (Grid{{0, 0}, {0, 0}}));\n    return lfz::summary();\n}\n"
+  },
   "py-celsius": {
    "title": "Celsius to Fahrenheit",
    "signature": "double celsius_to_fahrenheit(double c)",
@@ -150,6 +167,23 @@
    "starter": "double celsius_to_fahrenheit(double c) {\n    (void)c;  // remove this line when you use c\n    return 0;  // replace with the formula\n}\n",
    "solution": "double celsius_to_fahrenheit(double c) {\n    return c * 9 / 5 + 32;\n}\n",
    "tests": "int main() {\n    CHECK_NEAR(celsius_to_fahrenheit(0), 32.0);\n    CHECK_NEAR(celsius_to_fahrenheit(100), 212.0);\n    CHECK_NEAR(celsius_to_fahrenheit(-40), -40.0);\n    return lfz::summary();\n}\n"
+  },
+  "py-countchars": {
+   "title": "Count characters",
+   "signature": "std::map<char, int> count_chars(const std::string& text)",
+   "hints": [
+    "Make an empty std::map<char, int> counts; then loop: for (char ch : text) { ... }.",
+    "counts[ch] creates the entry with value 0 the first time you use it, so counts[ch] += 1; is the whole loop body."
+   ],
+   "differences": [
+    "counts[ch] on a std::map adds a missing key with a default value (0 for int). Python's d[ch] raises KeyError instead, which is why Python code uses d.get(ch, 0).",
+    "A std::map keeps its keys sorted; a Python dict keeps them in the order they were added."
+   ],
+   "statement": "<p>Write <code>count_chars(text)</code>. It returns a dictionary that maps each character to how many times it appears.</p>\n<p>Do not use <code>collections.Counter</code>. Build the dictionary yourself.</p>",
+   "difficulty": "easy",
+   "starter": "#include <map>\n#include <string>\n\nstd::map<char, int> count_chars(const std::string& text) {\n    (void)text;\n    return {};  // replace: count each character\n}\n",
+   "solution": "#include <map>\n#include <string>\n\nstd::map<char, int> count_chars(const std::string& text) {\n    std::map<char, int> counts;\n    for (char ch : text) counts[ch] += 1;\n    return counts;\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(count_chars(\"hello\"), (std::map<char, int>{{'h', 1}, {'e', 1}, {'l', 2}, {'o', 1}}));\n    CHECK_EQ(count_chars(\"a a\"), (std::map<char, int>{{'a', 2}, {' ', 1}}));\n    CHECK_EQ(count_chars(\"\"), (std::map<char, int>{}));\n    return lfz::summary();\n}\n"
   },
   "py-even": {
    "title": "Even or odd",
@@ -204,6 +238,77 @@
    "solution": "#include <optional>\n#include <vector>\n\nstd::optional<int> largest(const std::vector<int>& numbers) {\n    if (numbers.empty()) {\n        return std::nullopt;\n    }\n    int best = numbers[0];\n    for (int x : numbers) {\n        if (x > best) {\n            best = x;\n        }\n    }\n    return best;\n}\n",
    "tests": "int main() {\n    CHECK_EQ(largest({3, 9, 2}), std::optional<int>(9));\n    CHECK_EQ(largest({5}), std::optional<int>(5));\n    CHECK_EQ(largest({-7, -2, -9}), std::optional<int>(-2));\n    CHECK_EQ(largest({}), std::optional<int>());\n    return lfz::summary();\n}\n"
   },
+  "py-loss": {
+   "title": "Average loss",
+   "signature": "double average_loss(const std::vector<std::vector<int>>& counts, const std::vector<int>& ids)",
+   "hints": [
+    "vocab_size is counts.size(). Loop over neighbouring pairs a = ids[i], b = ids[i + 1].",
+    "Row total: add up counts[a]. Then p = (counts[a][b] + 1.0) / (row_total + vocab_size). The 1.0 makes it a double division.",
+    "Add -std::log(p) for each pair (std::log is the natural log, from <cmath>) and divide by the number of pairs at the end."
+   ],
+   "differences": [
+    "math.log is std::log from <cmath>: both are the natural logarithm.",
+    "Writing 1.0 instead of 1 keeps the division in doubles; with ints the fraction would be thrown away."
+   ],
+   "statement": "<p>Write <code>average_loss(counts, ids)</code>. It returns how surprised the bigram model is by the sequence <code>ids</code>. Lower is better.</p>\n<p>For each neighbouring pair <code>(a, b)</code> in <code>ids</code>, the model's probability is</p>\n<p><code>p = (counts[a][b] + 1) / (sum(counts[a]) + vocab_size)</code></p>\n<p>where <code>vocab_size</code> is the number of rows. The +1 keeps a pair the model never saw from getting probability 0.</p>\n<p>The loss for one pair is <code>-math.log(p)</code>. Return the average over all pairs.</p>",
+   "difficulty": "medium",
+   "starter": "#include <cmath>\n#include <vector>\n\ndouble average_loss(const std::vector<std::vector<int>>& counts, const std::vector<int>& ids) {\n    (void)counts;\n    (void)ids;\n    return 0.0;  // replace: the average of -log(p) over neighbouring pairs\n}\n",
+   "solution": "#include <cmath>\n#include <vector>\n\ndouble average_loss(const std::vector<std::vector<int>>& counts, const std::vector<int>& ids) {\n    const double vocab_size = static_cast<double>(counts.size());\n    double total = 0.0;\n    int pairs = 0;\n    for (std::size_t i = 0; i + 1 < ids.size(); ++i) {\n        const int a = ids[i], b = ids[i + 1];\n        int row_total = 0;\n        for (int c : counts[a]) row_total += c;\n        const double p = (counts[a][b] + 1.0) / (row_total + vocab_size);\n        total += -std::log(p);\n        pairs += 1;\n    }\n    return total / pairs;\n}\n",
+   "tests": "int main() {\n    using Grid = std::vector<std::vector<int>>;\n    CHECK_NEAR(average_loss(Grid{{0, 2}, {1, 0}}, {0, 1, 0, 1}), 0.3269430843372421);\n    CHECK_NEAR(average_loss(Grid(5, std::vector<int>(5, 0)), {0, 3, 1, 4, 2}), std::log(5.0));\n    CHECK_NEAR(average_loss(Grid{{3, 1}, {0, 0}}, {0, 0}), -std::log(4.0 / 6.0));\n    return lfz::summary();\n}\n"
+  },
+  "py-pairs": {
+   "title": "Training pairs",
+   "signature": "std::vector<std::pair<int, int>> make_pairs(const std::vector<int>& ids)",
+   "hints": [
+    "Loop over the positions that have a neighbour: for (std::size_t i = 0; i + 1 < ids.size(); ++i).",
+    "Write i + 1 < ids.size(), not i < ids.size() - 1: size() is unsigned, so for an empty vector size() - 1 wraps around to a huge number.",
+    "Inside the loop: pairs.push_back({ids[i], ids[i + 1]});"
+   ],
+   "differences": [
+    "A Python list comprehension becomes a loop that push_backs into a vector.",
+    "size() is unsigned in C++: 0 - 1 is not -1 but the largest possible number. Python's len() is an ordinary int."
+   ],
+   "statement": "<p>Write <code>make_pairs(ids)</code>. It returns every pair of neighbours as a list of <code>(current, next)</code> tuples.</p>\n<p>These pairs are a language model's training examples: after <em>this</em> token came <em>that</em> one.</p>",
+   "difficulty": "easy",
+   "starter": "#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> make_pairs(const std::vector<int>& ids) {\n    (void)ids;\n    return {};  // replace: every (current, next) pair\n}\n",
+   "solution": "#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> make_pairs(const std::vector<int>& ids) {\n    std::vector<std::pair<int, int>> pairs;\n    for (std::size_t i = 0; i + 1 < ids.size(); ++i) pairs.push_back({ids[i], ids[i + 1]});\n    return pairs;\n}\n",
+   "tests": "int main() {\n    using Pairs = std::vector<std::pair<int, int>>;\n    CHECK_EQ(make_pairs({5, 1, 4, 2}), (Pairs{{5, 1}, {1, 4}, {4, 2}}));\n    CHECK_EQ(make_pairs({7}), Pairs{});\n    CHECK_EQ(make_pairs({}), Pairs{});\n    return lfz::summary();\n}\n"
+  },
+  "py-probs": {
+   "title": "Counts to probabilities",
+   "signature": "std::vector<double> to_probs(const std::vector<int>& row)",
+   "hints": [
+    "Add up the row first: int total = 0; for (int c : row) total += c;",
+    "If total is 0, every position gets 1.0 / row.size(). Otherwise each one gets static_cast<double>(c) / total.",
+    "Without the cast, c / total divides two ints and gives 0 for every count smaller than the total."
+   ],
+   "differences": [
+    "/ between two ints throws the fraction away in C++. Python's / always gives a float.",
+    "sum(row) is a short loop (or std::accumulate from <numeric>)."
+   ],
+   "statement": "<p>Write <code>to_probs(row)</code>. It turns a row of counts into probabilities that add up to 1 by dividing each count by the row total.</p>\n<p>If the total is 0, give every position the same probability.</p>",
+   "difficulty": "easy",
+   "starter": "#include <vector>\n\nstd::vector<double> to_probs(const std::vector<int>& row) {\n    (void)row;\n    return {};  // replace: each count divided by the total\n}\n",
+   "solution": "#include <vector>\n\nstd::vector<double> to_probs(const std::vector<int>& row) {\n    int total = 0;\n    for (int c : row) total += c;\n    std::vector<double> probs;\n    for (int c : row) probs.push_back(total == 0 ? 1.0 / row.size() : static_cast<double>(c) / total);\n    return probs;\n}\n",
+   "tests": "int main() {\n    using P = std::vector<double>;\n    CHECK_EQ(to_probs({1, 1, 2}), (P{0.25, 0.25, 0.5}));\n    CHECK_EQ(to_probs({3}), P{1.0});\n    CHECK_EQ(to_probs({0, 7}), (P{0.0, 1.0}));\n    CHECK_EQ(to_probs({0, 0}), (P{0.5, 0.5}));\n    CHECK_EQ(to_probs({0, 0, 0, 0}), (P{0.25, 0.25, 0.25, 0.25}));\n    return lfz::summary();\n}\n"
+  },
+  "py-readtext": {
+   "title": "Read a text file",
+   "signature": "std::string read_text(const std::string& path)",
+   "hints": [
+    "Open the file with std::ifstream in(path); it closes itself at the end of the function.",
+    "Copy the whole file into a string stream: std::ostringstream all; all << in.rdbuf(); return all.str();"
+   ],
+   "differences": [
+    "C++ reads bytes and does not decode them: é stays the two bytes that UTF-8 uses, so the string's size() counts bytes.",
+    "Python's with open(...) closes the file at the end of the block; a C++ std::ifstream closes when the variable goes out of scope."
+   ],
+   "statement": "<p>Write <code>read_text(path)</code>. It opens the file at <code>path</code> and returns everything in it as one string.</p>\n<p>Read it as UTF-8 so that characters such as <code>é</code> survive.</p>",
+   "difficulty": "easy",
+   "starter": "#include <fstream>\n#include <sstream>\n#include <string>\n\nstd::string read_text(const std::string& path) {\n    (void)path;\n    return \"\";  // replace: open the file and return everything in it\n}\n",
+   "solution": "#include <fstream>\n#include <sstream>\n#include <string>\n\nstd::string read_text(const std::string& path) {\n    std::ifstream in(path);\n    std::ostringstream all;\n    all << in.rdbuf();\n    return all.str();\n}\n",
+   "tests": "int main() {\n    { std::ofstream(\"note.txt\") << \"caf\\xc3\\xa9 one\\ntwo\\n\"; }\n    { std::ofstream(\"empty.txt\"); }\n    CHECK_EQ(read_text(\"note.txt\"), std::string(\"caf\\xc3\\xa9 one\\ntwo\\n\"));\n    CHECK_EQ(read_text(\"note.txt\").size(), std::size_t{14});\n    CHECK_EQ(read_text(\"empty.txt\"), std::string(\"\"));\n    return lfz::summary();\n}\n"
+  },
   "py-reverse": {
    "title": "Reverse a string",
    "signature": "std::string reverse_text(std::string s)",
@@ -220,6 +325,23 @@
    "starter": "#include <algorithm>\n#include <string>\n\nstd::string reverse_text(std::string s) {\n    return s;  // replace: return s written backwards\n}\n",
    "solution": "#include <algorithm>\n#include <string>\n\nstd::string reverse_text(std::string s) {\n    std::reverse(s.begin(), s.end());\n    return s;\n}\n",
    "tests": "int main() {\n    CHECK_EQ(reverse_text(\"abc\"), std::string(\"cba\"));\n    CHECK_EQ(reverse_text(\"a b\"), std::string(\"b a\"));\n    CHECK_EQ(reverse_text(\"\"), std::string(\"\"));\n    return lfz::summary();\n}\n"
+  },
+  "py-split": {
+   "title": "Train and validation split",
+   "signature": "std::pair<std::vector<int>, std::vector<int>> split_data(const std::vector<int>& ids, double train_fraction)",
+   "hints": [
+    "Work out the cut: std::size_t n = static_cast<std::size_t>(ids.size() * train_fraction); (the cast drops the fraction, like int() in Python).",
+    "Build both parts from iterators: std::vector<int> train(ids.begin(), ids.begin() + n); and the validation part from ids.begin() + n to ids.end()."
+   ],
+   "differences": [
+    "Python slices (ids[:n], ids[n:]) become vectors built from two iterators: where to start and where to stop.",
+    "A function returns two things as a std::pair, much like Python returns a tuple."
+   ],
+   "statement": "<p>Write <code>split_data(ids, train_fraction)</code>. It cuts <code>ids</code> into two lists and returns them as a pair <code>(train, validation)</code>.</p>\n<p>The first <code>int(len(ids) * train_fraction)</code> items are the training part. The rest are the validation part.</p>",
+   "difficulty": "easy",
+   "starter": "#include <utility>\n#include <vector>\n\nstd::pair<std::vector<int>, std::vector<int>> split_data(const std::vector<int>& ids, double train_fraction) {\n    (void)ids;\n    (void)train_fraction;\n    return {};  // replace: {train, validation}\n}\n",
+   "solution": "#include <utility>\n#include <vector>\n\nstd::pair<std::vector<int>, std::vector<int>> split_data(const std::vector<int>& ids, double train_fraction) {\n    const auto n = static_cast<std::ptrdiff_t>(ids.size() * train_fraction);\n    std::vector<int> train(ids.begin(), ids.begin() + n);\n    std::vector<int> validation(ids.begin() + n, ids.end());\n    return {train, validation};\n}\n",
+   "tests": "int main() {\n    using V = std::vector<int>;\n    using Split = std::pair<V, V>;\n    const V ten{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};\n    CHECK_EQ(split_data(ten, 0.8), (Split{{0, 1, 2, 3, 4, 5, 6, 7}, {8, 9}}));\n    CHECK_EQ(split_data(ten, 0.5), (Split{{0, 1, 2, 3, 4}, {5, 6, 7, 8, 9}}));\n    CHECK_EQ(split_data({}, 0.9), (Split{{}, {}}));\n    return lfz::summary();\n}\n"
   },
   "py-sumto": {
    "title": "Sum from 1 to n",
@@ -238,6 +360,60 @@
    "starter": "long long sum_to(int n) {\n    (void)n;\n    return 0;  // replace: add 1 + 2 + ... + n with a loop\n}\n",
    "solution": "long long sum_to(int n) {\n    long long total = 0;\n    for (int i = 1; i <= n; ++i) {\n        total += i;\n    }\n    return total;\n}\n",
    "tests": "int main() {\n    CHECK_EQ(sum_to(4), 10LL);\n    CHECK_EQ(sum_to(1), 1LL);\n    CHECK_EQ(sum_to(100), 5050LL);\n    CHECK_EQ(sum_to(0), 0LL);\n    CHECK_EQ(sum_to(-5), 0LL);\n    CHECK_EQ(sum_to(100000), 5000050000LL);  // too big for a 32-bit int\n    return lfz::summary();\n}\n"
+  },
+  "py-tokenizer": {
+   "title": "A character tokenizer",
+   "signature": "class CharTokenizer",
+   "hints": [
+    "In the constructor, build chars from a std::set (unique and sorted), set vocab_size to chars.size(), then fill stoi and itos in one loop over the positions.",
+    "encode: start an empty vector; for each character look it up with stoi.find(ch). If find returns stoi.end(), the character is unknown: return std::nullopt.",
+    "decode: start an empty string and add itos.at(id) for each id."
+   ],
+   "differences": [
+    "Python raises ValueError for an unknown character. Here encode returns std::optional: either the ids or nothing (std::nullopt), and the caller checks. (C++ has exceptions too, but this in-browser compiler cannot use them.)",
+    "self.chars becomes a member variable; the constructor has the class's name and no return type.",
+    "stoi.at(ch) fails loudly for a missing key; stoi[ch] would quietly add it with value 0."
+   ],
+   "statement": "<p>Write the class <code>CharTokenizer</code>. It turns text into a list of integers and back, one integer per character.</p>\n<p><code>__init__(self, text)</code> builds the vocabulary and sets four attributes:</p>\n<ul><li><code>self.chars</code>: sorted list of the distinct characters in <code>text</code></li><li><code>self.vocab_size</code>: how many there are</li><li><code>self.stoi</code>: dictionary from character to its position in <code>self.chars</code></li><li><code>self.itos</code>: dictionary from position to character</li></ul>\n<p><code>encode(self, s)</code> returns the list of integers for <code>s</code>. If <code>s</code> contains a character that is not in the vocabulary, raise <code>ValueError</code>.</p>\n<p><code>decode(self, ids)</code> returns the string for a list of integers.</p>",
+   "difficulty": "medium",
+   "starter": "#include <map>\n#include <optional>\n#include <set>\n#include <string>\n#include <vector>\n\nclass CharTokenizer {\npublic:\n    std::vector<char> chars;\n    int vocab_size = 0;\n    std::map<char, int> stoi;\n    std::map<int, char> itos;\n\n    explicit CharTokenizer(const std::string& text) {\n        (void)text;  // replace: build chars, vocab_size, stoi and itos\n    }\n\n    std::optional<std::vector<int>> encode(const std::string& s) const {\n        (void)s;\n        return std::nullopt;  // replace: the ids, or std::nullopt for an unknown character\n    }\n\n    std::string decode(const std::vector<int>& ids) const {\n        (void)ids;\n        return \"\";  // replace: the text for these ids\n    }\n};\n",
+   "solution": "#include <map>\n#include <optional>\n#include <set>\n#include <string>\n#include <vector>\n\nclass CharTokenizer {\npublic:\n    std::vector<char> chars;\n    int vocab_size = 0;\n    std::map<char, int> stoi;\n    std::map<int, char> itos;\n\n    explicit CharTokenizer(const std::string& text) {\n        std::set<char> seen(text.begin(), text.end());\n        chars.assign(seen.begin(), seen.end());\n        vocab_size = static_cast<int>(chars.size());\n        for (int i = 0; i < vocab_size; ++i) {\n            stoi[chars[i]] = i;\n            itos[i] = chars[i];\n        }\n    }\n\n    std::optional<std::vector<int>> encode(const std::string& s) const {\n        std::vector<int> ids;\n        for (char ch : s) {\n            auto it = stoi.find(ch);\n            if (it == stoi.end()) return std::nullopt;  // not in the vocabulary\n            ids.push_back(it->second);\n        }\n        return ids;\n    }\n\n    std::string decode(const std::vector<int>& ids) const {\n        std::string text;\n        for (int id : ids) text += itos.at(id);\n        return text;\n    }\n};\n",
+   "tests": "int main() {\n    using Ids = std::vector<int>;\n    const CharTokenizer tok(\"hello world\");\n    CHECK_EQ(tok.chars, (std::vector<char>{' ', 'd', 'e', 'h', 'l', 'o', 'r', 'w'}));\n    CHECK_EQ(tok.vocab_size, 8);\n    CHECK_EQ(tok.stoi.at('h'), 3);\n    CHECK_EQ(tok.itos.at(3), 'h');\n    CHECK_EQ(tok.stoi.size(), std::size_t{8});\n    CHECK_EQ(tok.itos.size(), std::size_t{8});\n    CHECK_EQ(tok.encode(\"hello\"), std::optional<Ids>(Ids{3, 2, 4, 4, 5}));\n    CHECK_EQ(tok.encode(\"\"), std::optional<Ids>(Ids{}));\n    CHECK_EQ(tok.decode({7, 5, 6, 4, 1}), std::string(\"world\"));\n    CHECK_EQ(tok.decode(tok.encode(\"low hero\").value_or(Ids{})), std::string(\"low hero\"));\n    CHECK_EQ(tok.encode(\"help\"), std::optional<Ids>());\n    CHECK_EQ(CharTokenizer(\"\").vocab_size, 0);\n    CHECK_EQ(CharTokenizer(\"abba\").chars, (std::vector<char>{'a', 'b'}));\n    return lfz::summary();\n}\n"
+  },
+  "py-topn": {
+   "title": "Most frequent items",
+   "signature": "std::vector<std::pair<std::string, int>> top_n(const std::map<std::string, int>& counts, int n)",
+   "hints": [
+    "Copy the map into a vector of pairs: std::vector<std::pair<std::string, int>> items(counts.begin(), counts.end());",
+    "Sort with your own rule: std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { ... }). Return true when a should come first.",
+    "Higher count first (a.second > b.second); when the counts are equal, the smaller item first (a.first < b.first). Then keep only the first n with resize."
+   ],
+   "differences": [
+    "Python's sorted(key=lambda kv: (-kv[1], kv[0])) becomes a comparison function: given two items, say whether the first goes before the second.",
+    "A std::map is always sorted by key, while a Python dict keeps insertion order. Neither is sorted by count: you sort a copy."
+   ],
+   "statement": "<p>Write <code>top_n(counts, n)</code>. <code>counts</code> is a dictionary of item to count. Return the <code>n</code> most frequent as a list of <code>(item, count)</code> tuples.</p>\n<ul><li>highest count first</li><li>when two counts are equal, the smaller item comes first</li><li>if <code>n</code> is larger than the dictionary, return everything</li></ul>",
+   "difficulty": "medium",
+   "starter": "#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<std::string, int>> top_n(const std::map<std::string, int>& counts, int n) {\n    (void)counts;\n    (void)n;\n    return {};  // replace: copy the pairs into a vector, sort them, keep the first n\n}\n",
+   "solution": "#include <algorithm>\n#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<std::string, int>> top_n(const std::map<std::string, int>& counts, int n) {\n    std::vector<std::pair<std::string, int>> items(counts.begin(), counts.end());\n    std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) {\n        if (a.second != b.second) return a.second > b.second;  // higher count first\n        return a.first < b.first;                              // equal counts: smaller item first\n    });\n    if (n < static_cast<int>(items.size())) items.resize(n);\n    return items;\n}\n",
+   "tests": "int main() {\n    using Items = std::vector<std::pair<std::string, int>>;\n    const std::map<std::string, int> counts{{\"a\", 3}, {\"b\", 5}, {\"c\", 3}, {\"d\", 1}};\n    CHECK_EQ(top_n(counts, 3), (Items{{\"b\", 5}, {\"a\", 3}, {\"c\", 3}}));\n    CHECK_EQ(top_n(counts, 10), (Items{{\"b\", 5}, {\"a\", 3}, {\"c\", 3}, {\"d\", 1}}));\n    CHECK_EQ(top_n({}, 2), Items{});\n    return lfz::summary();\n}\n"
+  },
+  "py-vocab": {
+   "title": "Build a vocabulary",
+   "signature": "std::vector<char> vocabulary(const std::string& text)",
+   "hints": [
+    "A std::set keeps one copy of each value, already sorted: std::set<char> seen(text.begin(), text.end());",
+    "Turn the set into a vector with the same begin/end trick: return std::vector<char>(seen.begin(), seen.end());"
+   ],
+   "differences": [
+    "sorted(set(text)) is two steps in C++ too: a std::set (unique and sorted) and then a vector made from it.",
+    "A char is one byte, so a letter such as é counts as two entries here. Python works in whole characters."
+   ],
+   "statement": "<p>Write <code>vocabulary(text)</code>. It returns a sorted list of the distinct characters in <code>text</code>.</p>\n<p>This list is a character-level model's entire alphabet.</p>",
+   "difficulty": "easy",
+   "starter": "#include <string>\n#include <vector>\n\nstd::vector<char> vocabulary(const std::string& text) {\n    (void)text;\n    return {};  // replace: the distinct characters, sorted\n}\n",
+   "solution": "#include <set>\n#include <string>\n#include <vector>\n\nstd::vector<char> vocabulary(const std::string& text) {\n    std::set<char> seen(text.begin(), text.end());\n    return std::vector<char>(seen.begin(), seen.end());\n}\n",
+   "tests": "int main() {\n    CHECK_EQ(vocabulary(\"hello world\"), (std::vector<char>{' ', 'd', 'e', 'h', 'l', 'o', 'r', 'w'}));\n    CHECK_EQ(vocabulary(\"\"), std::vector<char>{});\n    CHECK_EQ(vocabulary(\"aaa\"), std::vector<char>{'a'});\n    return lfz::summary();\n}\n"
   },
   "py-vowels": {
    "title": "Count the vowels",
@@ -376,6 +552,172 @@
     "code": "#include <iostream>\n#include <string>\n\nint main() {\n    std::string a = \"cat\";\n    std::string b = a;\n    b[0] = 'b';\n    std::cout << a << \" \" << b << \"\\n\";\n}\n",
     "output": "cat bat\n"
    }
+  },
+  "py-04": {
+   "outcome": "Keep many values in a std::vector, remove duplicates with a std::set, and sort with your own rule.",
+   "intro": "<p>A <code>std::vector</code> is C++'s list: values of one type, in order, numbered from 0. <code>push_back</code> adds to the end and <code>size()</code> says how many there are.</p><p>A <code>std::set</code> keeps each value once, always sorted. <code>std::sort</code> from <code>&lt;algorithm&gt;</code> sorts a vector in place; give it a comparison to sort by your own rule.</p>",
+   "examples": [
+    {
+     "file": "1-vectors.cpp",
+     "title": "Vectors: add, read, loop",
+     "explain": "v[i] reads position i, back() reads the last one, and for (int s : scores) visits each value in order.",
+     "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> scores{70, 85, 62};\n    scores.push_back(91);  // add to the end\n    std::cout << scores.size() << \" scores, first \" << scores[0] << \", last \" << scores.back() << \"\\n\";\n    int total = 0;\n    for (int s : scores) total += s;  // visit each value\n    std::cout << \"total \" << total << \"\\n\";\n}\n",
+     "output": "4 scores, first 70, last 91\ntotal 308\n"
+    },
+    {
+     "file": "2-sets-sort.cpp",
+     "title": "Sets, and sorting by your own rule",
+     "explain": "The comparison answers one question: should a come before b? Here shorter words come first, and words of equal length go alphabetically.",
+     "code": "#include <algorithm>\n#include <iostream>\n#include <set>\n#include <string>\n#include <vector>\n\nint main() {\n    std::vector<std::string> words{\"pear\", \"fig\", \"apple\", \"fig\", \"kiwi\"};\n    std::set<std::string> unique(words.begin(), words.end());  // duplicates gone, sorted\n    for (const auto& w : unique) std::cout << w << \" \";\n    std::cout << \"\\n\";\n    std::sort(words.begin(), words.end(), [](const std::string& a, const std::string& b) {\n        if (a.size() != b.size()) return a.size() < b.size();  // shorter first\n        return a < b;                                          // then alphabetical\n    });\n    for (const auto& w : words) std::cout << w << \" \";\n    std::cout << \"\\n\";\n}\n",
+     "output": "apple fig kiwi pear \nfig fig kiwi pear apple \n"
+    }
+   ],
+   "differences": [
+    "v.push_back(x) is list.append(x), and v.size() is len(v).",
+    "A vector holds one type only: a std::vector<int> cannot hold text.",
+    "sorted() makes a new list; std::sort changes the vector itself. Copy it first if you still need the original order.",
+    "v[i] does not check the index; v.at(i) does and stops the program if i is out of range."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What does this print?",
+    "explain": "b = a copies the whole vector in C++, so adding to b leaves a alone. In Python, b = a makes both names share one list, so both would have 4 items.",
+    "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> a{3, 1, 2};\n    std::vector<int> b = a;  // a copy\n    b.push_back(9);\n    std::cout << a.size() << \" \" << b.size() << \"\\n\";\n}\n",
+    "output": "3 4\n"
+   }
+  },
+  "py-05": {
+   "outcome": "Store and look up values by key with std::map, count things, and check whether a key exists.",
+   "intro": "<p>A <code>std::map</code> stores pairs of key and value, like a Python dict, and keeps the keys sorted. <code>m[key]</code> reads or writes a value. Careful: if the key is missing, <code>m[key]</code> adds it with a default value (0 for numbers).</p><p>To ask whether a key is there without adding it, use <code>m.count(key)</code> (1 or 0) or <code>m.find(key)</code>.</p>",
+   "examples": [
+    {
+     "file": "1-count-words.cpp",
+     "title": "Count words with a map",
+     "explain": "Because a missing key starts at 0, counts[w] += 1 is the whole counting step. The map prints in key order.",
+     "code": "#include <iostream>\n#include <map>\n#include <sstream>\n#include <string>\n\nint main() {\n    std::istringstream text(\"to be or not to be\");\n    std::map<std::string, int> counts;\n    std::string w;\n    while (text >> w) counts[w] += 1;  // a missing word starts at 0\n    for (const auto& [word, n] : counts) std::cout << word << \": \" << n << \"\\n\";\n}\n",
+     "output": "be: 2\nnot: 1\nor: 1\nto: 2\n"
+    },
+    {
+     "file": "2-look-up.cpp",
+     "title": "Look up without adding",
+     "explain": "count and find only look. The [] on the last lines adds meena, which is easy to do by accident.",
+     "code": "#include <iostream>\n#include <map>\n#include <string>\n\nint main() {\n    std::map<std::string, int> age{{\"asha\", 31}, {\"ravi\", 27}};\n    std::cout << age.count(\"asha\") << \" \" << age.count(\"meena\") << \"\\n\";  // is it there? 1 or 0\n    auto it = age.find(\"ravi\");\n    if (it != age.end()) std::cout << it->first << \" is \" << it->second << \"\\n\";\n    std::cout << age.size() << \" entries before\\n\";\n    int m = age[\"meena\"];  // [] adds a missing key\n    std::cout << m << \" for meena, \" << age.size() << \" entries after\\n\";\n}\n",
+     "output": "1 0\nravi is 27\n2 entries before\n0 for meena, 3 entries after\n"
+    }
+   ],
+   "differences": [
+    "m[key] adds a missing key with value 0; Python's d[key] raises KeyError. Use m.count(key) or m.find(key) to look without adding.",
+    "std::map keeps its keys sorted. std::unordered_map is the faster, unordered one, closer to a Python dict.",
+    "Looping gives key and value together: for (const auto& [key, value] : m)."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What does this print?",
+    "explain": "m['a'] += 1 adds 'a' with 0 and then adds 1. Reading m['c'] also adds 'c' (with 0), so there are 3 keys. A map is sorted, so the first key is 'a'.",
+    "code": "#include <iostream>\n#include <map>\n\nint main() {\n    std::map<char, int> m;\n    m['b'] = 2;\n    m['a'] += 1;\n    int c = m['c'];\n    std::cout << m.size() << \" \" << m.begin()->first << \" \" << c << \"\\n\";\n}\n",
+    "output": "3 a 0\n"
+   }
+  },
+  "py-06": {
+   "outcome": "Write a text file, read it back line by line, and read a whole file into one string.",
+   "intro": "<p>Files use streams, the same idea as <code>std::cout</code>. <code>std::ofstream</code> writes a file and <code>std::ifstream</code> reads one; both come from <code>&lt;fstream&gt;</code>. A stream closes its file by itself when its variable goes out of scope.</p><p><code>std::getline(in, line)</code> reads one line at a time and is false when no lines are left.</p><p>These examples need a real file system, so run them on your own computer: the C++ runner in this browser cannot read files back. Their output is shown under each one.</p>",
+   "examples": [
+    {
+     "file": "1-lines.cpp",
+     "title": "Write a file, then read it line by line",
+     "explain": "The inner braces end the ofstream's life, which closes the file before it is read.",
+     "code": "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main() {\n    {\n        std::ofstream out(\"notes.txt\");\n        out << \"first line\\n\" << \"second line\\n\";\n    }  // out closes the file here\n    std::ifstream in(\"notes.txt\");\n    std::string line;\n    int n = 0;\n    while (std::getline(in, line)) {\n        n += 1;\n        std::cout << n << \": \" << line << \"\\n\";\n    }\n}\n",
+     "output": "1: first line\n2: second line\n"
+    },
+    {
+     "file": "2-whole-file.cpp",
+     "title": "Read a whole file into one string",
+     "explain": "rdbuf() hands over the whole file at once. size() counts bytes, newlines included.",
+     "code": "#include <fstream>\n#include <iostream>\n#include <sstream>\n#include <string>\n\nint main() {\n    { std::ofstream(\"poem.txt\") << \"roses\\nviolets\\n\"; }\n    std::ifstream in(\"poem.txt\");\n    if (!in) {\n        std::cout << \"could not open the file\\n\";\n        return 1;\n    }\n    std::ostringstream all;\n    all << in.rdbuf();  // copy the whole file\n    std::string text = all.str();\n    std::cout << text.size() << \" bytes, starting \" << text.substr(0, 5) << \"\\n\";\n}\n",
+     "output": "14 bytes, starting roses\n"
+    }
+   ],
+   "differences": [
+    "with open(path) as f: becomes a stream variable inside { }; the file closes when the block ends.",
+    "for line in f: becomes while (std::getline(in, line)). getline drops the newline; Python keeps it.",
+    "if (!in) checks that the file opened. Python raises FileNotFoundError instead."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "How many lines are in a.txt at the end?",
+    "explain": "Opening a file for writing empties it first, like Python's 'w' mode, so the second write replaces x and y with z.",
+    "code": "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main() {\n    { std::ofstream(\"a.txt\") << \"x\\ny\\n\"; }\n    { std::ofstream(\"a.txt\") << \"z\\n\"; }\n    std::ifstream in(\"a.txt\");\n    std::string line;\n    int lines = 0;\n    while (std::getline(in, line)) lines += 1;\n    std::cout << lines << \"\\n\";\n}\n",
+    "output": "1\n"
+   }
+  },
+  "py-07": {
+   "outcome": "Write a class with data and member functions, and report a failure with std::optional.",
+   "intro": "<p>A <b>class</b> groups data with the functions that work on it. The <b>constructor</b> has the class's name and sets up each new object. Members after <code>public:</code> can be used from outside; members after <code>private:</code> only inside the class.</p><p>C++ has exceptions (<code>throw</code>, <code>try</code>, <code>catch</code>) like Python, but the compiler in this browser has them switched off. A clear alternative is <code>std::optional</code>: the function returns a value or <code>std::nullopt</code>, and the caller checks.</p>",
+   "examples": [
+    {
+     "file": "1-class.cpp",
+     "title": "A class with a constructor and methods",
+     "explain": "total() is marked const: it promises not to change the object. Python's self becomes this, and you rarely need to write it.",
+     "code": "#include <iostream>\n#include <string>\n\nclass Counter {\npublic:\n    explicit Counter(std::string name) : name_(name) {}  // the constructor\n    void add(int n) { total_ += n; }\n    int total() const { return total_; }  // const: does not change the object\n    std::string name() const { return name_; }\n\nprivate:\n    std::string name_;\n    int total_ = 0;\n};\n\nint main() {\n    Counter steps(\"steps\");\n    steps.add(1200);\n    steps.add(800);\n    std::cout << steps.name() << \": \" << steps.total() << \"\\n\";\n}\n",
+     "output": "steps: 2000\n"
+    },
+    {
+     "file": "2-optional.cpp",
+     "title": "Report a failure with std::optional",
+     "explain": "if (age) is true when there is a value, and *age reads it. A function that can fail says so in its return type.",
+     "code": "#include <iostream>\n#include <optional>\n#include <string>\n\nstd::optional<int> parse_age(const std::string& text) {\n    if (text.empty() || text.size() > 3) return std::nullopt;\n    int value = 0;\n    for (char ch : text) {\n        if (ch < '0' || ch > '9') return std::nullopt;  // not a digit: no answer\n        value = value * 10 + (ch - '0');\n    }\n    return value;\n}\n\nint main() {\n    for (std::string t : {\"42\", \"4x\", \"\"}) {\n        std::optional<int> age = parse_age(t);\n        if (age) std::cout << \"\\\"\" << t << \"\\\" -> \" << *age << \"\\n\";\n        else std::cout << \"\\\"\" << t << \"\\\" -> not a number\\n\";\n    }\n}\n",
+     "output": "\"42\" -> 42\n\"4x\" -> not a number\n\"\" -> not a number\n"
+    }
+   ],
+   "differences": [
+    "self becomes this, and you rarely write it: inside a member function, total_ means this->total_.",
+    "public: and private: decide what code outside the class may use. Python only has the _underscore convention.",
+    "Python raises ValueError; here the function returns std::optional and the caller checks with if (result). On your own computer C++ exceptions work much like Python's (throw std::invalid_argument(\"...\")); this browser's compiler has them switched off."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What does this print?",
+    "explain": "value_or gives the value when there is one and the fallback otherwise: 8 halves cleanly, 7 does not.",
+    "code": "#include <iostream>\n#include <optional>\n\nstd::optional<int> half(int n) {\n    if (n % 2 != 0) return std::nullopt;\n    return n / 2;\n}\n\nint main() {\n    std::cout << half(8).value_or(-1) << \" \" << half(7).value_or(-1) << \"\\n\";\n}\n",
+    "output": "4 -1\n"
+   }
+  },
+  "py-08": {
+   "outcome": "Make a grid as a vector of vectors, turn counts into probabilities, and draw repeatable random numbers.",
+   "intro": "<p>A grid is a <code>std::vector</code> of rows, each a <code>std::vector</code>. <code>grid[r][c]</code> is row r, column c.</p><p>For random numbers, C++ separates the <b>generator</b> (<code>std::mt19937</code>, which produces raw numbers) from how you use them. A generator seeded with a fixed number gives the same sequence on every run, which makes experiments repeatable.</p>",
+   "examples": [
+    {
+     "file": "1-grid.cpp",
+     "title": "A grid of counts, then probabilities",
+     "explain": "Each row is divided by its own total. static_cast<double> keeps the fraction; dividing two ints would not.",
+     "code": "#include <iomanip>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<std::vector<int>> grid(2, std::vector<int>(3, 0));  // 2 rows of 3 zeros\n    grid[0][1] = 3;\n    grid[0][2] = 1;\n    grid[1][0] = 2;\n    std::cout << std::fixed << std::setprecision(2);\n    for (const auto& row : grid) {\n        int total = 0;\n        for (int c : row) total += c;\n        for (int c : row) std::cout << static_cast<double>(c) / total << \" \";\n        std::cout << \"\\n\";\n    }\n}\n",
+     "output": "0.00 0.75 0.25 \n1.00 0.00 0.00 \n"
+    },
+    {
+     "file": "2-random.cpp",
+     "title": "Repeatable random draws",
+     "explain": "About 70% of the draws land on position 0. Change the seed and the counts change a little; keep it and they never change.",
+     "code": "#include <iostream>\n#include <random>\n#include <vector>\n\n// Pick a position with the given probabilities, using one raw number from the generator.\nint sample(const std::vector<double>& probs, std::mt19937& gen) {\n    const double u = gen() / (static_cast<double>(std::mt19937::max()) + 1.0);  // 0 <= u < 1\n    double running = 0.0;\n    for (std::size_t i = 0; i < probs.size(); ++i) {\n        running += probs[i];\n        if (u < running) return static_cast<int>(i);\n    }\n    return static_cast<int>(probs.size()) - 1;\n}\n\nint main() {\n    std::mt19937 gen(42);  // fixed seed: the same draws every run\n    const std::vector<double> probs{0.7, 0.2, 0.1};\n    std::vector<int> seen(3, 0);\n    for (int i = 0; i < 1000; ++i) seen[sample(probs, gen)] += 1;\n    std::cout << seen[0] << \" \" << seen[1] << \" \" << seen[2] << \"\\n\";\n}\n",
+     "output": "709 180 111\n"
+    }
+   ],
+   "differences": [
+    "[[0] * 3 for _ in range(2)] becomes std::vector<std::vector<int>>(2, std::vector<int>(3, 0)).",
+    "random.seed(42) and random.random() become std::mt19937 gen(42) and gen() scaled to between 0 and 1. The same seed gives the same sequence, but not the same numbers as Python's random module.",
+    "The ready-made distributions in <random> (uniform_int_distribution and others) may differ between compilers, so code that must match everywhere uses the generator's raw numbers, as here."
+   ],
+   "predict": {
+    "file": "predict.cpp",
+    "title": "Predict before you run",
+    "question": "What does this print?",
+    "explain": "Two generators with the same seed produce the same sequence, draw by draw. That is what makes a seeded experiment repeatable.",
+    "code": "#include <iostream>\n#include <random>\n\nint main() {\n    std::mt19937 a(7), b(7);\n    bool first = a() == b();\n    bool second = a() == b();\n    std::cout << std::boolalpha << first << \" \" << second << \"\\n\";\n}\n",
+    "output": "true true\n"
+   }
   }
  },
  "coverage": {
@@ -384,112 +726,103 @@
     "title": "Celsius to Fahrenheit",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-even": {
     "title": "Even or odd",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-sumto": {
     "title": "Sum from 1 to n",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-largest": {
     "title": "Largest number",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-fizzbuzz": {
     "title": "FizzBuzz",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-reverse": {
     "title": "Reverse a string",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-vowels": {
     "title": "Count the vowels",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-readtext": {
     "title": "Read a text file",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "reads files: run on your computer"
    },
    "py-countchars": {
     "title": "Count characters",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-topn": {
     "title": "Most frequent items",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-words": {
     "title": "Split into words",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "py-vocab": {
     "title": "Build a vocabulary",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-tokenizer": {
     "title": "A character tokenizer",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-pairs": {
     "title": "Training pairs",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-split": {
     "title": "Train and validation split",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-bigrams": {
     "title": "Count bigrams",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-probs": {
     "title": "Counts to probabilities",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "py-sample": {
     "title": "Sample from a distribution",
@@ -509,8 +842,7 @@
     "title": "Average loss",
     "set": "python",
     "python": "runs in the browser",
-    "cpp": null,
-    "reason": "C++ version not written yet."
+    "cpp": "runs in the browser"
    },
    "dsa-duplicate": {
     "title": "Contains a duplicate",
@@ -530,7 +862,7 @@
     "title": "Pair with a given sum",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-missing-number": {
     "title": "The missing number",
@@ -571,7 +903,7 @@
     "title": "Palindrome, ignoring punctuation",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-sorted-pair": {
     "title": "Pair with a given sum in a sorted list",
@@ -612,7 +944,7 @@
     "title": "Largest sum of k neighbours",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-longest-unique": {
     "title": "Longest stretch without a repeated character",
@@ -632,7 +964,7 @@
     "title": "Balanced brackets",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-rpn": {
     "title": "Evaluate reverse Polish notation",
@@ -666,7 +998,7 @@
     "title": "Binary search",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-lower-bound": {
     "title": "First position at least x",
@@ -756,13 +1088,13 @@
     "title": "Ways to climb stairs",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-kadane": {
     "title": "Largest sum of a stretch",
     "set": "dsa",
     "python": "runs in the browser",
-    "cpp": "checked example, run on your computer"
+    "cpp": "runs in the browser"
    },
    "dsa-coins": {
     "title": "Fewest coins",
@@ -1783,23 +2115,23 @@
    },
    "py-04": {
     "python": true,
-    "cpp": false
+    "cpp": true
    },
    "py-05": {
     "python": true,
-    "cpp": false
+    "cpp": true
    },
    "py-06": {
     "python": true,
-    "cpp": false
+    "cpp": true
    },
    "py-07": {
     "python": true,
-    "cpp": false
+    "cpp": true
    },
    "py-08": {
     "python": true,
-    "cpp": false
+    "cpp": true
    },
    "s1-01": {
     "python": true,

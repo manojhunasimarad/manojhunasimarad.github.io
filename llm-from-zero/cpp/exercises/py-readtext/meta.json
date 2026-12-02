@@ -1,0 +1,12 @@
+{
+ "title": "Read a text file",
+ "signature": "std::string read_text(const std::string& path)",
+ "hints": [
+  "Open the file with std::ifstream in(path); it closes itself at the end of the function.",
+  "Copy the whole file into a string stream: std::ostringstream all; all << in.rdbuf(); return all.str();"
+ ],
+ "differences": [
+  "C++ reads bytes and does not decode them: é stays the two bytes that UTF-8 uses, so the string's size() counts bytes.",
+  "Python's with open(...) closes the file at the end of the block; a C++ std::ifstream closes when the variable goes out of scope."
+ ]
+}
