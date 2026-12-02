@@ -4,7 +4,7 @@
 // Zero and LLM From Zero have their own workers under their folders; for their pages theirs win, and
 // this one passes everything of theirs straight to the network.
 // VERSION changes whenever a file below changes (node day/tools/stamp.mjs), so phones get the update.
-const VERSION = 'day-1.0.0-f3becbed0848';
+const VERSION = 'day-1.0.0-74363129a3a5';
 const RUNTIME = 'day-runtime';
 const SHELL = [
   '/', '/manifest.webmanifest',
@@ -15,7 +15,7 @@ const SHELL = [
   '/day/icons/sc-wake.png', '/day/icons/sc-sleep.png', '/day/icons/sc-timer.png', '/day/icons/sc-review.png'
 ];
 const SIDE_PAGES = ['/dalal-dojo/', '/dalal-dojo-lessons/'];
-const LLM_MODULES = /^\/llm-from-zero\/(journey-core|clock-core|etl-core|auth|cloud-sync|studio-core|learning-engine|self-core)\.mjs$/;
+const LLM_MODULES = /^\/llm-from-zero\/(journey-core|clock-core|etl-core|auth|cloud-sync|studio-core|learning-engine|self-core|start)\.mjs$/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

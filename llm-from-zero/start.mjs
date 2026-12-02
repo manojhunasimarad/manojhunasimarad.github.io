@@ -86,3 +86,31 @@ export function beginnerNow(get, graph, { demonstrated = false } = {}) {
   const solved = readJSON(get, 'lfz-solved-v1', null)?.ids || {};
   return py && (py.practice || []).some(x => !solved[x]) ? py : null;
 }
+
+/* ------------------------------------------------------------------ sync and backup of the learner's choices */
+// One sync file for the language choice, the start choice and the C++ drafts/results (lfz-cpp-v1), so a
+// phone and a laptop agree. Merge rules: a choice is kept by its newest time; each C++ draft by its newest
+// "updated"; download counts by the larger; local passes and solution views are kept from either side.
+export const CPP_KEY = 'lfz-cpp-v1';
+const okCpp = s => s && s.version === 1 && typeof s.drafts === 'object';
+export function emptyPrefs() { return { app: 'lfz-learner', version: 1, lang: null, start: null, cpp: { version: 1, drafts: {}, downloads: {}, local: {}, solution: {} } }; }
+export function readPrefs(get) {
+  const p = emptyPrefs(), cpp = readJSON(get, CPP_KEY, null);
+  p.lang = readJSON(get, LANG_KEY, null); p.start = readJSON(get, START_KEY, null);
+  if (okCpp(cpp)) p.cpp = { ...p.cpp, ...cpp };
+  return p;
+}
+export function mergePrefs(local, remote) {
+  const l = local && local.app === 'lfz-learner' ? local : emptyPrefs(), r = remote && remote.app === 'lfz-learner' ? remote : emptyPrefs();
+  const start = !l.start ? r.start : !r.start ? l.start : (r.start.at || 0) > (l.start.at || 0) ? r.start : l.start;
+  const lang = LANGS[l.lang] ? l.lang : LANGS[r.lang] ? r.lang : null;
+  const a = okCpp(l.cpp) ? l.cpp : emptyPrefs().cpp, b = okCpp(r.cpp) ? r.cpp : emptyPrefs().cpp;
+  const drafts = { ...a.drafts };
+  for (const [id, d] of Object.entries(b.drafts || {})) if (d && typeof d.code === 'string' && (!drafts[id] || (d.updated || 0) > (drafts[id].updated || 0))) drafts[id] = d;
+  const downloads = { ...a.downloads };
+  for (const [id, n] of Object.entries(b.downloads || {})) downloads[id] = Math.max(downloads[id] || 0, Number(n) || 0);
+  const local2 = { ...(b.local || {}), ...(a.local || {}) };
+  const solution = { ...(b.solution || {}) };
+  for (const [id, at] of Object.entries(a.solution || {})) solution[id] = Math.min(solution[id] || Infinity, at);
+  return { app: 'lfz-learner', version: 1, lang, start, cpp: { version: 1, drafts, downloads, local: local2, solution } };
+}
