@@ -769,3 +769,4 @@ figure.out pre { background: var(--surface-2); border: 1px dashed var(--line-str
 @media (max-width: 720px) { .site-header .sh-apps { display: none; } }
 .sh-langbar { margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--ink); border-bottom: 1px solid var(--line); font-size: 14px; }
 .sh-langbar[hidden] { display: none; }
+@media (max-width: 520px) { .section-head .search { flex: 1 1 100%; max-width: none; } }
