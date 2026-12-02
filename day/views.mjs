@@ -32,7 +32,6 @@ export const TABS = [
   { id: 'cook', name: 'Cook', icon: '<path d="M4.5 10.5h15v4.8a4.7 4.7 0 0 1-4.7 4.7H9.2a4.7 4.7 0 0 1-4.7-4.7z"/><path d="M2.5 10.5h19M9 7.2c0-1.5 1.3-2.7 3-2.7s3 1.2 3 2.7"/>' },
   { id: 'learn', name: 'Learn', icon: '<path d="M4 5.5c2.6-1 5.2-1 8 1 2.8-2 5.4-2 8-1v13.5c-2.6-1-5.2-1-8 1-2.8-2-5.4-2-8-1z"/><path d="M12 6.5v13.5"/>' },
   { id: 'trade', name: 'Trade', icon: '<path d="M7 4v16M17 4v16"/><rect x="4.5" y="7.5" width="5" height="8" rx="1"/><rect x="14.5" y="9.5" width="5" height="6" rx="1"/>' },
-  { id: 'prep', name: 'Disney', icon: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>' },
   { id: 'me', name: 'Me', icon: '<path d="M18.5 14.6A7.5 7.5 0 0 1 9.4 5.5a7.5 7.5 0 1 0 9.1 9.1z"/>' }
 ];
 const icon = (paths, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
@@ -76,7 +75,7 @@ export function today(x) {
   const alerts = conflictAlert(x) + firstRun(x);
   return `<h1 class="sr-only">Today</h1><div class="today">
     <div class="today-main">${hero(x)}${timeline(x)}</div>
-    <div class="today-side">${alerts}${top3Block(x)}${kitchenBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
+    <div class="today-side">${alerts}${goalBlock(x)}${top3Block(x)}${kitchenBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
   </div>`;
 }
 
@@ -160,6 +159,14 @@ function firstRun(x) {
   return block('', 'Set up your day', `<p class="learn-note">Here to learn? <a href="/llm-from-zero/studio.html">LLM From Zero</a> is the free course, from Python basics to building language models. This page is a personal daily planner.</p><ol class="setup">${steps.map(([t, a]) => `<li><span>${t}</span>${a}</li>`).join('')}</ol><div class="row-actions">${btn('Done', 'intro-done', {}, 'btn ghost small')}</div>`);
 }
 
+function goalBlock(x) {
+  if (x.today > P.ACTIVE_UNTIL) return '';
+  const done = x.dprep || new Set(), total = P.ALL_IDS.length, n = P.ALL_IDS.filter(i => done.has(i)).length;
+  const days = Math.round((C.parseYmd(P.OA_DATE) - C.parseYmd(x.today)) / 864e5);
+  const when = days > 0 ? `${days} day${days > 1 ? 's' : ''} to the online test` : days === 0 ? 'Online test today, 5 pm' : 'Online test done · interviews in December';
+  return block('goal', 'Goal: Disney Data Engineer', `<p class="goal-when">${when}</p><p class="kv"><span>Prep</span>${meter(n, total, 'k-learn')}<b>${n} of ${total}</b></p>
+    <div class="row-actions">${btn('Open prep', 'tab', { tab: 'prep' }, 'btn primary small')}</div>`);
+}
 function top3Block(x) {
   const items = x.top3 || [];
   if (!items.length) return '';
@@ -340,7 +347,7 @@ export function me(x) {
   const grid = habitGrid(x);
   const revs = x.reviews.slice(0, 10).map(rv => `<li><button type="button" class="linkish" data-act="review" data-date="${h(rv.d)}">${h(relDay(rv.d, x.today))}</button> <span class="muted">mood ${h(C.ratingWords[rv.mood] || '–')}, energy ${h(C.ratingWords[rv.energy] || '–')}</span>${rv.win ? `<br><span class="small">${h(rv.win)}</span>` : ''}</li>`).join('');
   return `<div class="page"><h1 class="page-h">Me</h1>
-    ${block('sleep', 'Sleep, last 7 nights', sleepFacts + chart, btn('Add a night', 'sleep-new', {}, 'btn small'))}
+    ${block('sleep', 'Sleep, last 7 nights', x.sleep.list.length ? sleepFacts + chart : empty('No nights logged yet. Tap “Going to sleep” on Today at bedtime and “I’m awake” in the morning, or add last night here.', btn('Add last night', 'sleep-new', {}, 'btn primary small')), x.sleep.list.length ? btn('Add a night', 'sleep-new', {}, 'btn small') : '')}
     <div class="two">${block('', 'Weight', `${weight}<div class="row-actions">${go('Log weight in Kitchen', 'kitchen:me', 'btn ghost small')}</div>`)}
     ${block('', 'Movement this week', `<p class="big-num">${fmtDur(actWeek.reduce((a, b) => a + (b.mins || 0), 0))}</p>${acts}`, btn('Log activity', 'act-new', {}, 'btn small'))}</div>
     ${block('', 'Habits, last 14 days', grid, btn('Edit habits', 'tab', { tab: 'settings', focus: 'habits' }, 'btn ghost small'))}

@@ -6,6 +6,8 @@ const O = q => 'https://learning.oreilly.com/search/?q=' + encodeURIComponent(q)
 const L = q => 'https://www.linkedin.com/learning/search?keywords=' + encodeURIComponent(q);
 
 export const OA_DATE = '2026-12-02';
+// The goal card shows on Today until the end of the interview month.
+export const ACTIVE_UNTIL = '2026-12-31';
 
 export const GROUPS = [
   { id: 'refs', title: '1. Read first: references', note: 'Search links open the right results on each platform; pick the top-rated, most recent one.', items: [

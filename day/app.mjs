@@ -640,7 +640,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || dlg().open || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
   const k = e.key.toLowerCase();
-  if ('123456'.includes(k) && k.length === 1) setTab(V.TABS[+k - 1].id);
+  if (/^[1-9]$/.test(k) && V.TABS[+k - 1]) setTab(V.TABS[+k - 1].id);
   else if (k === 't') handlers['timer-new']();
   else if (k === 'r') handlers.review({ dataset: {} });
   else if (k === ',') setTab('settings');

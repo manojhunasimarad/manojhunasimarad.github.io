@@ -468,3 +468,11 @@ body.has-timers .toast { bottom: calc(var(--tab-h) + 110px + env(safe-area-inset
 .learn-note { margin: 0 0 10px; }
 @media (max-width: 360px) { .brand-kn { display: none; } .apps-link { padding: 0 8px; } }   /* room for "Apps" at 320 px without sideways scrolling */
 .linkish { min-height: 24px; }
+
+/* ===== Review pass, Dec 2026: lighter Today on phones ===== */
+@media (max-width: 719px) {
+  .hero-dial { width: min(62vw, 250px); }
+  .habits { grid-template-columns: 1fr 1fr; }
+  .habit { min-height: 48px; font-size: 15px; }
+}
+.b-goal .goal-when { font-size: 1.15rem; font-weight: 800; margin: 0 0 6px; }
