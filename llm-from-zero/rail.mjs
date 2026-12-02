@@ -1,3 +1,4 @@
+import { studyDay } from './clock-core.mjs';
 // The progress bar under the header, on every page: how far along your goal you are, the topic to
 // work on now, and today's five steps (plan, learn, use, recall, log) ticking themselves as you work.
 // Tap it for the daily start. It also fills the progress panels on Today, Progress and the ETL guide
@@ -26,13 +27,15 @@ export function snapshot(now = new Date()) {
   const goal = goalProgress(graph, track, progressInputs(k => read(k, null), Object.keys(localStorage), learning));
   const ticks = read(GUIDE_KEY, null) || emptyGuide();
   const build = guide ? guideProgress(guide, ticks) : null;
-  const day = dayKey(now), today = todayState(read(TODAY_KEY, null), day);
+  const day = studyDay(now), today = todayState(read(TODAY_KEY, null), day);
   const recallDue = Object.values(learning.topics || {}).filter(t => t && t.due && t.due <= day).length;
   const steps = todaySteps({ day, clockLog: read('lfz-clock-log', []), learning, solved: solvedState, guide: ticks, today, recallDue });
   const sessions = Object.values(learning.sessions || {}).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const days = new Set(Object.values(learning.sessions || {}).map(s => s.day));
-  let streak = 0, cur = days.has(day) ? new Date(now) : new Date(now.getTime() - 864e5);
-  while (days.has(dayKey(cur))) { streak++; cur = new Date(cur.getTime() - 864e5); }
+  // count back whole study days from today (or yesterday, if today has no session yet)
+  const back = d => { const [y, m, dd] = d.split('-').map(Number); return dayKey(new Date(y, m - 1, dd - 1, 12)); };
+  let streak = 0, cur = days.has(day) ? day : back(day);
+  while (days.has(cur)) { streak++; cur = back(cur); }
   return { goal, build, ticks, steps, recallDue, lastSession: sessions[0] || null, streak, isEtl: track === 'etl', track, day, settings: learning.settings || {} };
 }
 
@@ -103,7 +106,7 @@ export async function mountRail(c) {
   document.addEventListener('click', e => {
     if (e.target.closest('[data-jr-open]')) { e.preventDefault(); window.lfzCoach?.open(0); return; }
     const t = e.target.closest('[data-jr-tick]'); if (!t) return;
-    const day = dayKey(), st = todayState(read(TODAY_KEY, null), day), id = t.dataset.jrTick;
+    const day = studyDay(), st = todayState(read(TODAY_KEY, null), day), id = t.dataset.jrTick;
     st.manual[id] = !st.manual[id]; if (!st.manual[id]) delete st.manual[id];
     write(TODAY_KEY, st); draw();
     if (t.closest('.seq')) window.dispatchEvent(new Event('lfz-seq-refresh'));   // the daily start shows the same list
@@ -118,7 +121,7 @@ export async function mountRail(c) {
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     const kind = pageKind(place); if (!kind) return;
-    const day = dayKey(), st = todayState(read(TODAY_KEY, null), day), before = st.secs[kind];
+    const day = studyDay(), st = todayState(read(TODAY_KEY, null), day), before = st.secs[kind];
     st.secs[kind] = Math.min(36000, before + 15); write(TODAY_KEY, st);
     if (before < NEED_SECS[kind] && st.secs[kind] >= NEED_SECS[kind]) draw();
   }, 15000);
@@ -130,7 +133,7 @@ export async function mountRail(c) {
 
 /** The daily start's first step marks "Plan" as done for today. */
 export function markPlanned() {
-  const day = dayKey(), st = todayState(read(TODAY_KEY, null), day);
+  const day = studyDay(), st = todayState(read(TODAY_KEY, null), day);
   if (!st.plan) { st.plan = Date.now(); write(TODAY_KEY, st); window.dispatchEvent(new Event('lfz-progress')); }
 }
 export const current = () => snapshot() || last;
