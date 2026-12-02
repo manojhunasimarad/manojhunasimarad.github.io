@@ -42,10 +42,11 @@ export function nav(x) {
   return TABS.map(t => `<button type="button" class="tab" data-act="tab" data-tab="${t.id}"${x.tab === t.id ? ' aria-current="page"' : ''}>${icon(t.icon)}<span>${t.name}</span></button>`).join('');
 }
 export function topbar(x) {
-  return `${brand()}<div class="top-tools">${syncChip(x)}<button type="button" class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings"${x.tab === 'settings' ? ' aria-current="page"' : ''}>${icon(GEAR)}</button></div>`;
+  return `${brand()}<div class="top-tools"><a class="apps-link" href="/apps.html">Apps</a>${syncChip(x)}<button type="button" class="icon-btn" data-act="tab" data-tab="settings" aria-label="Settings"${x.tab === 'settings' ? ' aria-current="page"' : ''}>${icon(GEAR)}</button></div>`;
 }
 export function side(x) {
   return `<div class="side-brand">${brand()}</div><nav class="side-nav" aria-label="Sections">${nav(x)}<button type="button" class="tab" data-act="tab" data-tab="settings"${x.tab === 'settings' ? ' aria-current="page"' : ''}>${icon(GEAR)}<span>Settings</span></button></nav>
+    <nav class="side-apps" aria-label="Other apps"><p>Other apps</p><a class="learn-entry" href="/llm-from-zero/studio.html"><b>LLM From Zero</b><span>Learn to build AI, from Python basics</span></a><a href="/Kitchen/">Kitchen</a><a href="/dalal-dojo/">Dalal Dojo: trading desk</a><a href="/dalal-dojo-lessons/">Dalal Dojo: investing lessons</a><a href="/apps.html">All apps</a></nav>
     <div class="side-foot">${syncChip(x)}<p class="side-keys">Keys: 1–5 sections, T timer, S sleep, R review</p></div>`;
 }
 function syncChip(x) {
@@ -156,7 +157,7 @@ function firstRun(x) {
     [x.installed ? 'Installed as an app.' : 'Install Dinachari so it opens like an app.', x.installed ? '<span class="tag good">Done</span>' : x.canInstall ? btn('Install', 'install', {}, 'btn small') : btn('How', 'tab', { tab: 'settings', focus: 'install' }, 'btn small')],
     [x.sync.token ? 'Signed in to GitHub through LLM From Zero: sync is on.' : 'Sync your phone and laptop with the GitHub sign-in LLM From Zero uses.', x.sync.token ? '<span class="tag good">On</span>' : btn('Set up', 'tab', { tab: 'settings', focus: 'sync' }, 'btn small')]
   ];
-  return block('', 'Set up your day', `<ol class="setup">${steps.map(([t, a]) => `<li><span>${t}</span>${a}</li>`).join('')}</ol><div class="row-actions">${btn('Done', 'intro-done', {}, 'btn ghost small')}</div>`);
+  return block('', 'Set up your day', `<p class="learn-note">Here to learn? <a href="/llm-from-zero/studio.html">LLM From Zero</a> is the free course, from Python basics to building language models. This page is a personal daily planner.</p><ol class="setup">${steps.map(([t, a]) => `<li><span>${t}</span>${a}</li>`).join('')}</ol><div class="row-actions">${btn('Done', 'intro-done', {}, 'btn ghost small')}</div>`);
 }
 
 function top3Block(x) {
