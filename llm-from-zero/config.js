@@ -1,6 +1,6 @@
 // Written by build_web.py. Read by the page (boot.js) and by the offline worker (sw.js).
 self.LFZ_CONFIG = {
- "build": "5.1.1-me-20261128",
+ "build": "5.2.0-learner-20261202",
  "version": "5.1.0",
  "pyodideVersion": "0.29.4",
  "pyodideUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/",
@@ -103,6 +103,8 @@ self.LFZ_CONFIG = {
   "self-core.mjs",
   "clock-core.mjs",
   "start.mjs",
+  "cpp-ui.mjs",
+  "content/cpp.json",
   "clock.mjs",
   "coach-core.mjs",
   "coach.mjs",

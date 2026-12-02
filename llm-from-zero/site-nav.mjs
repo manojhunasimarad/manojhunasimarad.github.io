@@ -8,38 +8,41 @@ import { mountCoach, logRound, prefillLog } from './coach.mjs';
 import { mountRail } from './rail.mjs';
 
 // Targets: "s:" is the learning desk (opens instantly, no Python), "p:" the practice app.
+// Visible tabs were cut from 27 to 14 (audit D02): duplicates are merged, and pages that are now reached from
+// another page are "hidden" tabs. A hidden tab keeps its match rules, so every old link still lands in the
+// right section, and its "parent" is the visible tab that lights up.
 export const SECTIONS = [
   { id: 'today', name: 'Today', key: 't', icon: 'sun', tabs: [
-    { name: 'Plan for today', to: 's:#today', match: ['s:today'] },
+    { name: 'Today', to: 's:#today', match: ['s:today'] },
     { name: 'Study clock', to: 's:#clock', match: ['s:clock'] },
-    { name: 'Practice picks', to: 'p:#/', match: ['p:/'] },
-    { name: 'Focus log', to: 'p:#/focus', match: ['p:/focus'] }] },
+    { name: 'Practice picks', to: 'p:#/', match: ['p:/'], hidden: true, parent: 'Today' },
+    { name: 'Focus log', to: 'p:#/focus', match: ['p:/focus'], hidden: true, parent: 'Study clock' }] },
   { id: 'learn', name: 'Learn', key: 'l', icon: 'book', tabs: [
-    { name: 'Learn & listen', to: 's:#library', match: ['s:library', 's:lesson/'] },
-    { name: 'Lessons with exercises', to: 'p:#/learn', match: ['p:/learn', 'p:/lesson/'] },
+    { name: 'Lessons', to: 's:#library', match: ['s:library', 's:lesson/'] },
+    { name: 'Lessons with exercises', to: 'p:#/learn', match: ['p:/learn', 'p:/lesson/'], hidden: true, parent: 'Lessons' },
     { name: 'Books & papers', to: 'p:#/read', match: ['p:/read', 'p:/paper/', 'p:/ask'] },
     { name: 'Reading lists', to: 'p:#/lists/build', match: ['p:/lists/'] },
     { name: 'Ask your sources', to: 's:#lab', match: ['s:lab'] }] },
   { id: 'practice', name: 'Practice', key: 'p', icon: 'code', tabs: [
-    { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/'] },
+    { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/', 's:cpp/'] },
     { name: 'Mock interview', to: 'p:#/mock', match: ['p:/mock'] }] },
   { id: 'review', name: 'Review', key: 'r', icon: 'loop', tabs: [
     { name: 'Recall cards', to: 'p:#/recall', match: ['p:/recall'] },
     { name: 'Quiz', to: 'p:#/quiz', match: ['p:/quiz', 'p:/quiz/'] },
-    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'] }] },
+    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'], hidden: true, parent: 'Quiz' }] },
   { id: 'projects', name: 'Projects', key: 'j', icon: 'box', tabs: [
-    { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'] },
-    { name: 'ETL step guide', to: 's:#etl', match: ['s:etl', 's:etl/'] },
+    { name: 'Projects', to: 's:#projects', match: ['s:projects'] },
+    { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'], hidden: true, parent: 'Projects' },
     { name: 'ETL project', to: 'p:#/etl?goal=whole', match: ['p:/etl'] },
-    { name: 'Check what you know', to: 'p:#/etl/check', match: ['p:/etl/check'] },
-    { name: 'Your projects', to: 's:#projects', match: ['s:projects'] },
+    { name: 'ETL step guide', to: 's:#etl', match: ['s:etl', 's:etl/'], hidden: true, parent: 'ETL project' },
+    { name: 'Check what you know', to: 'p:#/etl/check', match: ['p:/etl/check'], hidden: true, parent: 'ETL project' },
     { name: 'Reuse notebook', to: 's:#notebook', match: ['s:notebook'] }] },
   { id: 'progress', name: 'Progress', key: 'g', icon: 'chart', tabs: [
     { name: 'Progress & reviews', to: 's:#progress', match: ['s:progress'] },
-    { name: 'Know yourself', to: 's:#me', match: ['s:me'] },
     { name: 'Learning map', to: 's:#roadmap', match: ['s:roadmap', 's:topic/'] },
-    { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'] },
-    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'] }] },
+    { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'], hidden: true, parent: 'Learning map' },
+    { name: 'Format experiment', to: 's:#me', match: ['s:me'], hidden: true, parent: 'Progress & reviews' },
+    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'], hidden: true, parent: 'Progress & reviews' }] },
   { id: 'settings', name: 'Settings', key: 's', icon: 'gear', hidden: true, tabs: [
     { name: 'Setup, sync & offline', to: 's:#setup', match: ['s:setup'] },
     { name: 'Practice settings', to: 'p:#/settings', match: ['p:/settings'] }] }
@@ -102,7 +105,7 @@ function mount() {
       <div class="sh-tools"><button type="button" class="sh-now" id="sh-now" aria-label="What should I do now?">${icon('compass')}<span>What now?</span></button><span class="sh-keep"></span><a class="sh-timer" id="sh-timer" href="${esc(href('s:#clock', page))}" hidden></a>
         <button type="button" class="sh-search" id="sh-search" aria-label="Search the site (Ctrl+K)">${icon('search')}<span class="sh-search-label">Search</span><kbd>Ctrl K</kbd></button>
         <button type="button" class="theme-toggle sh-icon-btn" data-theme-toggle>◐</button>
-        <a class="sh-icon-btn" data-sec="settings" href="${esc(href('s:#setup', page))}" aria-label="Settings, sync and offline">${icon('gear')}</a></div>
+        <a class="sh-icon-btn" data-sec="settings" href="${esc(href('s:#setup', page))}" aria-label="Settings, sync and offline">${icon('gear')}</a><a class="sh-apps" href="../apps.html">All apps</a></div>
     </div><nav class="sh-tabs" id="sh-tabs" aria-label="In this section"></nav>`;
   const slot = header.querySelector('.sh-keep'); keep.forEach(k => slot.append(k));
   header.classList.add('site-header');
@@ -118,9 +121,11 @@ function mount() {
     const sec = hit ? SECTIONS.find(s => s.id === hit.section) : null;
     document.querySelectorAll('[data-sec]').forEach(a => { if (sec && a.dataset.sec === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const tabs = document.getElementById('sh-tabs');
-    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.map(t => `<a href="${esc(href(t.to, page))}"${hit.tab.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}</a>`).join('') : '';
+    const shown = hit && hit.tab.hidden ? sec.tabs.find(t => t.name === hit.tab.parent) : hit?.tab;
+    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.filter(t => !t.hidden).map(t => `<a href="${esc(href(t.to, page))}"${shown && shown.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}</a>`).join('') : '';
     const cur = tabs.querySelector('[aria-current]'); if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = cur.offsetLeft - 24;
     if (place !== lastPlace) { lastPlace = place; setTimeout(() => remember(place, hit), 900); }
+    langBar(page, place);
   }
   // Deep pages (a lesson, an exercise, a topic, a paper) are remembered for "Continue" in search and on the Study clock.
   function remember(place, hit) {
@@ -143,6 +148,26 @@ function mount() {
   mountRail({ page, href, where }).catch(e => console.error('Progress bar did not start', e));
   const setH = () => document.documentElement.style.setProperty('--bar-h', header.offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(setH).observe(header); setH();
+}
+
+/* ------------------------------------------------------------------ the chosen language, on exercise pages */
+// The practice app runs Python. When the learner chose C++, its exercise pages say whether a C++ version
+// exists and link to it, or say why the exercise is Python only (audit Phase 4: never an empty promise).
+let cppIndex = null;
+function langBar(page, place) {
+  let bar = document.getElementById('sh-langbar');
+  const m = /^p:\/ex\/([\w-]+)/.exec(place);
+  const lang = (() => { try { return JSON.parse(localStorage.getItem('lfz-lang-v1')); } catch { return null; } })();
+  if (!m || page !== 'practice' || lang !== 'cpp') { if (bar) bar.hidden = true; return; }
+  const id = m[1];
+  (cppIndex ? Promise.resolve(cppIndex) : fetch('content/cpp.json').then(r => r.ok ? r.json() : null).then(d => (cppIndex = d)).catch(() => null)).then(d => {
+    if (!d || where(page, location.hash) !== place) return;
+    if (!bar) { bar = document.createElement('p'); bar.id = 'sh-langbar'; bar.className = 'sh-langbar'; bar.setAttribute('role', 'note'); document.getElementById('site-header').after(bar); }
+    const has = !!d.exercises[id], why = d.coverage.exercises[id]?.reason;
+    bar.innerHTML = has ? `You chose C++. <a href="${esc(href('s:#cpp/' + id, page))}">Open the C++ version of this exercise</a> · the Python version below runs here in the browser.`
+      : `You chose C++. This exercise is Python only${why ? ': ' + esc(why) : '.'}`;
+    bar.hidden = false;
+  });
 }
 
 /* ------------------------------------------------------------------ file pickers you can reach by keyboard */
@@ -248,7 +273,7 @@ function palette(page) {
     const all = await load(), text = q.value.trim();
     if (!text) {
       const recent = read(RECENT_KEY, []).map(r => ({ label: r.label, kind: 'Continue · ' + (r.section || ''), to: r.to }));
-      shown = [...recent, ...commands, ...ALL_TABS.filter(t => t.section !== 'settings').map(t => ({ label: t.name, kind: t.sectionName, to: t.to }))].slice(0, 14);
+      shown = [...recent, ...commands, ...ALL_TABS.filter(t => t.section !== 'settings' && !t.hidden).map(t => ({ label: t.name, kind: t.sectionName, to: t.to }))].slice(0, 14);
     } else shown = [...commands, ...all].map(x => ({ x, s: score(x.label + ' ' + x.kind, text) })).filter(o => o.s >= 0).sort((a, b) => b.s - a.s).slice(0, 14).map(o => o.x);
     sel = Math.min(sel, Math.max(0, shown.length - 1));
     res.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="sh-o${i}" aria-selected="${i === sel}" data-i="${i}"><span class="sh-o-label">${esc(x.label)}</span><span class="sh-o-kind">${esc(x.kind)}</span></li>`).join('')

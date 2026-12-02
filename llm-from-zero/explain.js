@@ -321,7 +321,10 @@
       var cc = stripSlashComment(line);
       if (!cc.code.trim()) return cc.comment ? "A comment. Ignored by the compiler; it is a note for the reader: " + q(cc.comment) : "";
       if (/^\s*[{}]+\s*;?\s*$/.test(cc.code)) return "";
-      return firstRule(CPP_RULES, cc.code);
+      var cbase = firstRule(CPP_RULES, cc.code), cbare = stripStrings(cc.code), cx = [];
+      if (/(^|[^\w.])\d+\s*\/\s*\d+(?![\w.])/.test(cbare) && !/drops the fraction/.test(cbase)) cx.push("A whole number divided by a whole number gives a whole number in C++: the fraction is dropped (7 / 2 is 3).");
+      if (/\w\s*%\s*\w/.test(cbare) && !/printf/.test(cc.code)) cx.push("% is the remainder after division; in C++ it keeps the sign of the left number (-7 % 2 is -1).");
+      return [cbase].concat(cx).filter(Boolean).join(" ");
     }
     if (lang === "sql") {
       if (/^\s*--/.test(line)) return "A comment. Ignored when the query runs: " + q(line.replace(/^\s*--\s?/, ""));
@@ -404,15 +407,19 @@
     pre.dataset.lfzEx = "1";
     var bar = document.createElement("div");
     bar.className = "lfz-ex-bar";
-    bar.innerHTML = '<button type="button" class="lfz-ex-btn" aria-expanded="false">Explain this code</button>';
+    bar.innerHTML = '<button type="button" class="lfz-ex-btn" aria-expanded="false">Explain this code</button> <button type="button" class="lfz-ex-copy">Copy code</button><span class="lfz-ex-copied" aria-live="polite"></span>';
+    bar.querySelector('.lfz-ex-copy').addEventListener('click', function () {
+      var msg = bar.querySelector('.lfz-ex-copied'), text = (pre.innerText || pre.textContent || '').replace(/\s+$/, '') + '\n';
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { msg.textContent = ' Copied.'; setTimeout(function () { msg.textContent = ''; }, 2000); }, function () { msg.textContent = ' Could not copy on this device.'; });
+    });
     var panel = document.createElement("div");
     panel.className = "lfz-ex";
     panel.hidden = true;
     panel.id = "lfz-ex-" + Math.random().toString(36).slice(2, 9);
-    bar.firstChild.setAttribute("aria-controls", panel.id);
+    bar.querySelector('.lfz-ex-btn').setAttribute("aria-controls", panel.id);
     pre.insertAdjacentElement("afterend", bar);
     bar.insertAdjacentElement("afterend", panel);
-    bar.firstChild.addEventListener("click", function () {
+    bar.querySelector('.lfz-ex-btn').addEventListener("click", function () {
       var open = panel.hidden;
       if (open && !panel.innerHTML) {
         panel.innerHTML = buildPanel(pre.innerText || pre.textContent || "", hintFrom(pre));
@@ -437,7 +444,7 @@
     for (var i = 0; i < list.length; i++) enhance(list[i]);
   }
 
-  var css = ".lfz-ex-bar{margin:.25rem 0 .5rem}.lfz-ex-btn,.lfz-ex-ask{font:inherit;font-size:.85rem;min-height:32px;padding:.3rem .8rem;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.lfz-ex-btn:hover,.lfz-ex-ask:hover{text-decoration:underline}"
+  var css = ".lfz-ex-bar{margin:.25rem 0 .5rem}.lfz-ex-btn,.lfz-ex-ask,.lfz-ex-copy{font:inherit;font-size:.85rem;min-height:32px;padding:.3rem .8rem;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}.lfz-ex-btn:hover,.lfz-ex-ask:hover,.lfz-ex-copy:hover{text-decoration:underline}"
     + ".lfz-ex{border-left:3px solid #2a9d8f;padding:.5rem .9rem;margin:0 0 1rem;font-size:.92rem;background:rgba(42,157,143,.07);border-radius:0 8px 8px 0}"
     + ".lfz-ex-head{margin:.2rem 0 .5rem}.lfz-ex-list{margin:0;padding-left:1.4rem}.lfz-ex-list li{margin:.45rem 0}.lfz-ex-list code{display:block;font-size:.82rem;white-space:pre-wrap;word-break:break-word}.lfz-ex-list span{display:block;line-height:1.45}.lfz-ex-none{font-style:italic}.lfz-ex-foot{margin:.6rem 0 .2rem}";
   function start() {

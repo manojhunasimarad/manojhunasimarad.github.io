@@ -722,3 +722,50 @@ body[data-page="studio"] aside.td-side, body[data-page="studio"] aside.eg-aside 
 .td-more { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 10px; }
 .td-more > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .linkish { border: 0; background: none; padding: 0; min-height: 24px; color: var(--accent); text-decoration: underline; font: inherit; cursor: pointer; }
+
+/* ---------- one lesson page, the catalog, and C++ (Phases 2-4) ---------- */
+/* a comfortable reading measure for prose; code keeps its own width */
+.reader > p, .reader > ul, .reader > ol, .reader > h2, .reader > h3, .cpp-lesson p, .cpp-lesson li, .ls-meta, .ls-statement p { max-width: 70ch; }
+.reader, .cpp-lesson { font-size: 17px; line-height: 1.7; }
+.reader pre, .cpp-lesson pre, .cpp-ex pre { font-size: 14px; line-height: 1.5; overflow-x: auto; max-width: 100%; }
+.ls-meta { color: var(--muted); margin: 4px 0 14px; }
+.ls-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 0 0 16px; }
+.lang-switch { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+.lang-switch button { border: 0; border-radius: 0; min-height: 40px; padding: 6px 16px; background: var(--surface); color: var(--ink); font-weight: 600; }
+.lang-switch button + button { border-left: 1px solid var(--line-strong); }
+.lang-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.cpp-lesson { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+.ls-outcome { padding: 10px 14px; border-left: 4px solid var(--use); background: var(--use-soft); border-radius: 0 10px 10px 0; }
+.ls-example, .ls-task, .ls-diff { margin-top: 22px; }
+.ls-example h2, .ls-task h2, .ls-diff h2, .ls-try h2 { font-size: 19px; }
+figure.out { margin: 6px 0 12px; }
+figure.out figcaption { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+figure.out pre { background: var(--surface-2); border: 1px dashed var(--line-strong); }
+.ls-python { margin-top: 16px; }
+.ls-python > summary, .report > summary, .lgroup > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ls-try { margin-top: 26px; }
+.try-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.try-list li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.try-list .actions { margin-top: 8px; }
+.ls-next { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin: 26px 0 12px; }
+.report { margin: 18px 0 30px; color: var(--muted); }
+.report-preview { white-space: pre-wrap; font-size: 13px; }
+.lrows { list-style: none; padding: 0; margin: 8px 0 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lrow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.lrow:first-child { border-top: 0; }
+.lrow a { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 10px 14px; color: var(--ink); text-decoration: none; }
+.lrow a:hover b, .lrow a:focus-visible b { text-decoration: underline; }
+.lrow a span { color: var(--muted); font-size: 13px; }
+.lrow-listen { margin-right: 10px; min-height: 36px; min-width: 40px; padding: 4px 10px; }
+.lgroup { margin: 10px 0; }
+.cpp-ex section { margin: 18px 0; }
+.code-input { width: 100%; font: 14px/1.5 ui-monospace, Consolas, "Cascadia Code", monospace; tab-size: 4; white-space: pre; overflow-x: auto; border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px; background: var(--code-bg); color: var(--ink); }
+.code-input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.hint-list li { margin: 6px 0; }
+@media (max-width: 720px) { .reader, .cpp-lesson { font-size: 16px; padding: 16px; } .ls-next a { flex: 1 1 100%; } }
+
+.site-header .sh-apps { display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.site-header .sh-apps:hover, .site-header .sh-apps:focus-visible { color: var(--ink); text-decoration: underline; }
+@media (max-width: 720px) { .site-header .sh-apps { display: none; } }
+.sh-langbar { margin: 0; padding: 8px 16px; background: var(--accent-soft); color: var(--ink); border-bottom: 1px solid var(--line); font-size: 14px; }
+.sh-langbar[hidden] { display: none; }

@@ -163,3 +163,9 @@ test('every bundled SQL lesson block is detected as SQL and every FROM line expl
     for (const r of b.rows) if (/^FROM\b/i.test(r.line)) assert.match(r.note, /^SQL:/);
   }
 });
+
+test('C++ expression notes: integer division and remainder inside other statements', () => {
+  const code = '#include <iostream>\nint main() {\n    std::cout << 7 / 2 << " " << 7 % 2 << "\\n";\n    std::cout << 7 / 2.0 << "\\n";\n}';
+  assert.match(noteFor(code, 'std::cout << 7 / 2 << " " << 7 % 2 << "\\n";'), /fraction is dropped.*remainder/);
+  assert.doesNotMatch(noteFor(code, 'std::cout << 7 / 2.0 << "\\n";'), /fraction is dropped/);
+});
