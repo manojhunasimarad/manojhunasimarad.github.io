@@ -1,5 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Dalal Dojo</title>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dalal Dojo · Trading desk (paper)</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -270,6 +270,13 @@ input,select,textarea{font:inherit;color:inherit}
   .watch{max-height:330px}
   .chartwrap{min-height:260px;flex:none;height:260px}
   .depthrow{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  .depthrow{grid-template-columns:1fr}
+  .depthcol{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
+  .depthrow>.stats,.depthrow .stats{grid-column:auto}
+}
+@media (max-width:760px){
   .stats{grid-column:1/3;border-top:1px solid var(--line)}
   .depthcol:nth-child(2){border-right:0}
   .idx{border-left:0;padding-left:0}
@@ -381,6 +388,26 @@ input,select,textarea{font:inherit;color:inherit}
 <div class="toast" id="toast" hidden></div>
 
 <script>
+// Keyboard-correct modals (audit B12): while a dialog is open everything else on the page is inert, so Tab
+// stays inside it; Escape closes it (handled below); focus goes back to the control that opened it.
+const Modal = (() => {
+  const stack = [];
+  return {
+    open(el) {
+      if (stack.some(s => s.el === el)) return;
+      const opener = document.activeElement, wasInert = el.inert; el.inert = false;
+      const inerted = [...document.body.children].filter(c => c !== el && !c.contains(el) && !['SCRIPT', 'STYLE'].includes(c.tagName) && !c.inert);
+      inerted.forEach(c => { c.inert = true; });
+      stack.push({ el, opener, inerted, wasInert });
+    },
+    close(el) {
+      const i = stack.findIndex(s => s.el === el); if (i < 0) return;
+      const [s] = stack.splice(i, 1);
+      s.inerted.forEach(c => { c.inert = false; }); el.inert = s.wasInert;
+      if (s.opener && s.opener.isConnected && typeof s.opener.focus === 'function') s.opener.focus();
+    }
+  };
+})();
 (() => {
 'use strict';
 
@@ -1714,12 +1741,12 @@ function openTicket(side, sym, preset = {}) {
   $('#tFlip').disabled = !!T.modify;
   $('#tRisk').hidden = !!T.modify || !!preset.exit;
   $('#tMsg').textContent = ''; $('#tMsg').className = 'tmsg';
-  $('#scrim').hidden = false; $('#ticket').hidden = false;
+  $('#scrim').hidden = false; $('#ticket').hidden = false; Modal.open($('#ticket'));
   syncTicket();
   setTimeout(() => $('#tQty').focus(), 30);
 }
 const f2n = x => (+x).toFixed(2);
-function closeTicket() { $('#ticket').hidden = true; $('#scrim').hidden = true; T.modify = null; }
+function closeTicket() { const t = $('#ticket'); if (t.hidden) return; t.hidden = true; $('#scrim').hidden = true; T.modify = null; Modal.close(t); }
 function readTicket() {
   const type = $('input[name=otype]:checked').value, product = $('input[name=prod]:checked').value;
   return { sym: T.sym, side: T.side, qty: Math.floor(+$('#tQty').value), type, product, price: type === 'LIMIT' || type === 'SL' ? +$('#tPrice').value : null, trigger: type === 'SL' || type === 'SL-M' ? +$('#tTrig').value : null, stopPlan: +$('#tStop').value || null, autoStop: $('#tAuto').checked };
@@ -1781,8 +1808,8 @@ function submitTicket() {
 /* ======================================================================
    Dialogs
    ====================================================================== */
-function openDlg(html) { const d = $('#dlg'); d.innerHTML = html; d.hidden = false; $('#scrim').hidden = false; const f = d.querySelector('button, input'); if (f) f.focus(); }
-function closeDlg() { $('#dlg').hidden = true; if ($('#ticket').hidden) $('#scrim').hidden = true; }
+function openDlg(html) { const d = $('#dlg'); d.innerHTML = html; const h = d.querySelector('h2, h1'); if (h) h.id = 'dlgTitle'; d.hidden = false; $('#scrim').hidden = false; Modal.open(d); const f = d.querySelector('button:not([disabled]), input'); if (f) f.focus(); }
+function closeDlg() { const d = $('#dlg'); if (d.hidden) return; d.hidden = true; if ($('#ticket').hidden) $('#scrim').hidden = true; Modal.close(d); }
 function showReport(rep) {
   const wr = rep.trips ? (rep.wins / rep.trips * 100).toFixed(0) + '%' : '—';
   const c = rep.ch || zeroCh();
@@ -1802,7 +1829,7 @@ function showModes() {
     <button class="modeopt" data-mode="live" ${can && (yahoo || kite) ? '' : 'disabled'}><span class="ic">L</span><b>Live market</b><p>Today's real NSE prices during market hours (09:15–15:30 IST). Paper orders fill against live quotes.</p></button>
     <div id="dayPick"></div>
     ${can ? (yahoo || kite ? `<p class="muted" style="margin:0">Companion app connected · data from ${kite ? 'Kite Connect (real-time)' : 'Yahoo Finance (free; may lag the exchange slightly)'}.</p>` : `<p class="muted" style="margin:0">Companion app connected, but no data source is installed. Run <span class="num">pip install yfinance</span> and restart it.</p>`)
-      : `<p class="muted" style="margin:0">Replay and live data need the companion app running on your computer. A web page can't reach market data feeds by itself. Run this in the project folder, then open <span class="num">http://localhost:8000</span>:</p><div class="code">pip install yfinance\npython server.py</div>`}
+      : `<p class="muted" style="margin:0"><b>Replay and Live are not available here.</b> They need a small companion program on your own computer, because a web page cannot read market data feeds by itself, and that program is not published with this site. The Practice market above works everywhere.</p>`}
   </div><footer><button class="btn" data-close="1">Close</button></footer>`);
 }
 async function pickReplay() {
@@ -1934,7 +1961,7 @@ function wire() {
     else { b.classList.add('wrong'); coach('Not quite. Spread = best offer − best bid.', 'coach'); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeTicket(); closeDlg(); return; }
+    if (e.key === 'Escape') { if (!$('#dlg').hidden) closeDlg(); else closeTicket(); return; }
     if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!$('#ticket').hidden || !$('#dlg').hidden) return;
     if (e.key === 'b' || e.key === 'B') { e.preventDefault(); openTicket('BUY', selected); }

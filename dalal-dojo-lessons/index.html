@@ -1,5 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Dalal Dojo</title>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dalal Dojo · Investing lessons</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -338,16 +338,40 @@ details > summary { cursor: pointer; font-weight: 600; }
 </style>
 <div class="app">
   <header class="top" id="top"></header>
-  <main class="main" id="main"></main>
+  <main class="main" id="main" tabindex="-1"></main>
 </div>
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
 <div class="sheet" id="sheet" hidden>
   <button class="sheet-scrim" data-act="close-sheet" aria-label="Close" tabindex="-1"></button>
-  <section class="sheet-panel" id="sheet-panel" role="dialog" aria-modal="true" aria-label="Details"></section>
+  <section class="sheet-panel" id="sheet-panel" role="dialog" aria-modal="true" aria-label="Details" tabindex="-1"></section>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="beltup" id="beltup" hidden></div>
 <script>
+// Keyboard-correct modal sheet (audit B12): the rest of the page is inert while it is open, focus moves
+// into it, Escape closes it, and focus returns to the control that opened it (found again by its
+// data-act/data-arg if the view was redrawn meanwhile).
+const Modal = (() => {
+  const stack = [];
+  const keyOf = el => el && el.dataset ? { act: el.dataset.act, arg: el.dataset.arg, id: el.id } : null;
+  return {
+    open(el) {
+      if (stack.some(s => s.el === el)) return;
+      const opener = document.activeElement;
+      const inerted = [...document.body.children].filter(c => c !== el && !c.contains(el) && !['SCRIPT', 'STYLE'].includes(c.tagName) && !c.inert);
+      inerted.forEach(c => { c.inert = true; });
+      stack.push({ el, opener, key: keyOf(opener), inerted });
+    },
+    close(el) {
+      const i = stack.findIndex(s => s.el === el); if (i < 0) return;
+      const [s] = stack.splice(i, 1);
+      s.inerted.forEach(c => { c.inert = false; });
+      let back = s.opener && s.opener.isConnected && !el.contains(s.opener) ? s.opener : null;
+      if (!back && s.key) back = (s.key.id && document.getElementById(s.key.id)) || [...document.querySelectorAll(`[data-act="${CSS.escape(s.key.act || '')}"]`)].find(b => !el.contains(b) && (b.dataset.arg || '') === (s.key.arg || '')) || null;
+      (back || document.getElementById('main')).focus({ preventScroll: !!back });
+    }
+  };
+})();
 const PY_SRC = "\"\"\"Dalal Dojo Lab: does market timing beat a plain monthly SIP in the Nifty 50?\n\nEvery strategy gets the same money at the start of each month. Only the timing of\npurchases differs. Uses monthly Nifty 50 closes from Yahoo Finance (^NSEI).\n\n    pip install yfinance pandas matplotlib\n    python dalal_dojo_lab.py --amount 10000 --start 2008 --dip 10 --cash 6\n\nLimits: the Nifty price index leaves out dividends (roughly 1-1.5% a year), and\nno strategy pays charges or tax. Both affect all strategies, so the comparison\nholds, but absolute returns are understated. For dividends, download the\nNifty 50 TRI from niftyindices.com and pass it with --csv (columns Date, Close).\n\"\"\"\nimport argparse\n\nimport matplotlib.pyplot as plt\nimport numpy as np\nimport pandas as pd\n\n\ndef load_monthly(csv=None):\n    if csv:\n        df = pd.read_csv(csv)\n        date_col = next(c for c in df.columns if \"date\" in c.lower())\n        close_col = next(c for c in df.columns if \"close\" in c.lower())\n        s = pd.Series(\n            pd.to_numeric(df[close_col].astype(str).str.replace(\",\", \"\"), errors=\"coerce\").values,\n            index=pd.to_datetime(df[date_col], dayfirst=True, errors=\"coerce\"),\n        ).dropna()\n    else:\n        import yfinance as yf\n        s = yf.download(\"^NSEI\", period=\"max\", interval=\"1mo\", auto_adjust=False, progress=False)[\"Close\"]\n        s = s.squeeze().dropna()\n    s = s.sort_index()\n    return s.groupby(s.index.to_period(\"M\")).last()  # last close of each month\n\n\ndef xirr(months, flows):\n    t = np.asarray(months, dtype=float) / 12.0\n    f = np.asarray(flows, dtype=float)\n    lo, hi = -0.99, 5.0\n    npv = lambda r: np.sum(f / (1 + r) ** t)\n    if npv(lo) * npv(hi) > 0:\n        return float(\"nan\")\n    for _ in range(200):\n        mid = (lo + hi) / 2\n        if npv(lo) * npv(mid) <= 0:\n            hi = mid\n        else:\n            lo = mid\n    return (lo + hi) / 2\n\n\ndef max_drawdown(values):\n    v = np.asarray(values, dtype=float)\n    peak = np.maximum.accumulate(v)\n    return float(np.max((peak - v) / peak))\n\n\ndef backtest(prices, amount, dip, cash_rate, prior_peak=0.0):\n    c = prices.values.astype(float)\n    years = prices.index.year.values\n    n = len(c)\n    rc = (1 + cash_rate / 100) ** (1 / 12) - 1\n    out = {}\n\n    units = np.cumsum(amount / c)\n    out[\"Monthly SIP\"] = units * c\n\n    out[\"Lump sum\"] = (amount * n / c[0]) * c\n\n    cash = np.zeros(n)\n    bal = 0.0\n    for i in range(n):\n        bal = bal * (1 + rc) + amount\n        cash[i] = bal\n    out[\"Cash only\"] = cash\n\n    peak, u, bal, vals, idle = prior_peak, 0.0, 0.0, [], 0\n    for i in range(n):\n        peak = max(peak, c[i])\n        bal = bal * (1 + rc) + amount\n        if c[i] <= peak * (1 - dip / 100):\n            u += bal / c[i]\n            bal = 0.0\n        else:\n            idle += 1\n        vals.append(u * c[i] + bal)\n    out[\"Dip buyer\"] = np.array(vals)\n\n    def timer(best):\n        add_units, waiting = np.zeros(n), np.zeros(n)\n        for i in range(n):\n            end = i\n            while end + 1 < n and years[end + 1] == years[i]:\n                end += 1\n            window = c[i:end + 1]\n            j = i + int(np.argmin(window) if best else np.argmax(window))\n            for k in range(i, j):\n                waiting[k] += amount * (1 + rc) ** (k - i)\n            add_units[j] += amount * (1 + rc) ** (j - i) / c[j]\n        return np.cumsum(add_units) * c + waiting\n\n    out[\"Perfect timer\"] = timer(True)\n    out[\"Worst timer\"] = timer(False)\n\n    months = list(range(n))\n    rows = []\n    for name, v in out.items():\n        if name == \"Lump sum\":\n            r = xirr([0, n - 1], [-amount * n, v[-1]])\n        else:\n            r = xirr(months + [n - 1], [-amount] * n + [v[-1]])\n        rows.append({\"strategy\": name, \"final_value\": v[-1], \"xirr_pct\": 100 * r,\n                     \"worst_fall_pct\": 100 * max_drawdown(v) if name != \"Cash only\" else 0.0})\n    table = pd.DataFrame(rows).set_index(\"strategy\")\n    return out, table, idle\n\n\ndef main():\n    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)\n    ap.add_argument(\"--amount\", type=float, default=10000, help=\"rupees invested each month\")\n    ap.add_argument(\"--start\", type=int, default=None, help=\"first calendar year to include\")\n    ap.add_argument(\"--dip\", type=float, default=10, help=\"dip buyer waits for a fall of this %% from the high\")\n    ap.add_argument(\"--cash\", type=float, default=6, help=\"yearly %% earned by cash waiting to be invested\")\n    ap.add_argument(\"--csv\", default=None, help=\"optional CSV with Date and Close columns\")\n    args = ap.parse_args()\n\n    monthly = load_monthly(args.csv)\n    prior_peak = 0.0\n    if args.start:\n        before = monthly[monthly.index.year < args.start]\n        prior_peak = float(before.max()) if len(before) else 0.0\n        monthly = monthly[monthly.index.year >= args.start]\n    if len(monthly) < 24:\n        raise SystemExit(\"Need at least 24 months of data.\")\n\n    series, table, idle = backtest(monthly, args.amount, args.dip, args.cash, prior_peak)\n    invested = args.amount * len(monthly)\n    pd.set_option(\"display.float_format\", lambda x: f\"{x:,.2f}\")\n    print(f\"{monthly.index[0]} to {monthly.index[-1]}: {len(monthly)} months, Rs {invested:,.0f} invested\\n\")\n    print(table)\n    gap = table.loc[\"Perfect timer\", \"xirr_pct\"] - table.loc[\"Monthly SIP\", \"xirr_pct\"]\n    print(f\"\\nPerfect hindsight added {gap:.2f} points a year over a plain SIP.\")\n    print(f\"The dip buyer had uninvested cash in {idle} of {len(monthly)} months.\")\n\n    x = monthly.index.to_timestamp()\n    fig, ax = plt.subplots(figsize=(10, 5.5))\n    for name, v in series.items():\n        ax.plot(x, v / 1e5, label=name, linewidth=2.4 if name == \"Monthly SIP\" else 1.5)\n    ax.plot(x, args.amount * np.arange(1, len(x) + 1) / 1e5, \"--\", color=\"grey\", label=\"Money put in\")\n    ax.set_ylabel(\"Value (Rs lakh)\")\n    ax.set_title(f\"Rs {args.amount:,.0f} a month into the Nifty 50: does timing help?\")\n    ax.grid(alpha=0.3)\n    ax.legend()\n    fig.tight_layout()\n    fig.savefig(\"dalal_dojo_lab.png\", dpi=150)\n    print(\"\\nSaved chart to dalal_dojo_lab.png\")\n\n\nif __name__ == \"__main__\":\n    main()\n";
 </script>
 <script>
@@ -1948,12 +1972,14 @@ function openSheet(kind, data) {
   renderSheet(); document.body.classList.add("noscroll");
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
   const panel = $("#sheet-panel"); panel.scrollTop = 0;
+  Modal.open(el); panel.focus({ preventScroll: true });
 }
 function closeSheet() {
   const el = $("#sheet"); el.classList.remove("open"); document.body.classList.remove("noscroll");
   const wasLesson = sheet && sheet.kind === "lesson"; sheet = null; orderState = null;
   setTimeout(() => { if (!sheet) { el.hidden = true; $("#sheet-panel").innerHTML = ""; } }, 260);
   if (wasLesson || tab === "learn" || tab === "home") renderView();
+  Modal.close(el);
 }
 const head = (eyebrow, title, sub) => `<div class="grab"></div><div class="sheet-head"><div style="min-width:0"><div class="eyebrow">${eyebrow}</div><h2>${title}</h2>${sub ? `<div class="muted" style="font-size:.9rem">${sub}</div>` : ""}</div><button class="icon-btn" data-act="close-sheet" aria-label="Close">${svg("close")}</button></div>`;
 function renderSheet() {
@@ -1961,6 +1987,7 @@ function renderSheet() {
   const k = sheet.kind;
   p.innerHTML = k === "instr" ? sheetInstr() : k === "order" ? sheetOrder() : k === "note" ? sheetNote() : k === "lesson" ? sheetLesson() : k === "settings" ? sheetSettings() : k === "ach" ? sheetAch() : k === "target" ? sheetTarget() : "";
   if (k === "order") bindTicket();
+  const h = p.querySelector("h2"); if (h) { h.id = "sheet-title"; p.setAttribute("aria-labelledby", "sheet-title"); p.removeAttribute("aria-label"); }
 }
 
 function sheetInstr() {
@@ -2193,7 +2220,7 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const act = t.dataset.act, arg = t.dataset.arg;
   switch (act) {
-    case "tab": if (sheet) closeSheet(); tab = arg; try { history.replaceState(null, "", "#" + arg); } catch (er) { } renderTabs(); renderView(); window.scrollTo(0, 0); break;
+    case "tab": if (sheet) closeSheet(); tab = arg; try { if (location.hash.slice(1) !== arg) history.pushState({ tab: arg }, "", "#" + arg); } catch (er) { } renderTabs(); renderView(); window.scrollTo(0, 0); break;
     case "filter": marketFilter = arg; renderView(); break;
     case "instr": openSheet("instr", { sym: arg }); break;
     case "range": sheet.range = arg; renderSheet(); break;
@@ -2266,6 +2293,7 @@ document.addEventListener("input", (e) => {
     const btn = document.querySelector('[data-act="tg-save"]'); if (btn) btn.disabled = sum !== 100;
   }
 });
+window.addEventListener("popstate", () => { const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home"; if (t === tab) return; if (sheet) closeSheet(); tab = t; renderTabs(); renderView(); window.scrollTo(0, 0); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#beltup").hidden) $("#beltup").hidden = true; else if (sheet) closeSheet(); } });
 function syncSimPIfSim() { if (S.mode === "sim") syncSimP(true); }
 
