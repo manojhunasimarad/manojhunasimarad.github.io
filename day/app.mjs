@@ -7,6 +7,7 @@ import * as C from './core.mjs';
 import * as Src from './sources.mjs';
 import * as Sync from './sync.mjs';
 import * as V from './views.mjs';
+import { snapshot as keepSnapshot, restore as keepRestore } from './preserve.mjs';
 import { MODE_IDS } from './learn.mjs';
 import { BY_ID, CONCEPTS } from './learn-index.mjs';
 
@@ -136,7 +137,7 @@ function refresh() {
 }
 
 /* ================================================================== drawing */
-let lastRender = 0;
+let lastRender = 0, consumedForm = null;
 function render() {
   if (!x) return;
   x.dprep = new Set(C.all(S, 'dprep').filter(r => r.done).map(r => r.id.slice(6)));
@@ -152,16 +153,25 @@ function render() {
   $('#timers').innerHTML = V.timersBar(x);
   document.body.classList.toggle('has-timers', timers.length > 0);
   const view = { today: V.today, cook: V.cook, learn: V.learn, trade: V.trade, prep: V.prep, me: V.me, settings: V.settings }[ui.tab] || V.today;
-  $('#main').innerHTML = view(x);
+  // Redrawing the same tab keeps unsaved edits, focus, selection and open sections (audit B09). The form
+  // the person just submitted is left out, so a successful save or "add" can clear its fields.
+  const main = $('#main'), snap = main.dataset.tab === ui.tab ? keepSnapshot(main, ui.tab) : null;
+  if (snap && consumedForm) snap.fields = snap.fields.filter(f => !f.key.startsWith(consumedForm + '|'));
+  main.innerHTML = view(x); main.dataset.tab = ui.tab;
+  if (snap) keepRestore(main, snap, ui.tab);
+  consumedForm = null;
   document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', prep: 'Disney prep', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
   lastRender = Date.now();
 }
 const typing = () => { const a = document.activeElement; return a && a !== document.body && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'; };
 function softRender() { if (!x || typing() || $('#sheet').open) return; x.now = Date.now(); x.minute = C.dayMinute(x.now); x.items.forEach(it => { it.past = (it.end ?? it.start) < x.minute; }); x.nn = C.nowNext(x.items, x.minute); render(); }
-function setTab(t, focus) {
+// Changing tab adds a history entry so Back and Forward walk through the tabs (audit B10). Arriving from
+// Back/Forward (fromHistory) must not add another one.
+function setTab(t, focus, fromHistory = false) {
   ui.tab = tabs.includes(t) ? t : 'today'; saveUi();
   render(); window.scrollTo(0, 0);
-  if (location.hash.slice(1) !== ui.tab) history.replaceState(null, '', ui.tab === 'today' ? location.pathname : '#' + ui.tab);
+  const want = ui.tab === 'today' ? '' : ui.tab;
+  if (!fromHistory && location.hash.slice(1) !== want) history.pushState({ tab: ui.tab }, '', ui.tab === 'today' ? location.pathname + location.search : '#' + ui.tab);
   if (focus) setTimeout(() => { const el = document.getElementById(focus); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); (el.querySelector('input, button') || el).focus({ preventScroll: true }); } }, 60);
   else $('#main').focus({ preventScroll: true });
 }
@@ -625,7 +635,7 @@ document.addEventListener('submit', e => {
     return;
   }
   const pf = f.dataset && pageForms[f.dataset.form];
-  if (pf) { e.preventDefault(); pf(new FormData(f)); }
+  if (pf) { e.preventDefault(); consumedForm = 'f:' + f.dataset.form; pf(new FormData(f)); }
 });
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || dlg().open || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
@@ -655,7 +665,9 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => scheduleSync(2000));
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('Dinachari is installed.'); refresh(); });
-window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (tabs.includes(t) && t !== ui.tab) setTab(t); });
+const tabFromUrl = () => { const t = location.hash.slice(1) || 'today'; if (tabs.includes(t) && t !== ui.tab) setTab(t, null, true); };
+window.addEventListener('hashchange', tabFromUrl);
+window.addEventListener('popstate', tabFromUrl);
 function doAction(act) {
   if (!act) return;
   if (act === 'wake') { if (x.sleep.open || !x.sleep.wokeToday) handlers.wake(); else toast('Your wake-up is already logged.'); }
@@ -676,6 +688,9 @@ if ('serviceWorker' in navigator) {
   const q = new URLSearchParams(location.search), h0 = location.hash.slice(1);
   if (tabs.includes(h0)) ui.tab = h0;
   await gather(); render();
+  // The first entry must describe the tab on screen (the last-used tab can open without a hash), so Back to it
+  // shows the same tab. This is the one place a replace is right: it canonicalises, it is not a navigation.
+  if ((h0 || 'today') !== ui.tab) history.replaceState({ tab: ui.tab }, '', ui.tab === 'today' ? location.pathname + location.search : '#' + ui.tab);
   const act = q.get('do');
   if (q.has('do') || q.has('synced')) history.replaceState(null, '', location.pathname + location.hash);
   if (act) doAction(act);
