@@ -1,7 +1,7 @@
 {
  "app": "llm-from-zero",
- "version": "5.0.0",
- "date": "2026-11-26",
+ "version": "5.2.1",
+ "date": "2026-12-02",
  "counts": {
   "subscriptions": 111,
   "channels_used": 68,
@@ -39,6 +39,16 @@
   "Every exercise is checked before release: its reference solution must pass its tests and its starter must fail them."
  ],
  "changelog": [
+  {
+   "version": "5.2.1",
+   "date": "2026-12-02",
+   "changes": [
+    "Today is short: one next lesson, its outcome and time, and a way to continue. The session, week, log and settings are behind \"More\". The first visit asks where you want to start; the coach and the tour no longer start on their own.",
+    "Lessons first: the catalog is organised by module, with \"Browse all\" for the full list. One language at a time: choose Python or C++ on a lesson, and your drafts are kept separately for each. C++ practice is written here and run on your own computer; a pass you tick there is recorded as self-reported, never as demonstrated.",
+    "Five lessons now begin with what you will be able to do and why it matters, and end with one \"Check yourself\" task: hints one at a time, then the answer. \"Another explanation (optional)\" links to a reviewed page or video segment; opening it is not counted as progress.",
+    "Fixes: \"Explain this code\" no longer treats SQL, shell or C++ as Python; the study timer plans add up to the time you choose; the search box traps focus and has a Close button; the day now changes at 04:00; offline download reports what failed instead of always saying done; unsaved edits in Dinachari are kept when the page redraws; and the Dojo apps' dialogs and tables work on a phone."
+   ]
+  },
   {
    "version": "5.0.0",
    "date": "2026-11-26",
