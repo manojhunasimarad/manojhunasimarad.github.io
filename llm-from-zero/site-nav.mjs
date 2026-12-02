@@ -134,6 +134,7 @@ function mount() {
   window.addEventListener('hashchange', update);
   update();
   routeAnnouncer();
+  fileButtons();
   // The practice app's own code marks its old menu; nothing else here needs it.
   palette(page);
   timer(page);
@@ -142,6 +143,24 @@ function mount() {
   mountRail({ page, href, where }).catch(e => console.error('Progress bar did not start', e));
   const setH = () => document.documentElement.style.setProperty('--bar-h', header.offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(setH).observe(header); setH();
+}
+
+/* ------------------------------------------------------------------ file pickers you can reach by keyboard */
+// Import buttons are <label class="button">Text<input type="file" hidden></label>: a hidden input is not in
+// the tab order, so keyboard users could not open them. Each such label becomes a focusable button that
+// opens the picker with Enter or Space. Found again whenever a view is redrawn.
+function fileButtons() {
+  const fix = root => root.querySelectorAll && root.querySelectorAll('label:has(> input[type="file"][hidden])').forEach(l => {
+    if (l.dataset.fileButton) return;
+    l.dataset.fileButton = '1'; l.tabIndex = 0; l.setAttribute('role', 'button');
+  });
+  fix(document);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) fix(n.parentElement || n); }))).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('keydown', e => {
+    const l = e.target.closest && e.target.closest('label[data-file-button]');
+    if (!l || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); l.querySelector('input[type="file"]')?.click();
+  });
 }
 
 /* ------------------------------------------------------------------ route changes, announced */
@@ -198,7 +217,8 @@ function palette(page) {
   const commands = [
     { label: 'What should I do now?', kind: 'Guide', run: () => window.lfzCoach?.open(1) },
     { label: 'Continue where I left off', kind: 'Guide', run: () => { const r = read(RECENT_KEY, [])[0]; location.href = href(r ? r.to : 's:#today', page); } },
-    { label: 'Show the start choices again', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
+    { label: 'Show the start choices again (goal and language)', kind: 'Guide', run: () => { location.href = href('s:#today?start', page); } },
+    { label: 'Take the guided tour of the site', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
     { label: 'Start a Learn session with a timer', kind: 'Study clock', run: () => go('s:#clock', 'learn') },
     { label: 'Start a Use session (exercise or project)', kind: 'Study clock', run: () => go('s:#clock', 'use') },
     { label: 'Start a 15-minute Recall session', kind: 'Study clock', run: () => go('s:#clock', 'recall') },
