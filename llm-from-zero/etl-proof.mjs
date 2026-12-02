@@ -7,8 +7,14 @@ import { DEFAULT_REPO, REPO_KEY, parseRepo, filesNeeded, checkGithub } from './e
 const API = 'https://api.github.com', RAW = 'https://raw.githubusercontent.com';
 let memo = null; // { key, at, sha, files }
 
+// Whose work is being checked (audit D07): until the learner names their own repository, checks read the
+// course author's repository as a SAMPLE, and a sample check never counts as the learner's proof.
+export const isSample = r => !r || (r.owner.toLowerCase() === DEFAULT_REPO.owner.toLowerCase() && r.repo.toLowerCase() === DEFAULT_REPO.repo.toLowerCase());
 export function repoSetting() {
-  try { const r = parseRepo(JSON.parse(localStorage.getItem(REPO_KEY) || 'null')); return r || { ...DEFAULT_REPO }; } catch { return { ...DEFAULT_REPO }; }
+  let r = null;
+  try { r = parseRepo(JSON.parse(localStorage.getItem(REPO_KEY) || 'null')); } catch {}
+  const out = r || { ...DEFAULT_REPO };
+  return { ...out, sample: isSample(out), chosen: !!r };
 }
 export function saveRepo(text) {
   const r = parseRepo(text);

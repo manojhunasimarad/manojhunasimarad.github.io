@@ -239,16 +239,16 @@
     },
     {
      "t": "p",
-     "text": "Commit author check, so only manojhunasimarad appears on GitHub:"
+     "text": "Commit author check, so only you appear as the author on GitHub:"
     },
     {
      "t": "code",
      "lang": "powershell",
-     "code": "git config user.name                     # must print: manojhunasimarad\ngit config user.email                    # must print: 89728596+manojhunasimarad@users.noreply.github.com"
+     "code": "git config user.name                     # must print your GitHub user name\ngit config user.email                    # must print your GitHub email or its noreply address"
     },
     {
      "t": "p",
-     "text": "If either is wrong, set it with `git config user.name \"manojhunasimarad\"` and `git config user.email \"89728596+manojhunasimarad@users.noreply.github.com\"`."
+     "text": "If either is wrong, set it with `git config user.name \"YOUR-USER-NAME\"` and `git config user.email \"YOUR-EMAIL\"` (GitHub shows a private noreply address under Settings, Emails)."
     },
     {
      "t": "p",
@@ -303,7 +303,7 @@
     },
     {
      "t": "p",
-     "text": "On GitHub: open [pull request #11](https://github.com/manojhunasimarad/ETL/pull/11), wait for the green tick, press **Merge pull request**. Then on the laptop:"
+     "text": "On GitHub: open your pull request (in the sample repository this was [pull request #11](https://github.com/manojhunasimarad/ETL/pull/11)), wait for the green tick, press **Merge pull request**. Then on the laptop:"
     },
     {
      "t": "code",

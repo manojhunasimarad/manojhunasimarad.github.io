@@ -24,9 +24,9 @@ export function renderSelf(el) {
   clearInterval(ticker);
   const st = selfState(), p = profile(st), draft = read(DRAFT_KEY, null);
   el.innerHTML = `
-  <p class="eyebrow">PROGRESS · KNOW YOURSELF</p>
-  <h1>Know yourself</h1>
-  <p class="intro">Measure how <b>you</b> learn fastest, on real lessons: how many correct points you keep per 10 minutes when you watch a lesson and when you read it. Results stay in this browser (and in your own sync gist if sync is on), so everyone who uses this site gets their own profile.</p>
+  <p class="eyebrow">PROGRESS · OPTIONAL</p>
+  <h1>Format experiment: video or reading</h1>
+  <p class="intro">An optional experiment: study some lessons by video and some by reading, then count how many correct points you recall. It tells you how <b>these lessons</b> went <b>in that session</b>. It cannot tell you how you learn in general: the lessons differ, they come in a fixed order, you score them yourself straight away, and the video speed varies. Results stay in this browser (and your own sync gist if sync is on).</p>
   ${profilePanel(p)}
   <section class="ck-panel" id="me-test"><div class="ck-head"><h2>The 25-minute test</h2><span class="muted small">four lessons · watch, read, watch, read · about 25 minutes</span></div>
     ${draft ? runner(draft) : intro()}
@@ -34,7 +34,7 @@ export function renderSelf(el) {
   ${history(st)}
   <section class="ck-panel"><div class="ck-head"><h2>Why this test, and its limits</h2></div>
     <ul class="me-notes">
-      <li>Studies that tested it found no proof that matching lessons to a person's preferred format makes them learn more. What reliably helps is testing yourself after studying, which is why the recall step is part of the test. What this page measures is your <b>speed</b>: correct points per minute of study in each format.</li>
+      <li>Studies that tested it found no good evidence that matching lessons to a person's preferred format makes them learn more. What reliably helps is testing yourself after studying, which is why the recall step is part of the experiment. Use the result as a note about these sessions, not as a rule about you.</li>
       <li>Four lessons is a small sample. Repeat the test now and then on other material (change the lessons before you start) and the profile averages the runs and shows your trend.</li>
       <li>Be strict when you tick: a line counts only if the transcript clearly says it. Vague lines ("tables are important") do not count.</li>
     </ul>
@@ -44,15 +44,13 @@ export function renderSelf(el) {
 }
 
 function profilePanel(p) {
-  if (!p.complete) return `<section class="ck-panel me-profile"><div class="ck-head"><h2>Your learning profile</h2></div><p>No result yet. Take the 25-minute test below; the profile fills in when you finish it.</p></section>`;
-  const L = p.latest, call = p.winner === 'tie' ? 'No clear winner: video and reading are within 20% for you'
-    : p.winner === 'video' ? 'You learn faster from <b>video</b>' : 'You learn faster from <b>reading</b>';
+  if (!p.complete) return `<section class="ck-panel me-profile"><div class="ck-head"><h2>Your results so far</h2></div><p>No result yet. The experiment below takes about 25 minutes.</p></section>`;
+  const L = p.latest, call = p.winner === 'tie' ? 'In these sessions, video and reading were within 20% of each other'
+    : p.winner === 'video' ? 'In these sessions you recalled more points per 10 minutes from <b>video</b>' : 'In these sessions you recalled more points per 10 minutes from <b>reading</b>';
   const tile = (name, s, avg) => `<div class="me-tile"><span class="ck-kicker">${name}</span><b>${s.rate}</b><span>correct points per 10 min</span><small>${s.accuracy ?? '–'}% of what you wrote was right · ${s.minutes} min studied${p.complete > 1 ? ` · average ${avg.rate}` : ''}</small></div>`;
-  const how = p.winner === 'video' ? 'Default for new topics: video first at your speed, then read only the part you missed.'
-    : p.winner === 'reading' ? 'Default for new topics: read first (headings, bold lines, then the rest); open a video only for a part that does not click.'
-    : 'Pick whichever format you feel like that day; the recall afterwards matters more than the format.';
+  const how = 'Use whichever format you prefer for a topic. Recalling from memory afterwards matters more than the format.';
   const trend = p.trend ? `<p class="muted small">Since ${day(p.trend.from)}: video ${p.trend.video[0]} → ${p.trend.video[1]}, reading ${p.trend.reading[0]} → ${p.trend.reading[1]} points per 10 min.</p>` : '';
-  return `<section class="ck-panel me-profile"><div class="ck-head"><h2>Your learning profile</h2><span class="muted small">${p.complete} test${p.complete > 1 ? 's' : ''} · latest ${day(L.at)} · video at ${L.speed}×</span></div>
+  return `<section class="ck-panel me-profile"><div class="ck-head"><h2>Your results so far</h2><span class="muted small">${p.complete} test${p.complete > 1 ? 's' : ''} · latest ${day(L.at)} · video at ${L.speed}×</span></div>
     <p class="me-call">${call}${p.winner !== 'tie' && L.margin != null ? ` (by ${L.margin}% in your latest test)` : ''}.</p>
     <div class="me-tiles">${tile('Video', L.video, p.average.video)}${tile('Reading', L.reading, p.average.reading)}</div>
     <p>${how}</p>${trend}</section>`;
