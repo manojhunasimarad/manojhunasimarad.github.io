@@ -731,18 +731,27 @@ document.addEventListener('submit', e => {
   const pf = f.dataset && pageForms[f.dataset.form];
   if (pf) { e.preventDefault(); consumedForm = 'f:' + f.dataset.form; pf(new FormData(f)); }
 });
+const keyBurst = { last: -1e9, until: 0, pending: null };
 document.addEventListener('keydown', e => {
+  // Typing that missed its box arrives as a burst of keys: never treat a burst as shortcuts (one stray sentence
+  // once logged a bedtime). A shortcut is a lone key: it runs after a short pause, and any key that follows
+  // cancels it.
+  clearTimeout(keyBurst.pending); keyBurst.pending = null;
+  const t0 = keyBurst.last; keyBurst.last = e.timeStamp;
+  if (e.timeStamp - t0 < 700 || keyBurst.until > e.timeStamp) { keyBurst.until = e.timeStamp + 1200; return; }
   if (document.body.classList.contains('in-focus')) return;
   if (e.ctrlKey || e.metaKey || e.altKey || dlg().open || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
   const k = e.key.toLowerCase();
-  if (/^[1-9]$/.test(k) && V.TABS[+k - 1]) setTab(V.TABS[+k - 1].id);
-  else if (k === 't') handlers['timer-new']();
-  else if (k === 'f') openFocus();
-  else if (k === 'r') handlers.review({ dataset: {} });
-  else if (k === ',') setTab('settings');
-  else if (k === 's') { if (x.sleep.open) handlers.wake(); else handlers.bed(); }
+  let fn = null;
+  if (/^[1-9]$/.test(k) && V.TABS[+k - 1]) fn = () => setTab(V.TABS[+k - 1].id);
+  else if (k === 't') fn = () => handlers['timer-new']();
+  else if (k === 'f') fn = () => openFocus();
+  else if (k === 'r') fn = () => handlers.review({ dataset: {} });
+  else if (k === ',') fn = () => setTab('settings');
+  else if (k === 's') fn = () => { if (x.sleep.open) handlers.wake(); else handlers.bed(); };
   else return;
   e.preventDefault();
+  keyBurst.pending = setTimeout(() => { keyBurst.pending = null; if (!typing() && !dlg().open && !document.body.classList.contains('in-focus')) fn(); }, 450);
 });
 dlg().addEventListener('close', () => {
   if (sheetForms._timer) { timers = timers.map(t => t.id === sheetForms._timer ? C.resumeTimer(t) : t); saveTimers(); sheetForms._timer = null; render(); }
