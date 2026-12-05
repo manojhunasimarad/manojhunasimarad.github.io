@@ -12,6 +12,8 @@ import { MODE_IDS } from './learn.mjs';
 import { BY_ID, CONCEPTS } from './learn-index.mjs';
 import * as J from './journey.mjs';
 import { mount as mountJourney } from './journey-view.mjs';
+import * as Focus from './session-view.mjs';
+import * as R from './research.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -27,7 +29,7 @@ let timers = (read(TIMERS, []) || []).filter(t => t && t.id && Number.isFinite(t
 let ui = { tab: 'today', fullDay: false, theme: 'auto', introDone: false, ...read(UI, {}) };
 let x = null, routineFrom = false, installEvt = null, kitchenBusy = false, kitchenTried = 0, syncTimer = null;
 let syncState = { busy: false, error: '', report: '' }, undoSnap = null, extras = { offline: [], persisted: false, storageUse: '' };
-const tabs = ['today', 'journey', 'cook', 'learn', 'trade', 'me', 'settings'];
+const tabs = ['today', 'journey', 'cook', 'learn', 'trade', 'me', 'settings', 'research'];
 const learnOpen = new Set();   // the ETL concept deck: which step and concept sections are open (kept across redraws)
 const tabOf = t => t === 'prep' ? 'journey' : t;   // the old Disney tab's address opens Journey
 ui.tab = tabOf(ui.tab);
@@ -157,7 +159,8 @@ function render() {
   $('#timers').innerHTML = V.timersBar(x);
   document.body.classList.toggle('has-timers', timers.length > 0);
   journeyModel();
-  const view = { today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
+  x.papers = C.all(S, 'paper').sort((a, b) => a.at - b.at);
+  const view = { research: R.view, today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
   // Redrawing the same tab keeps unsaved edits, focus, selection and open sections (audit B09). The form
   // the person just submitted is left out, so a successful save or "add" can clear its fields.
   const main = $('#main'), snap = main.dataset.tab === ui.tab ? keepSnapshot(main, ui.tab) : null;
@@ -174,7 +177,7 @@ function render() {
     if (x.jAnim && !jAnimTimer) jAnimTimer = setTimeout(() => { jAnimated = true; }, 2600);
   }
   consumedForm = null;
-  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', journey: 'Journey', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
+  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', journey: 'Journey', research: 'Research desk', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
   lastRender = Date.now();
 }
 const typing = () => { const a = document.activeElement; return a && a !== document.body && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'; };
@@ -204,6 +207,26 @@ function journeyModel() {
   x.jlayout = jLayout || (jLayout = J.layout(data.graph.nodes, x.j.ix));
   x.jAnim = !jAnimated;
   x.learnDeck = ui.tab === 'journey' ? V.learnBlock(x) : '';
+}
+
+/* ================================================================== the focus session */
+function openFocus() {
+  if (document.body.classList.contains('in-focus')) return;
+  const recs = k => C.all(S, k);
+  Focus.open({
+    read: k => (ui[k] || null), write: (k, v) => { ui[k] = v; saveUi(); },
+    mode: () => (MODE_IDS.includes(ui.dmode) ? ui.dmode : 'plain'), setMode: m => { ui.dmode = m; saveUi(); },
+    today: () => C.dayOf(Date.now()),
+    srs: () => new Map(recs('srs').map(r => [r.id.slice(4), r])),
+    setSrs: (id, v) => { C.patch(S, 'srs:' + id, v); save(); },
+    learned: () => new Set(recs('dlearn').filter(r => r.done).map(r => r.id.slice(7))),
+    setLearned: id => { C.patch(S, 'dlearn:' + id, { done: true }); save(); },
+    solved: () => new Set(recs('sqlok').map(r => r.id.slice(6))),
+    setSolved: id => { C.patch(S, 'sqlok:' + id, { done: true }); save(); },
+    saveSession: rec => { C.put(S, { id: 'sess:' + rec.at.toString(36), k: 'sess', ...rec }); save(); },
+    toast, buzz, chime: n => { unlockAudio(); chime(n); },
+    done: () => refresh()
+  });
 }
 
 /* ================================================================== the ETL concept deck: opening a concept */
@@ -493,6 +516,14 @@ const sheetForms = {
 
 /* ================================================================== forms on the pages */
 const pageForms = {
+  paper(fd) {
+    const f = Object.fromEntries(['title', 'authors', 'year', 'venue', 'link', 'why'].map(k => [k, String(fd.get(k) || '').trim().slice(0, 300)]));
+    if (!f.title) return;
+    const id = 'paper:' + Date.now().toString(36);
+    C.put(S, { id, k: 'paper', at: Date.now(), f, t: {} }); save(); ui.paper = id; saveUi();
+    toast('Paper added. Next: your one question, then pass 1 (10 minutes).'); render();
+  },
+  rtopic(fd) { ui.rtopic = String(fd.get('topic') || '').trim().slice(0, 120); saveUi(); render(); },
   routine(fd) {
     const st = C.settingsOf(S), days = n => fd.getAll(n).map(Number);
     const routine = C.normRoutine({ wake: fd.get('wake'), sleep: fd.get('sleep'), workStart: fd.get('workStart'), workEnd: fd.get('workEnd'), commute: num(fd.get('commute')), workdays: days('workdays'), office: days('office') });
@@ -608,6 +639,23 @@ const handlers = {
   'habit-del'(el) { el.closest('li').remove(); },
   'habit-reset'() { C.patch(S, 'settings', { ...C.settingsOf(S), habits: null }); save(); toast('Habits back to the defaults.'); refresh(); },
   'intro-done'() { ui.introDone = true; saveUi(); render(); },
+  // Focus session
+  session() { openFocus(); },
+  // Research desk
+  'paper-starter'(el) {
+    const s = R.STARTERS.find(z => z.id === el.dataset.id); if (!s) return;
+    const id = 'paper:' + Date.now().toString(36);
+    C.put(S, { id, k: 'paper', at: Date.now(), f: { title: s.title, authors: s.authors, year: s.year, venue: s.venue, link: s.link }, t: {} }); save();
+    ui.paper = id; saveUi(); render(); toast('Added. Start with Frame: why you are reading it, and your one question.');
+    setTimeout(() => { const c = document.getElementById(id.replace(':', '-')) || document.getElementById('paper-' + id); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
+  },
+  'paper-del'(el) {
+    const id = el.dataset.id;
+    if (ui.paperDel !== id) { ui.paperDel = id; render(); return; }
+    ui.paperDel = null; C.remove(S, id); save(); render(); toast('Paper deleted.');
+  },
+  async 'paper-copy'(el) { const p = C.get(S, el.dataset.id); if (!p) return; try { await navigator.clipboard.writeText(R.brief(p, x.today)); toast('Brief copied. Paste it into an email or a doc for your guide.'); } catch { toast('Copy is blocked here; use Download.'); } },
+  'paper-md'(el) { const p = C.get(S, el.dataset.id); if (!p) return; download(`brief-${(p.f.title || 'paper').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.md`, R.brief(p, x.today), 'text/markdown'); },
   // Journey
   jnode(el) {
     const id = el.dataset.id || null, inMap = !!el.closest('.j-svg');
@@ -650,6 +698,11 @@ document.addEventListener('change', e => {
     const ok = Src.markPrepDone(store, t.dataset.key, t.checked);
     if (!ok) { t.checked = !t.checked; toast('Open Kitchen once so this can be ticked.'); return; }
     buzz(15); toast(t.checked ? 'Ticked in Kitchen too.' : 'Unticked.'); refresh();
+  } else if (t.matches('[data-paper]')) {
+    const p = C.get(S, t.dataset.paper); if (!p) return;
+    if (t.dataset.tick) C.patch(S, p.id, { t: { ...(p.t || {}), [t.dataset.tick]: t.checked } });
+    else if (t.name && R.FIELDS.includes(t.name)) C.patch(S, p.id, { f: { ...p.f, [t.name]: t.value.slice(0, 3000) } });
+    save(); if (t.dataset.tick) buzz(15); render();
   } else if (t.matches('input[data-act="jtick"]') && /^[a-z]+:[bs]\d$/.test(t.dataset.id)) {
     C.patch(S, 'jtick:' + t.dataset.id, { done: t.checked }); save(); buzz(15);
     if (t.checked) toast(t.dataset.id.includes(':s') ? 'Shown. That is the part most people skip.' : 'Built. It sticks because your hands did it.');
@@ -679,10 +732,12 @@ document.addEventListener('submit', e => {
   if (pf) { e.preventDefault(); consumedForm = 'f:' + f.dataset.form; pf(new FormData(f)); }
 });
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('in-focus')) return;
   if (e.ctrlKey || e.metaKey || e.altKey || dlg().open || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
   const k = e.key.toLowerCase();
   if (/^[1-9]$/.test(k) && V.TABS[+k - 1]) setTab(V.TABS[+k - 1].id);
   else if (k === 't') handlers['timer-new']();
+  else if (k === 'f') openFocus();
   else if (k === 'r') handlers.review({ dataset: {} });
   else if (k === ',') setTab('settings');
   else if (k === 's') { if (x.sleep.open) handlers.wake(); else handlers.bed(); }
@@ -714,6 +769,7 @@ function doAction(act) {
   if (act === 'wake') { if (x.sleep.open || !x.sleep.wokeToday) handlers.wake(); else toast('Your wake-up is already logged.'); }
   else if (act === 'sleep') { if (!x.sleep.open) handlers.bed(); }
   else if (act === 'timer') handlers['timer-new']();
+  else if (act === 'focus') openFocus();
   else if (act === 'timer-stop') { timers = timers.filter(t => !C.timerDone(t)); saveTimers(); render(); }
   else if (act === 'review') handlers.review({ dataset: {} });
   else if (tabs.includes(act)) setTab(act);

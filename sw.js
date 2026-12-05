@@ -4,18 +4,18 @@
 // Zero and LLM From Zero have their own workers under their folders; for their pages theirs win, and
 // this one passes everything of theirs straight to the network.
 // VERSION changes whenever a file below changes (node day/tools/stamp.mjs), so phones get the update.
-const VERSION = 'day-1.0.0-cfa91e648853';
+const VERSION = 'day-1.0.0-b28bce076297';
 const RUNTIME = 'day-runtime';
 const SHELL = [
   '/', '/manifest.webmanifest',
-  '/day/app.mjs', '/day/preserve.mjs', '/day/core.mjs', '/day/sources.mjs', '/day/sync.mjs', '/day/views.mjs', '/day/dial.mjs', '/day/journey.mjs', '/day/journey-view.mjs', '/day/learn.mjs', '/day/learn-index.mjs', '/day/learn-a.mjs', '/day/learn-b.mjs', '/day/learn-c.mjs', '/day/app.css',
+  '/day/app.mjs', '/day/preserve.mjs', '/day/core.mjs', '/day/sources.mjs', '/day/sync.mjs', '/day/views.mjs', '/day/dial.mjs', '/day/journey.mjs', '/day/journey-view.mjs', '/day/session.mjs', '/day/session-view.mjs', '/day/sql-tasks.mjs', '/day/research.mjs', '/day/learn.mjs', '/day/learn-index.mjs', '/day/learn-a.mjs', '/day/learn-b.mjs', '/day/learn-c.mjs', '/day/app.css',
   '/day/fonts/AtkinsonHyperlegibleNext.woff',
   '/day/icons/icon-192.png', '/day/icons/icon-512.png', '/day/icons/maskable-512.png', '/day/icons/monochrome-512.png',
   '/day/icons/badge-96.png', '/day/icons/favicon-32.png', '/day/icons/apple-touch-icon.png',
   '/day/icons/sc-wake.png', '/day/icons/sc-sleep.png', '/day/icons/sc-timer.png', '/day/icons/sc-review.png'
 ];
 const SIDE_PAGES = ['/dalal-dojo/', '/dalal-dojo-lessons/'];
-const LLM_MODULES = /^\/llm-from-zero\/((journey-core|clock-core|etl-core|auth|cloud-sync|studio-core|learning-engine|self-core|start)\.mjs|content\/(learning-graph|projects|roles)\.json)$/;
+const LLM_MODULES = /^\/llm-from-zero\/((journey-core|clock-core|etl-core|auth|cloud-sync|studio-core|learning-engine|self-core|start)\.mjs|content\/(learning-graph|projects|roles)\.json|vendor\/sqlite\/sqlite3\.(mjs|wasm))$/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

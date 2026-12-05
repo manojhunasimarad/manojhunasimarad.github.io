@@ -38,6 +38,24 @@ hand-written parts: `BRIDGES` (prior knowledge per idea), `BUILDS`, `ROLE_TARGET
 show ticks are records `jtick:<build>:<b|s><i>` in `day.v1`. `day/journey-view.mjs` draws it and plays the motion once per
 visit (none with reduced motion). The old `#prep` address opens Journey.
 
+## Focus session (key F, or ▶ on Journey and Today)
+
+Full screen, the screen kept awake, 5, 10 or 25 minutes: Recall → Learn → Practise → Explain → Close
+(`day/session.mjs` rules, `day/session-view.mjs` screen). Goals: SQL for a data interview, ETL, interview extras.
+Recall picks due ideas first (spacing 1, 3, 7, 14, 30 days, records `srs:<concept>`); on day one it is a pre-test.
+Learn shows one concept in Plain / ELI5 / Cheeky, read aloud on request, with O’Reilly, Udemy and LinkedIn Learning
+links, each for what it is best at. Practise runs SQL in the browser (SQLite WebAssembly from LLM From Zero) against a
+small e-commerce database (`day/sql-tasks.mjs`) and checks rows against a reference query; hints one at a time, a solution
+only after two tries. Close saves `sess:<id>` and schedules the idea. Browser features only, nothing paid, nothing sent.
+
+## Research desk (`#research`)
+
+`day/research.mjs`: add a paper (or a starter: FedAvg, the Dirichlet non-IID paper, FedProx, SCAFFOLD, the open-problems
+survey, the NVIDIA FLARE paper) and work through Frame → Pass 1 (five Cs) → Pass 2 → Pass 3: reproduce → Critique →
+Connect → Brief. Search links for Scholar, Semantic Scholar, arXiv, Papers with Code, Connected Papers and the three
+learning platforms. The literature matrix and the brief for your guide are built only from your own notes
+(`paper:<id>` records).
+
 ## The ETL concept deck (inside Journey)
 
 `day/learn-a.mjs`, `learn-b.mjs` and `learn-c.mjs` hold one entry per concept section of the ETL repo's step notes

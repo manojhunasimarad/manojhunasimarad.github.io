@@ -19,14 +19,14 @@ export function todayCard(x) {
   return `<section class="block b-journey"><header class="block-h"><h2>Chapter ${m.chapter.n}: ${h(m.chapter.name)}</h2><span class="count">${m.done.size} of ${m.nodes.length} proven</span></header>
     ${n ? `<p class="j-next-line"><span class="j-dot l-${J.laneKey(n.group)}"></span><b>Next: ${h(n.title)}</b></p><p class="small">${h(m.why)}</p>` : `<p>${h(m.why)}</p>`}
     ${m.due.length ? `<p class="small"><b>${m.due.length} idea${m.due.length > 1 ? 's' : ''}</b> due for recall: two minutes each, before anything new.</p>` : ''}
-    <div class="row-actions">${'<button type="button" class="btn primary small" data-act="tab" data-tab="journey">Open the journey</button>'}${n ? `<a class="btn ghost small" href="${h(J.topicHref(n.id))}">Prove it</a>` : ''}</div></section>`;
+    <div class="row-actions wrap"><button type="button" class="btn primary small" data-act="session">▶ Focus session</button><button type="button" class="btn small" data-act="tab" data-tab="journey">Open the journey</button>${n ? `<a class="btn ghost small" href="${h(J.topicHref(n.id))}">Prove it</a>` : ''}</div></section>`;
 }
 
 /* ------------------------------------------------------------------ the page */
 export function journey(x) {
   const m = x.j;
   if (!m) return `<div class="page journey"><h1 class="page-h">Journey</h1><section class="block"><p>${x.jerr ? 'The learning map could not load: ' + h(x.jerr) + '. Open LLM From Zero once while online and try again.' : 'Drawing your map…'}</p></section></div>`;
-  return `<div class="page journey${x.jAnim ? ' j-anim' : ''}">${hero(m)}${moves(m)}${map(m, x)}${line(m)}${builds(m, x)}${roles(m)}</div>`;
+  return `<div class="page journey${x.jAnim ? ' j-anim' : ''}">${hero(m)}${moves(m)}${map(m, x)}${line(m)}${builds(m, x)}${research(x)}${roles(m)}</div>`;
 }
 
 function hero(m) {
@@ -36,6 +36,7 @@ function hero(m) {
     <h1 id="j-h1">Learn it. Build it. Show it.</h1>
     <p class="j-lede">You were an embedded engineer who went back to learn machine learning properly. Four projects are built. The work now is to own them: prove every idea they rest on, rebuild the core with your own hands, and show the numbers so someone else can check them.</p>
     <div class="j-rings">${ring('ideas proven', s.learn.got, s.learn.of, 'learn')}${ring('build steps', s.build.got, s.build.of, 'build')}${ring('things shown', s.show.got, s.show.of, 'show')}</div>
+    <div class="row-actions wrap j-cta"><button type="button" class="btn primary" data-act="session">▶ Start a focus session</button><button type="button" class="btn" data-act="tab" data-tab="research">Research desk</button><span class="small muted">Key: F</span></div>
   </section>`;
 }
 
@@ -147,6 +148,14 @@ function builds(m, x) {
       </ol>${deck}</article>`;
   }).join('');
   return `<section class="j-sec" aria-labelledby="j-builds-h"><header class="j-sec-h"><h2 id="j-builds-h">Learn → build → show, project by project</h2><p class="small muted">A project counts when you can explain it, rebuild it, and someone else can check it. Ticks here sync with Dinachari.</p></header>${cards}</section>`;
+}
+
+/* ------------------------------------------------------------------ research */
+function research(x) {
+  const ps = x.papers || [];
+  return `<section class="j-sec" aria-labelledby="j-res-h"><header class="j-sec-h"><h2 id="j-res-h">Research: federated learning</h2><p class="small muted">Your guide’s direction, with NVIDIA FLARE. Frame, three passes, reproduce, critique, connect, brief: the same process for every paper.</p></header>
+    <article class="j-build"><p>${ps.length ? `${ps.length} paper${ps.length > 1 ? 's' : ''} on the desk: ${ps.slice(0, 3).map(p => h(p.f.title.length > 50 ? p.f.title.slice(0, 48) + '…' : p.f.title)).join('; ')}.` : 'No papers on the desk yet. Start with FedAvg (McMahan et al., 2017).'}</p>
+    <div class="row-actions"><button type="button" class="btn primary small" data-act="tab" data-tab="research">Open the research desk</button></div></article></section>`;
 }
 
 /* ------------------------------------------------------------------ where it can lead */
