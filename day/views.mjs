@@ -97,7 +97,7 @@ export function heroState(x) {
     const since = `In bed since ${C.clock(open.bed)}`;
     const recent = x.now - open.bed < 30 * 60000;
     return { status: m < wake + 120 || m >= 1440 || m >= bed - 120 ? since + '.' : `${since}: did you forget to tap “I’m awake”?`,
-      sub: 'Asleep', actions: btn('I’m awake', 'wake', {}, 'btn primary big') + (recent ? btn('Not yet: undo', 'bed-undo', {}, 'btn ghost') : btn('I woke earlier…', 'wake-at', {}, 'btn ghost')) };
+      sub: 'Asleep', actions: btn('I’m awake', 'wake', {}, 'btn primary big') + (recent ? btn('Not yet: undo', 'bed-undo', {}, 'btn ghost') : btn('I woke earlier…', 'wake-at', {}, 'btn ghost') + btn('Logged by mistake: remove', 'bed-undo', {}, 'btn ghost')) };
   }
   const evening = m >= bed - x.st.windDown - 45;
   if (evening) {

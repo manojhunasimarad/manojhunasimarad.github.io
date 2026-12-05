@@ -567,7 +567,11 @@ const handlers = {
     snapshot(); C.goToBed(S); save();
     toast(`Good night. Bedtime logged at ${C.clock(Date.now())}.`, { act: 'undo', label: 'Undo' }); refresh();
   },
-  'bed-undo'() { C.remove(S, C.OPEN_SLEEP); save(); toast('Bedtime removed.'); refresh(); },
+  'bed-undo'() {
+    const open = C.get(S, C.OPEN_SLEEP);
+    if (open && open.bed) { const hb = C.get(S, `hab:${C.dayOf(open.bed)}:bed`); if (hb && hb.auto) C.remove(S, hb.id); }   // the automatic "in bed on time" tick it caused
+    C.remove(S, C.OPEN_SLEEP); save(); toast('Bedtime removed.'); refresh();
+  },
   wake() {
     snapshot(); const n = C.wakeUp(S); save();
     toast(n.bed ? `Good morning. You slept ${C.fmtDur((n.wake - n.bed) / 60000)}.` : 'Good morning. Wake-up logged.', { act: 'undo', label: 'Undo' }); refresh();
