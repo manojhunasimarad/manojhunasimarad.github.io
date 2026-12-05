@@ -10,6 +10,8 @@ import * as V from './views.mjs';
 import { snapshot as keepSnapshot, restore as keepRestore } from './preserve.mjs';
 import { MODE_IDS } from './learn.mjs';
 import { BY_ID, CONCEPTS } from './learn-index.mjs';
+import * as J from './journey.mjs';
+import { mount as mountJourney } from './journey-view.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -25,9 +27,12 @@ let timers = (read(TIMERS, []) || []).filter(t => t && t.id && Number.isFinite(t
 let ui = { tab: 'today', fullDay: false, theme: 'auto', introDone: false, ...read(UI, {}) };
 let x = null, routineFrom = false, installEvt = null, kitchenBusy = false, kitchenTried = 0, syncTimer = null;
 let syncState = { busy: false, error: '', report: '' }, undoSnap = null, extras = { offline: [], persisted: false, storageUse: '' };
-const tabs = ['today', 'cook', 'learn', 'trade', 'prep', 'me', 'settings'];
-const learnOpen = new Set();   // Disney tab: which step and concept sections are open (kept across redraws)
+const tabs = ['today', 'journey', 'cook', 'learn', 'trade', 'me', 'settings'];
+const learnOpen = new Set();   // the ETL concept deck: which step and concept sections are open (kept across redraws)
+const tabOf = t => t === 'prep' ? 'journey' : t;   // the old Disney tab's address opens Journey
+ui.tab = tabOf(ui.tab);
 if (!tabs.includes(ui.tab)) ui.tab = 'today';
+let jLayout = null, jLoading = null, jErr = '', jAnimated = false, jAnimTimer = null, jLastHtml = '';
 
 function save({ sync = true } = {}) { write(KEY, S); if (sync) scheduleSync(); }
 const saveTimers = () => write(TIMERS, timers);
@@ -140,7 +145,6 @@ function refresh() {
 let lastRender = 0, consumedForm = null;
 function render() {
   if (!x) return;
-  x.dprep = new Set(C.all(S, 'dprep').filter(r => r.done).map(r => r.id.slice(6)));
   x.dlearn = new Set(C.all(S, 'dlearn').filter(r => r.done).map(r => r.id.slice(7)));
   x.dquiz = new Map(C.all(S, 'dquiz').map(r => [r.id.slice(6), r]));
   x.dopen = learnOpen; x.dmode = MODE_IDS.includes(ui.dmode) ? ui.dmode : 'plain';
@@ -152,15 +156,25 @@ function render() {
   $('#tabs').innerHTML = V.nav(x);
   $('#timers').innerHTML = V.timersBar(x);
   document.body.classList.toggle('has-timers', timers.length > 0);
-  const view = { today: V.today, cook: V.cook, learn: V.learn, trade: V.trade, prep: V.prep, me: V.me, settings: V.settings }[ui.tab] || V.today;
+  journeyModel();
+  const view = { today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
   // Redrawing the same tab keeps unsaved edits, focus, selection and open sections (audit B09). The form
   // the person just submitted is left out, so a successful save or "add" can clear its fields.
   const main = $('#main'), snap = main.dataset.tab === ui.tab ? keepSnapshot(main, ui.tab) : null;
   if (snap && consumedForm) snap.fields = snap.fields.filter(f => !f.key.startsWith(consumedForm + '|'));
-  main.innerHTML = view(x); main.dataset.tab = ui.tab;
-  if (snap) keepRestore(main, snap, ui.tab);
+  const html = view(x);
+  // Journey redraws only when something on it changed, so its motion is not restarted by a quiet refresh.
+  if (!(ui.tab === 'journey' && main.dataset.tab === 'journey' && html === jLastHtml && !consumedForm)) {
+    main.innerHTML = html; main.dataset.tab = ui.tab;
+    if (snap) keepRestore(main, snap, ui.tab);
+  }
+  jLastHtml = ui.tab === 'journey' ? html : '';
+  if (ui.tab === 'journey' && x.j) {
+    mountJourney(main, { focus: ui.jnode, next: x.j.next && x.j.next.id, animate: x.jAnim });
+    if (x.jAnim && !jAnimTimer) jAnimTimer = setTimeout(() => { jAnimated = true; }, 2600);
+  }
   consumedForm = null;
-  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', prep: 'Disney prep', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
+  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', journey: 'Journey', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
   lastRender = Date.now();
 }
 const typing = () => { const a = document.activeElement; return a && a !== document.body && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'; };
@@ -176,12 +190,28 @@ function setTab(t, focus, fromHistory = false) {
   else $('#main').focus({ preventScroll: true });
 }
 
-/* ================================================================== Disney tab: opening a concept */
+/* ================================================================== Journey: the learning map */
+function journeyModel() {
+  const data = J.loaded();
+  x.jerr = jErr;
+  if (!data) {
+    x.j = null;
+    if (!jLoading) jLoading = J.load().then(() => { jErr = ''; render(); }).catch(e => { jErr = e.message || 'offline'; jLoading = null; render(); });
+    return;
+  }
+  const ticks = new Set(C.all(S, 'jtick').filter(r => r.done).map(r => r.id.slice(6)));
+  x.j = J.model(data, J.readProgress(store), { today: x.today, ticks, focus: ui.jnode || null, track: ui.jtrack || 'all' });
+  x.jlayout = jLayout || (jLayout = J.layout(data.graph.nodes, x.j.ix));
+  x.jAnim = !jAnimated;
+  x.learnDeck = ui.tab === 'journey' ? V.learnBlock(x) : '';
+}
+
+/* ================================================================== the ETL concept deck: opening a concept */
 function refocus(sel) { const el = $('#main').querySelector(sel); if (el) el.focus({ preventScroll: true }); }
 function openConcept(id) {
   const k = BY_ID.get(id); if (!k) return;
-  learnOpen.add('step:' + k.step); learnOpen.add(k.id);
-  if (ui.tab !== 'prep') { ui.tab = 'prep'; saveUi(); }
+  learnOpen.add('jdeck'); learnOpen.add('step:' + k.step); learnOpen.add(k.id);
+  if (ui.tab !== 'journey') { ui.tab = 'journey'; saveUi(); }
   render();
   const el = document.getElementById('lc-' + k.id);
   if (el) { el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); (el.querySelector('summary') || el).focus({ preventScroll: true }); }
@@ -578,7 +608,16 @@ const handlers = {
   'habit-del'(el) { el.closest('li').remove(); },
   'habit-reset'() { C.patch(S, 'settings', { ...C.settingsOf(S), habits: null }); save(); toast('Habits back to the defaults.'); refresh(); },
   'intro-done'() { ui.introDone = true; saveUi(); render(); },
-  // Disney tab, Learn the project
+  // Journey
+  jnode(el) {
+    const id = el.dataset.id || null, inMap = !!el.closest('.j-svg');
+    ui.jnode = id && !(inMap && ui.jnode === id) ? id : null; saveUi();
+    if (ui.tab !== 'journey') { setTab('journey'); }
+    render();
+    if (id && !inMap) { const sec = document.getElementById('j-map'); if (sec) sec.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  },
+  jtrack(el) { ui.jtrack = el.dataset.track || 'all'; saveUi(); render(); refocus(`[data-act="jtrack"][data-track="${CSS.escape(ui.jtrack)}"]`); },
+  // the ETL concept deck
   dmode(el) { if (!MODE_IDS.includes(el.dataset.mode)) return; ui.dmode = el.dataset.mode; saveUi(); render(); refocus(`[data-act="dmode"][data-mode="${el.dataset.mode}"]`); },
   dq(el) {
     const k = BY_ID.get(el.dataset.id), i = +el.dataset.i;
@@ -611,8 +650,10 @@ document.addEventListener('change', e => {
     const ok = Src.markPrepDone(store, t.dataset.key, t.checked);
     if (!ok) { t.checked = !t.checked; toast('Open Kitchen once so this can be ticked.'); return; }
     buzz(15); toast(t.checked ? 'Ticked in Kitchen too.' : 'Unticked.'); refresh();
-  } else if (t.matches('input[data-act="dprep"]')) {
-    C.patch(S, 'dprep:' + t.dataset.id, { done: t.checked }); save(); buzz(15); render();
+  } else if (t.matches('input[data-act="jtick"]') && /^[a-z]+:[bs]\d$/.test(t.dataset.id)) {
+    C.patch(S, 'jtick:' + t.dataset.id, { done: t.checked }); save(); buzz(15);
+    if (t.checked) toast(t.dataset.id.includes(':s') ? 'Shown. That is the part most people skip.' : 'Built. It sticks because your hands did it.');
+    render();
   } else if (t.matches('input[data-act="dlearn"]') && BY_ID.has(t.dataset.id)) {
     C.patch(S, 'dlearn:' + t.dataset.id, { done: t.checked }); save(); buzz(15); render(); refocus(`#lc-${t.dataset.id} input[data-act="dlearn"]`);
   } else if (t.matches('input[data-act="top3"]')) {
@@ -665,7 +706,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => scheduleSync(2000));
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('Dinachari is installed.'); refresh(); });
-const tabFromUrl = () => { const t = location.hash.slice(1) || 'today'; if (tabs.includes(t) && t !== ui.tab) setTab(t, null, true); };
+const tabFromUrl = () => { const t = tabOf(location.hash.slice(1) || 'today'); if (tabs.includes(t) && t !== ui.tab) setTab(t, null, true); };
 window.addEventListener('hashchange', tabFromUrl);
 window.addEventListener('popstate', tabFromUrl);
 function doAction(act) {
@@ -685,7 +726,7 @@ if ('serviceWorker' in navigator) {
 /* ================================================================== start */
 (async function start() {
   applyTheme();
-  const q = new URLSearchParams(location.search), h0 = location.hash.slice(1);
+  const q = new URLSearchParams(location.search), h0 = tabOf(location.hash.slice(1));
   if (tabs.includes(h0)) ui.tab = h0;
   await gather(); render();
   // The first entry must describe the tab on screen (the last-used tab can open without a hash), so Back to it

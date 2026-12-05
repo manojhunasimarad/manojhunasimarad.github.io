@@ -25,7 +25,7 @@ export const STEP_NAMES = {
   9: 'Streaming with Kafka',
   10: 'Cloud platforms and wrap-up',
   11: 'LLM enrichment of review comments',
-  12: 'Interview extras the OA asks for'
+  12: 'Interview extras around the project'
 };
 
 // The right answer is moved to a position taken from a hash of the id (a swap with the option that was there),

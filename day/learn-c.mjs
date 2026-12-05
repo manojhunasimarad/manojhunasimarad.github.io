@@ -179,7 +179,7 @@ export const STEP_11 = [
 ];
 
 export const EXTRAS = [
-  c('x-sql-basics', 12, 'x', 'SQL basics the OA asks: joins, GROUP BY / HAVING, subqueries',
+  c('x-sql-basics', 12, 'x', 'SQL basics interviews ask: joins, GROUP BY / HAVING, subqueries',
     "INNER JOIN keeps rows that match on both sides. LEFT JOIN keeps every left row and fills NULLs where nothing matches; LEFT JOIN ... WHERE right.key IS NULL (or NOT EXISTS) is an anti-join, like customers_without_orders in the ETL repo. WHERE filters rows before grouping, HAVING filters groups after aggregation, so 'more than 5 orders' is HAVING COUNT(*) > 5. A subquery is a query inside a query (scalar, IN, EXISTS, or correlated); a CTE (WITH) names one so the query reads top to bottom.",
     "WHERE checks each child at the door before they are put into teams. HAVING looks at the finished teams and sends away the ones that are too small. A LEFT JOIN asks 'list every child, and show their team if they have one'.",
     "WHERE is the bouncer before the party; HAVING is the one who counts the finished groups. Mix them up and your query throws an error in front of everyone.",
@@ -200,7 +200,7 @@ export const EXTRAS = [
     "Filtering a window function in the same SELECT is a syntax error; using RANK when you want exactly N rows returns extra rows on ties."),
 
   c('x-dsa', 12, 'x', 'Python DSA patterns: hashing, two pointers, sliding window',
-    "The easy to medium OA problems mostly use a few patterns. Hashing: a dict or set gives O(1) average lookups, used for Two Sum (remember each value and its index, look for target minus current), duplicates and counting (collections.Counter). Two pointers: on a sorted array or a string, move a left and a right index towards each other (pair with a sum, palindrome). Sliding window: keep a window over an array or string and grow or shrink it (longest substring without repeats). Always say the time and space cost, e.g. one pass with a dict is O(n) time, O(n) space.",
+    "The easy to medium coding-round problems mostly use a few patterns. Hashing: a dict or set gives O(1) average lookups, used for Two Sum (remember each value and its index, look for target minus current), duplicates and counting (collections.Counter). Two pointers: on a sorted array or a string, move a left and a right index towards each other (pair with a sum, palindrome). Sliding window: keep a window over an array or string and grow or shrink it (longest substring without repeats). Always say the time and space cost, e.g. one pass with a dict is O(n) time, O(n) space.",
     "To find two numbers that add up to 10, you keep a notebook of the numbers you have seen. For each new number you check the notebook for 10 minus it. No need to compare every pair.",
     "Hash map: the answer to half of all interview questions. Two pointers: the answer to most of the rest. Say the Big-O out loud, because 'it works' is not an answer.",
     "Two Sum on an unsorted list: which approach gives O(n) time?",

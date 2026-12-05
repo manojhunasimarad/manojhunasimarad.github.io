@@ -2,7 +2,7 @@
 // No storage, no events here; buttons carry data-act and app.mjs handles them.
 
 import * as C from './core.mjs';
-import * as P from './prep.mjs';
+import * as JV from './journey-view.mjs';
 import { MODES, STEP_NAMES, textFor } from './learn.mjs';
 import { CONCEPTS, BY_ID, STEPS } from './learn-index.mjs';
 import { href, LINKS } from './sources.mjs';
@@ -29,6 +29,7 @@ const shortDay = d => C.DAY_NAMES[C.parseYmd(d).getDay()] + ' ' + C.parseYmd(d).
 /* ================================================================== navigation */
 export const TABS = [
   { id: 'today', name: 'Today', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>' },
+  { id: 'journey', name: 'Journey', icon: '<path d="M5 18.5c3.5 0 3.5-6.5 7-6.5s3.5-6.5 7-6.5"/><circle cx="5" cy="18.5" r="2.2"/><circle cx="19" cy="5.5" r="2.2"/><circle cx="12" cy="12" r="1.4"/>' },
   { id: 'cook', name: 'Cook', icon: '<path d="M4.5 10.5h15v4.8a4.7 4.7 0 0 1-4.7 4.7H9.2a4.7 4.7 0 0 1-4.7-4.7z"/><path d="M2.5 10.5h19M9 7.2c0-1.5 1.3-2.7 3-2.7s3 1.2 3 2.7"/>' },
   { id: 'learn', name: 'Learn', icon: '<path d="M4 5.5c2.6-1 5.2-1 8 1 2.8-2 5.4-2 8-1v13.5c-2.6-1-5.2-1-8 1-2.8-2-5.4-2-8-1z"/><path d="M12 6.5v13.5"/>' },
   { id: 'trade', name: 'Trade', icon: '<path d="M7 4v16M17 4v16"/><rect x="4.5" y="7.5" width="5" height="8" rx="1"/><rect x="14.5" y="9.5" width="5" height="6" rx="1"/>' },
@@ -71,11 +72,12 @@ export function timersBar(x) {
 }
 
 /* ================================================================== Today */
+export { journey } from './journey-view.mjs';
 export function today(x) {
   const alerts = conflictAlert(x) + firstRun(x);
   return `<h1 class="sr-only">Today</h1><div class="today">
     <div class="today-main">${hero(x)}${timeline(x)}</div>
-    <div class="today-side">${alerts}${goalBlock(x)}${top3Block(x)}${kitchenBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
+    <div class="today-side">${alerts}${JV.todayCard(x)}${top3Block(x)}${kitchenBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
   </div>`;
 }
 
@@ -159,14 +161,6 @@ function firstRun(x) {
   return block('', 'Set up your day', `<p class="learn-note">Here to learn? <a href="/llm-from-zero/studio.html">LLM From Zero</a> is the free course, from Python basics to building language models. This page is a personal daily planner.</p><ol class="setup">${steps.map(([t, a]) => `<li><span>${t}</span>${a}</li>`).join('')}</ol><div class="row-actions">${btn('Done', 'intro-done', {}, 'btn ghost small')}</div>`);
 }
 
-function goalBlock(x) {
-  if (x.today > P.ACTIVE_UNTIL) return '';
-  const done = x.dprep || new Set(), total = P.ALL_IDS.length, n = P.ALL_IDS.filter(i => done.has(i)).length;
-  const days = Math.round((C.parseYmd(P.OA_DATE) - C.parseYmd(x.today)) / 864e5);
-  const when = days > 0 ? `${days} day${days > 1 ? 's' : ''} to the online test` : days === 0 ? 'Online test today, 5 pm' : 'Online test done · interviews in December';
-  return block('goal', 'Goal: Disney Data Engineer', `<p class="goal-when">${when}</p><p class="kv"><span>Prep</span>${meter(n, total, 'k-learn')}<b>${n} of ${total}</b></p>
-    <div class="row-actions">${btn('Open prep', 'tab', { tab: 'prep' }, 'btn primary small')}</div>`);
-}
 function top3Block(x) {
   const items = x.top3 || [];
   if (!items.length) return '';
@@ -511,12 +505,12 @@ export function sheetTop3(x, date) {
 
 export { LINKS };
 
-/* ================================================================== Disney prep */
+/* ================================================================== the ETL concept deck (inside Journey) */
 const LEARN_LABEL = { plain: 'Explained', eli5: 'Like you’re 5', cheeky: 'The cheeky version' };
 const shortTitle = t => t.split(/[:,(]/)[0].trim();
 const learnLinks = ids => ids && ids.length ? `<span class="learn-links small">Learn: ${ids.filter(id => BY_ID.has(id)).map(id => `<button type="button" class="linkish" data-act="dopen" data-id="${h(id)}">${h(shortTitle(BY_ID.get(id).t))}</button>`).join(' · ')}</span>` : '';
 const srcLine = k => {
-  if (k.src === 'x') return 'An interview extra: the OA asks for it, the project does not contain it.';
+  if (k.src === 'x') return 'An interview extra: interviews ask for it, the project does not contain it.';
   const [a, b] = k.src.split('.');   // '4.4' is heading 1.4 of the step 4 notes; step 10's '3.3' is heading 3.3
   return `From the step ${k.step} notes in the ETL repo, section ${+a === k.step ? '1.' + b : k.src}.`;
 };
@@ -535,15 +529,15 @@ function learnConcept(k, x) {
       <p class="small muted">${h(srcLine(k))}</p></div></details>`;
 }
 
-function learnBlock(x) {
+export function learnBlock(x) {
   const total = CONCEPTS.length, n = CONCEPTS.filter(k => x.dlearn.has(k.id)).length, right = CONCEPTS.filter(k => (x.dquiz.get(k.id) || {}).ok).length;
   const mode = MODES.find(m => m.id === x.dmode) || MODES[0];
   const steps = STEPS.map(s => {
     const got = s.items.filter(k => x.dlearn.has(k.id)).length, key = 'step:' + s.n;
     return `<details class="lstep" data-key="${key}"${x.dopen.has(key) ? ' open' : ''}><summary><span>${s.n === 12 ? h(STEP_NAMES[12]) : `Step ${s.n}: ${h(s.name)}`}</span><span class="count">${got}/${s.items.length}</span></summary>${s.items.map(k => learnConcept(k, x)).join('')}</details>`;
   }).join('');
-  return `<section class="block learn mode-${mode.id}" id="learn"><header class="block-h"><h2>Learn the project</h2><span class="count">${n} of ${total}</span></header>
-    <p class="small">Every idea in your ETL project, one section of each step note at a time, plus the extras the OA asks for. Pick how you want it explained; the quick check, the interview line and what breaks stay serious.</p>
+  return `<section class="block learn mode-${mode.id}" id="learn"><header class="block-h"><h2>Learn the ETL project</h2><span class="count">${n} of ${total}</span></header>
+    <p class="small">Every idea in your ETL project, one section of each step note at a time, plus the interview extras around it. Pick how you want it explained; the quick check, the interview line and what breaks stay serious.</p>
     <div class="mode-seg" role="group" aria-label="Explanation style">${MODES.map(m => `<button type="button" data-act="dmode" data-mode="${h(m.id)}" aria-pressed="${m.id === mode.id}">${h(m.name)}</button>`).join('')}</div>
     <p class="small muted">${h(mode.hint)}</p>
     <p class="kv"><span>Can explain</span>${meter(n, total, 'k-learn')}<b>${n}/${total}</b></p>
@@ -551,13 +545,3 @@ function learnBlock(x) {
     <div class="row-actions">${btn('Surprise me', 'dsurprise')}</div>${steps}</section>`;
 }
 
-export function prep(x) {
-  const done = x.dprep || new Set(), total = P.ALL_IDS.length, n = P.ALL_IDS.filter(i => done.has(i)).length;
-  const days = Math.round((C.parseYmd(P.OA_DATE) - C.parseYmd(x.today)) / 864e5);
-  const head = `<section class="block"><header class="block-h"><h2>Disney: Data Engineer prep</h2></header>
-    <p class="big-num">${days > 0 ? days + ' day' + (days > 1 ? 's' : '') + ' to the OA' : days === 0 ? 'OA today, 5 pm' : 'OA done'}</p>
-    <p class="kv"><span>Done</span>${meter(n, total, 'k-learn')}<b>${n} of ${total}</b></p>
-    <p class="small muted">OA 2 Dec 2026, 5 pm, 60 min, virtual. Interviews in December. Bengaluru. CGPA cutoff 6.0, no backlogs.</p></section>`;
-  return head + learnBlock(x) + P.GROUPS.map(g => block('', h(g.title), (g.note ? `<p class="small muted">${h(g.note)}</p>` : '') +
-    `<ul class="checks">${g.items.map(it => `<li><label><input type="checkbox" data-act="dprep" data-id="${h(it.id)}"${done.has(it.id) ? ' checked' : ''}><span>${it.url ? `<a href="${h(it.url)}" target="_blank" rel="noopener">${h(it.t)}</a> <span class="muted small">${h(it.src)}</span>` : h(it.t)}</span></label>${learnLinks(it.l)}</li>`).join('')}</ul>`)).join('');
-}

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validate, MODES, textFor, c } from '../learn.mjs';
 import { CONCEPTS, BY_ID, STEPS } from '../learn-index.mjs';
-import { GROUPS } from '../prep.mjs';
 
 // Every concept section of docs/steps/STEP-NN-*.md in the ETL repo: the ### 1.x headings (count per step), plus
 // section 3.3 of step 10. A concept's src is '<step>.<x>' for heading 1.x. Adding a section to the repo means
@@ -43,13 +42,6 @@ test('the right answer is not always in the same place, and is stable', () => {
   assert.equal(again.a, BY_ID.get('s1-lifecycle').a);
 });
 
-test('every Disney checklist item about theory or interviews links to concepts that exist', () => {
-  const ids = GROUPS.flatMap(g => g.items);
-  for (const it of ids) for (const l of it.l || []) assert.ok(BY_ID.has(l), `${it.id} links to missing ${l}`);
-  for (const id of ['o-joins', 'o-win', 'o-dsa', 'o-etl', 'o-model', 'o-spark', 'i-proj', 'i-why', 'i-design'])
-    assert.ok((ids.find(i => i.id === id).l || []).length > 0, id + ' has no Learn link');
-});
-
 test('the numbers quoted come from RESULTS.md and the step notes of the ETL repo', () => {
   const has = (id, ...parts) => parts.forEach(p => assert.ok(text(id).includes(p), `${id} should mention ${p}`));
   has('s7-bench', '176.9', '33.0', '5.4x', '201,874');
@@ -63,13 +55,13 @@ test('the numbers quoted come from RESULTS.md and the step notes of the ETL repo
   assert.equal(3063 - 63 - 32, 2968, 'silver = messages - duplicates - malformed');
 });
 
-test('the Disney page draws every concept in each style, escapes text and shows quiz state', async () => {
+test('the concept deck draws every concept in each style, escapes text and shows quiz state', async () => {
   const V = await import('../views.mjs');
   const base = { today: '2026-11-29', dprep: new Set(), dlearn: new Set(['s1-lifecycle']), dopen: new Set(['step:1', 's1-lifecycle']) };
   const pickWrong = BY_ID.get('s1-oltp-olap');
   const dquiz = new Map([['s1-oltp-olap', { pick: (pickWrong.a + 1) % 3, ok: false }], ['s1-lifecycle', { pick: BY_ID.get('s1-lifecycle').a, ok: true }]]);
   for (const mode of ['plain', 'eli5', 'cheeky']) {
-    const html = V.prep({ ...base, dquiz, dmode: mode });
+    const html = V.learnBlock({ ...base, dquiz, dmode: mode });
     const n = re => (html.match(re) || []).length;
     assert.equal(n(/<details/g), n(/<\/details>/g), mode + ': details balanced');
     assert.equal(n(/<section/g), n(/<\/section>/g), mode + ': sections balanced');
@@ -82,6 +74,5 @@ test('the Disney page draws every concept in each style, escapes text and shows 
     assert.ok(!html.includes('<source>'), 'angle brackets in the text are escaped');
     assert.equal(n(/lc-opt right/g), 2, 'answered questions mark the right option'); assert.equal(n(/lc-opt wrong/g), 1);
     assert.equal(n(/data-act="dq"[^>]* disabled/g), 6, 'answered questions lock their options');
-    assert.ok(html.includes('data-act="dopen"'), 'checklist items link to their explainers');
   }
 });
