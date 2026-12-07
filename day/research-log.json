@@ -1,0 +1,496 @@
+{
+  "format": 1,
+  "about": "Research log: one entry per guided research session. Add a new session as a new object in \"sessions\" (any order; the page sorts by date, then n). Then run: node --test \"day/tests/*.test.mjs\" (checks this file) and node day/tools/stamp.mjs (so installed copies update). Field guide: day/README.md, section Research log.",
+  "sessions": [
+    {
+      "id": "2026-12-07-1",
+      "date": "2026-12-07",
+      "n": 1,
+      "topic": "Learning the research process: SLMs as agents on edge devices",
+      "with": "Claude",
+      "source": "Worked from my Research Process Manual",
+      "mode": "Atomic steps, one action per message; Claude asks questions before correcting.",
+      "phases": [
+        {
+          "name": "Phase 1: From itch to vocabulary",
+          "note": "Story-led: the topic came out of a story, it was not handed over.",
+          "steps": [
+            {
+              "n": 1,
+              "title": "The story",
+              "did": [
+                "Driving Bengaluru → Hubballi, no signal past Chitradurga. The car assistant fails because its brain is in the cloud, yet a small Pi-sized board sits under the dashboard.",
+                "The itch: “Why can’t that little board do it by itself?”"
+              ]
+            },
+            {
+              "n": 2,
+              "title": "The raw question",
+              "did": "What must I do so it works offline, doesn’t break current functionality, and keeps the car safe and secure?",
+              "feedback": "Three wishes in one sentence: offline / don’t break things / safe and secure. Lesson: split the question, pick one."
+            },
+            {
+              "n": 3,
+              "title": "Pick one",
+              "did": "Picked OFFLINE first, reasoning “2 and 3 are post product development” (build-order thinking).",
+              "feedback": "Parked a question for later: in automotive, are safety and security added after, or designed in from day one?"
+            },
+            {
+              "n": 4,
+              "title": "My pipeline",
+              "did": [
+                "0 Prefetch maps for ~200 km while online",
+                "1 Wake word",
+                "2 Capture whispered speech",
+                "3 Speech-to-text",
+                "4 Understand dialect, language and context",
+                "5 Decide (as deterministic as possible)",
+                "6 Find the nearest petrol pump",
+                "7 Navigate",
+                "8 Send “I’ll be late” to a contact or group",
+                "9 Text-to-speech confirmation"
+              ],
+              "feedback": "Strong end-to-end system thinking.",
+              "correction": "Skipped the ✅/❌ marking part of the ask."
+            },
+            {
+              "n": 5,
+              "title": "Network map",
+              "did": "Only step 0 (map prefetch) and step 8 (send the message) need the network.",
+              "feedback": "Also tell the driver: “No signal — message saved, will send automatically.”",
+              "terms": [
+                "store-and-forward"
+              ]
+            },
+            {
+              "n": 6,
+              "title": "Find the bottleneck",
+              "did": "Judged “decide on the device” (pipeline step 5) the hardest: a capable AI is too big for the board.",
+              "feedback": "Field names for it: Small Language Model (SLM) and Agent. The topic “SLMs as agents on edge devices” was derived from the story, not handed over.",
+              "terms": [
+                "Small Language Model (SLM)",
+                "Agent"
+              ]
+            },
+            {
+              "n": 7,
+              "title": "How to check the model decides well",
+              "did": "Speed / FLOPs; memory use plus free headroom for updates; power before the battery dies; overall outcome.",
+              "feedback": "Mapped to the field’s metrics: latency (p50/p95), RAM footprint and headroom, energy per task, task success rate.",
+              "correction": "FLOPs counts work done, not speed. Latency is what the driver feels.",
+              "terms": [
+                "latency (p50 / p95)",
+                "RAM footprint and headroom",
+                "energy per task",
+                "task success rate"
+              ]
+            },
+            {
+              "n": 8,
+              "title": "Wrong recipient, wrong destination",
+              "did": "Verify the recipient and the destination; score correctness.",
+              "feedback": "Terms: tool-call correctness, final-state check.",
+              "correction": "Rewards and positive/negative feedback are TRAINING, not EVALUATION: keep them separate. RL goes to the LLM-from-scratch track later.",
+              "terms": [
+                "tool-call correctness",
+                "final-state check"
+              ]
+            },
+            {
+              "n": 9,
+              "title": "Edge cases",
+              "did": [
+                "(a) No pump in the maps → tell the driver the truth and the range left; safe fallback = graceful termination (don’t invent a pump).",
+                "(b) Ask 10 times → identical whatever the input = not listening; wildly different = untrustworthy → consistency across runs."
+              ],
+              "feedback": "Answered both parts this time (self-corrected the habit of dropping the second half). Insight: pass@k is wrong for a car; pass^k (used by τ-bench) fits. UNVERIFIED until the paper is read.",
+              "terms": [
+                "graceful termination",
+                "consistency across runs",
+                "pass@k",
+                "pass^k"
+              ]
+            }
+          ],
+          "result": "All 4 metric groups of the manual derived from the car story: task completion; tool use; edge cases / trajectory; speed / footprint / cost."
+        },
+        {
+          "name": "Phase 2: Find and trust a real source",
+          "note": "Step numbers 1–6 were assigned when this log was written; Step 7 is the session’s own number.",
+          "steps": [
+            {
+              "n": 1,
+              "title": "Search arXiv",
+              "did": "Searched arXiv for “Small Language Models for Agentic Systems survey”: the target came up at #10.",
+              "feedback": "arXiv sorted by date, not relevance. Tip: put the exact title in quotes and use the Title field, or search by arXiv ID."
+            },
+            {
+              "n": 2,
+              "title": "Search Google Scholar",
+              "did": "Opened scholar.google.com and declined the “AI Outline” popup (do the thinking yourself). Searched “small language models agentic survey”: the target came up at #1.",
+              "feedback": "Scholar sorts by relevance."
+            },
+            {
+              "n": 3,
+              "title": "Record the source",
+              "did": "Recorded: “Small Language Models for Agentic Systems: A Survey of Architectures, Capabilities, and Deployment Trade offs”, Raghav Sharma and Manan Mehta, arXiv:2510.03847, 2025, 9 pages, cited by 90.",
+              "correction": "The manual’s citation was wrong; corrected to two authors, the full title and the arXiv ID."
+            },
+            {
+              "n": 4,
+              "title": "Choose what to read",
+              "did": "Plan: 1 anchor (Sharma & Mehta) plus backups (Belcak et al. 2025; Bahi & Ourici).",
+              "feedback": [
+                "Citations depend on age: compare per year.",
+                "Use the “Since 2025” filter in fast fields.",
+                "Survey first when the topic is new.",
+                "arXiv = preprint; journal or conference = peer-reviewed.",
+                "“Cited by” is a door to newer work.",
+                "Avoid: judging by title, trusting citation count as truth, opening 10 tabs, reading a PDF top to bottom."
+              ]
+            },
+            {
+              "n": 5,
+              "title": "Trust a preprint",
+              "did": [
+                "Asked: “How do I trust a preprint when I know nothing?”",
+                "Checked the Cited-by page: at least 5 peer-reviewed citers on page 1 (Findings of ACL, ACL Proceedings, Springer Journal of Cloud Computing, Elsevier journals); citations rising 2025 → 2026 → provisional trust."
+              ],
+              "feedback": "Trust provisionally and test: who cites it, is it a survey (claims point to references), does it match your own map, which version. Most ML papers appear on arXiv first.",
+              "correction": "Findings of ACL is a companion track: peer-reviewed, but one step below main ACL.",
+              "terms": [
+                "preprint",
+                "peer review",
+                "Findings of ACL"
+              ]
+            },
+            {
+              "n": 6,
+              "title": "Look up the venues",
+              "did": [
+                "Google Scholar Metrics (☰ → Metrics).",
+                "Overall: NeurIPS #7, ICLR #8, ICML #19, ACL #34, AAAI #36.",
+                "Engineering & Computer Science: NeurIPS #2, ICLR #3, ICML #7, ACL #14, AAAI #15, EMNLP #19.",
+                "Computational Linguistics (= NLP): ACL #1 (h5 236), EMNLP #2 (218), NAACL #3 (126), TACL #4 (96)."
+              ],
+              "feedback": "The topic spans Scholar subcategories: Computational Linguistics (language model), Artificial Intelligence (agent), Computing Systems (edge board), Robotics (car).",
+              "terms": [
+                "h5-index"
+              ]
+            },
+            {
+              "n": 7,
+              "title": "Pick the citing papers closest to the car story",
+              "did": [
+                "From the survey’s Cited-by page, read titles only and picked two, with a reason each:",
+                "1. PTC-Decoder (SLMs on offline, resource-constrained edge devices): “offline, resource constraints — edge devices are being referred.”",
+                "2. CE-Agent (cloud-edge collaborative agent framework): “the network usually runs on cloud, we aim to use edge devices.”"
+              ],
+              "feedback": [
+                "PTC-Decoder is a near-exact match to the car’s constraints (its own example is remote-sensing satellites: same constraints). arXiv preprint.",
+                "CE-Agent fits the hybrid case (signal comes and goes on the highway) and the escalation / fallback metric, but it assumes some connectivity: a different design from fully offline. Peer-reviewed (Journal of Cloud Computing, Springer).",
+                "Both go on a “Next reads” list, after the anchor survey (avoid 10 tabs).",
+                "Answered every part of the ask with a reason for each pick: pattern 3 (dropping the second half) not seen."
+              ],
+              "terms": [
+                "cloud-edge collaboration",
+                "offloading"
+              ]
+            }
+          ]
+        }
+      ],
+      "terms": [
+        {
+          "term": "store-and-forward",
+          "meaning": "Compose offline, deliver when the signal returns."
+        },
+        {
+          "term": "Small Language Model (SLM)",
+          "meaning": "A model small enough to run on the board."
+        },
+        {
+          "term": "Agent",
+          "meaning": "A model that decides AND acts."
+        },
+        {
+          "term": "edge device",
+          "meaning": "The small board in the car, as opposed to the cloud."
+        },
+        {
+          "term": "latency (p50 / p95)",
+          "meaning": "How long the driver waits: the typical case and the slow 1-in-20 case."
+        },
+        {
+          "term": "FLOPs",
+          "meaning": "Work done, not speed."
+        },
+        {
+          "term": "RAM footprint and headroom",
+          "meaning": "Memory the model uses, and what stays free for updates."
+        },
+        {
+          "term": "energy per task",
+          "meaning": "Battery spent per request."
+        },
+        {
+          "term": "task success rate",
+          "meaning": "How often the whole job comes out right."
+        },
+        {
+          "term": "tool-call correctness",
+          "meaning": "Right action + right arguments."
+        },
+        {
+          "term": "final-state check",
+          "meaning": "Judge by the end state (right message to the right person), not the words on the way."
+        },
+        {
+          "term": "training vs evaluation",
+          "meaning": "Rewards change the model (training); metrics only measure it (evaluation)."
+        },
+        {
+          "term": "graceful termination",
+          "meaning": "When it cannot do the job, say so and stop safely; never invent an answer."
+        },
+        {
+          "term": "consistency across runs",
+          "meaning": "Same question, same right answer, every time."
+        },
+        {
+          "term": "pass@k",
+          "meaning": "Success in at least one of k tries."
+        },
+        {
+          "term": "pass^k",
+          "meaning": "All k tries succeed (used by τ-bench). Unverified until the paper is read."
+        },
+        {
+          "term": "preprint",
+          "meaning": "Posted (e.g. on arXiv) before or without peer review."
+        },
+        {
+          "term": "peer review",
+          "meaning": "Checked by other researchers before a journal or conference publishes it."
+        },
+        {
+          "term": "Findings of ACL",
+          "meaning": "ACL’s companion track: peer-reviewed, one step below main ACL."
+        },
+        {
+          "term": "h5-index",
+          "meaning": "h papers from the last 5 years, each cited at least h times."
+        },
+        {
+          "term": "cloud-edge collaboration (offloading)",
+          "meaning": "The edge device does what it can and hands harder work to the cloud when a connection exists."
+        }
+      ],
+      "claims": [
+        {
+          "text": "Capturing noisy speech needs heavy on-device signal processing.",
+          "status": "unverified",
+          "from": "Phase 1, Step 6"
+        },
+        {
+          "text": "Understanding the driver needs stored context.",
+          "status": "unverified",
+          "from": "Phase 1, Step 6"
+        },
+        {
+          "text": "A capable AI is too big for a Pi-class board.",
+          "status": "unverified",
+          "from": "Phase 1, Step 6"
+        },
+        {
+          "text": "Prefetching maps for 200 km needs significant storage.",
+          "status": "unverified",
+          "from": "Phase 1, Step 6"
+        },
+        {
+          "text": "Store-and-forward needs reserve background power.",
+          "status": "unverified",
+          "from": "Phase 1, Step 6"
+        },
+        {
+          "text": "pass^k (all k tries succeed) is the reliability metric τ-bench uses, and it fits a car better than pass@k.",
+          "status": "unverified",
+          "from": "Phase 1, Step 9",
+          "check": "Read τ-bench (arXiv:2406.12045)."
+        },
+        {
+          "text": "The survey is by Raghav Sharma and Manan Mehta, arXiv:2510.03847, 2025, 9 pages; the manual’s citation was wrong.",
+          "status": "verified",
+          "from": "Phase 2, Step 3",
+          "check": "Checked on Google Scholar and arXiv."
+        },
+        {
+          "text": "The survey has at least 5 peer-reviewed citers on its Cited-by page 1, and citations rose 2025 → 2026.",
+          "status": "verified",
+          "from": "Phase 2, Step 5",
+          "check": "Checked on its Google Scholar Cited-by page."
+        }
+      ],
+      "sources": [
+        {
+          "role": "anchor",
+          "title": "Small Language Models for Agentic Systems: A Survey of Architectures, Capabilities, and Deployment Trade offs",
+          "authors": "Raghav Sharma, Manan Mehta",
+          "year": "2025",
+          "venue": "arXiv preprint, 9 pages",
+          "id": "arXiv:2510.03847",
+          "url": "https://arxiv.org/abs/2510.03847",
+          "cited": "Cited by 90 on Google Scholar (2026-12-07)",
+          "note": "Survey: read headings first."
+        },
+        {
+          "role": "backup",
+          "title": "Small Language Models are the Future of Agentic AI",
+          "authors": "Belcak et al.",
+          "year": "2025",
+          "venue": "arXiv preprint (NVIDIA Research)",
+          "id": "arXiv:2506.02153",
+          "url": "https://arxiv.org/abs/2506.02153",
+          "cited": "Cited by 631",
+          "note": "Argues why, not how to measure."
+        },
+        {
+          "role": "backup",
+          "title": "Bahi & Ourici (title not recorded yet)",
+          "authors": "Bahi, Ourici",
+          "venue": "Computer Science Review (Elsevier), peer-reviewed",
+          "url": "https://scholar.google.com/scholar?q=Bahi+Ourici+small+language+models",
+          "note": "Peer-reviewed and new. Add the full title and year next time."
+        },
+        {
+          "role": "to read",
+          "title": "PTC-Decoder: Towards intelligent SLMs on offline resource-constrained edge devices",
+          "venue": "arXiv preprint",
+          "id": "arXiv:2609.30836",
+          "url": "https://arxiv.org/abs/2609.30836",
+          "note": "Next read #2 (after the anchor survey). Near-exact match to the car’s constraints; its example is remote-sensing satellites."
+        },
+        {
+          "role": "to read",
+          "title": "CE-Agent: a cloud-edge collaborative agent framework with dynamic offloading and synergistic distillation",
+          "year": "2026",
+          "venue": "Journal of Cloud Computing (Springer), peer-reviewed",
+          "url": "https://link.springer.com/article/10.1186/s13677-026-00984-5",
+          "note": "Next read #3. The hybrid case (signal comes and goes) and the escalation / fallback metric; assumes some connectivity."
+        },
+        {
+          "role": "to read",
+          "title": "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+          "authors": "Yao, Shinn, Razavi, Narasimhan",
+          "year": "2024",
+          "venue": "arXiv; ICLR 2025",
+          "id": "arXiv:2406.12045",
+          "url": "https://arxiv.org/abs/2406.12045",
+          "note": "Where pass^k comes from: read it to verify the Step 9 claim."
+        },
+        {
+          "role": "guide",
+          "title": "My Research Process Manual",
+          "note": "The process this session followed. Its survey citation was corrected in Phase 2, Step 3."
+        },
+        {
+          "role": "tool",
+          "title": "Google Scholar",
+          "url": "https://scholar.google.com/",
+          "note": "Relevance sort; “Cited by”; “Since 2025” filter."
+        },
+        {
+          "role": "tool",
+          "title": "Google Scholar Metrics",
+          "url": "https://scholar.google.com/citations?view_op=top_venues",
+          "note": "Venue rankings by h5-index (☰ → Metrics)."
+        },
+        {
+          "role": "tool",
+          "title": "arXiv search",
+          "url": "https://arxiv.org/search/",
+          "note": "Sorts by date: quote the exact title and use the Title field, or search by ID."
+        },
+        {
+          "role": "tool",
+          "title": "Hugging Face Papers",
+          "url": "https://huggingface.co/papers",
+          "note": "For the 5-minute daily habit."
+        }
+      ],
+      "notes": [
+        {
+          "title": "Next reads, in order (avoid 10 tabs)",
+          "items": [
+            "1. The anchor survey: Sharma & Mehta, arXiv:2510.03847 (headings first).",
+            "2. PTC-Decoder, arXiv:2609.30836: fully offline, resource-constrained edge.",
+            "3. CE-Agent, Journal of Cloud Computing 2026: cloud-edge hybrid, offloading."
+          ]
+        },
+        {
+          "title": "Metric groups, derived from the car story",
+          "items": [
+            "Task completion: task success rate, final-state check.",
+            "Tool use: tool-call correctness (right action, right arguments).",
+            "Edge cases and trajectory: graceful termination, consistency across runs (pass^k).",
+            "Speed, footprint and cost: latency p50/p95, RAM footprint and headroom, energy per task."
+          ]
+        },
+        {
+          "title": "Venue cheat sheet",
+          "items": [
+            "NLP: ACL, EMNLP, NAACL",
+            "ML: NeurIPS, ICML, ICLR",
+            "Edge and systems: MLSys, MobiSys, MobiCom, SenSys"
+          ]
+        }
+      ],
+      "parked": [
+        "In automotive, are safety and security added after the product works, or designed in from day one?"
+      ],
+      "profile": {
+        "status": "Draft, to be tested over the next sessions",
+        "items": [
+          {
+            "text": "System thinker: builds full end-to-end pipelines from intuition.",
+            "kind": "strength"
+          },
+          {
+            "text": "Goes wide first: adds features and constraints before narrowing.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Drops the second half of multi-part questions (seen 3 times early; self-corrected by Step 9; not seen in Phase 2, Step 7).",
+            "kind": "watch"
+          },
+          {
+            "text": "Jumps from measuring to fixing (evaluation → training).",
+            "kind": "watch"
+          },
+          {
+            "text": "Concrete stories unlock him; abstract prompts stall him.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Asks “why this?” when handed something: keep it.",
+            "kind": "strength"
+          },
+          {
+            "text": "Needs truly atomic steps: one action per message.",
+            "kind": "pattern"
+          }
+        ],
+        "check": "My own check: I could not identify any of 1–5 as wrong. The profile is to be validated by behaviour, not opinion."
+      },
+      "habits": [
+        {
+          "text": "5 min a day: open Hugging Face Papers, read titles only, pick one SLM / edge / agents paper, read its abstract, write one line: “This paper is about ___”.",
+          "url": "https://huggingface.co/papers"
+        }
+      ],
+      "next": [
+        "Open the anchor survey’s abstract page (arxiv.org/abs/2510.03847) and do the headings-first read."
+      ]
+    }
+  ]
+}

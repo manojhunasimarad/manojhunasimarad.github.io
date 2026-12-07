@@ -104,6 +104,7 @@ export function view(x) {
   const loop = STAGES.map((s, i) => `<li><b>${i + 1} ${h(s.name)}</b><span>${h(s.time)}</span></li>`).join('');
   const starters = STARTERS.filter(s => !papers.some(p => p.f.link === s.link)).map(s => `<li><button type="button" class="linkish" data-act="paper-starter" data-id="${s.id}"><b>${h(s.title)}</b></button><span class="small muted"> ${h(s.authors)}, ${h(s.year)}. ${h(s.note)}</span></li>`).join('');
   return `<div class="page research"><h1 class="page-h">Research desk</h1>
+    <div class="row-actions r-to-log"><button type="button" class="btn small" data-act="tab" data-tab="rlog">Research log: every guided session, step by step</button></div>
     <section class="block r-intro"><p>Your guide asked for federated learning research, and NVIDIA FLARE came up. This desk is the process, not the answers: you fill in each step, it lays out the next one, keeps the matrix and writes your brief from your own words.</p>
       <ol class="r-loop">${loop}</ol>
       <p class="small muted">Do pass 1 inside a 10-minute focus session; give pass 2 its own sitting; reproduce over several days. Two papers properly beat ten skimmed.</p></section>

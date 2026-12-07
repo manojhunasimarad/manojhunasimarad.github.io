@@ -14,6 +14,7 @@ import * as J from './journey.mjs';
 import { mount as mountJourney } from './journey-view.mjs';
 import * as Focus from './session-view.mjs';
 import * as R from './research.mjs';
+import * as RL from './research-log.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -29,12 +30,13 @@ let timers = (read(TIMERS, []) || []).filter(t => t && t.id && Number.isFinite(t
 let ui = { tab: 'today', fullDay: false, theme: 'auto', introDone: false, ...read(UI, {}) };
 let x = null, routineFrom = false, installEvt = null, kitchenBusy = false, kitchenTried = 0, syncTimer = null;
 let syncState = { busy: false, error: '', report: '' }, undoSnap = null, extras = { offline: [], persisted: false, storageUse: '' };
-const tabs = ['today', 'journey', 'cook', 'learn', 'trade', 'me', 'settings', 'research'];
+const tabs = ['today', 'journey', 'cook', 'learn', 'trade', 'me', 'settings', 'research', 'rlog'];
 const learnOpen = new Set();   // the ETL concept deck: which step and concept sections are open (kept across redraws)
 const tabOf = t => t === 'prep' ? 'journey' : t;   // the old Disney tab's address opens Journey
 ui.tab = tabOf(ui.tab);
 if (!tabs.includes(ui.tab)) ui.tab = 'today';
 let jLayout = null, jLoading = null, jErr = '', jAnimated = false, jAnimTimer = null, jLastHtml = '';
+let rlLoading = null, rlErr = '';   // the research log's data file
 
 function save({ sync = true } = {}) { write(KEY, S); if (sync) scheduleSync(); }
 const saveTimers = () => write(TIMERS, timers);
@@ -160,7 +162,8 @@ function render() {
   document.body.classList.toggle('has-timers', timers.length > 0);
   journeyModel();
   x.papers = C.all(S, 'paper').sort((a, b) => a.at - b.at);
-  const view = { research: R.view, today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
+  rlogModel();
+  const view = { research: R.view, rlog: RL.view, today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
   // Redrawing the same tab keeps unsaved edits, focus, selection and open sections (audit B09). The form
   // the person just submitted is left out, so a successful save or "add" can clear its fields.
   const main = $('#main'), snap = main.dataset.tab === ui.tab ? keepSnapshot(main, ui.tab) : null;
@@ -177,7 +180,7 @@ function render() {
     if (x.jAnim && !jAnimTimer) jAnimTimer = setTimeout(() => { jAnimated = true; }, 2600);
   }
   consumedForm = null;
-  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', journey: 'Journey', research: 'Research desk', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
+  document.title = ui.tab === 'today' ? 'Dinachari' : `${{ cook: 'Cook', learn: 'Learn', trade: 'Trade', journey: 'Journey', research: 'Research desk', rlog: 'Research log', me: 'Me', settings: 'Settings' }[ui.tab]} · Dinachari`;
   lastRender = Date.now();
 }
 const typing = () => { const a = document.activeElement; return a && a !== document.body && $('#main').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'; };
@@ -207,6 +210,13 @@ function journeyModel() {
   x.jlayout = jLayout || (jLayout = J.layout(data.graph.nodes, x.j.ix));
   x.jAnim = !jAnimated;
   x.learnDeck = ui.tab === 'journey' ? V.learnBlock(x) : '';
+}
+
+/* ================================================================== the research log (day/research-log.json) */
+// Loaded once, when the tab is first opened. A failed load waits for "Try again" instead of retrying on every redraw.
+function rlogModel() {
+  x.rlog = RL.loaded(); x.rlogErr = rlErr;
+  if (!x.rlog && ui.tab === 'rlog' && !rlLoading) rlLoading = RL.load().then(() => { rlErr = ''; render(); }).catch(e => { rlErr = e.message || 'offline'; render(); });
 }
 
 /* ================================================================== the focus session */
@@ -646,6 +656,7 @@ const handlers = {
   // Focus session
   session() { openFocus(); },
   // Research desk
+  'rlog-retry'() { rlLoading = null; rlErr = ''; render(); },
   'paper-starter'(el) {
     const s = R.STARTERS.find(z => z.id === el.dataset.id); if (!s) return;
     const id = 'paper:' + Date.now().toString(36);

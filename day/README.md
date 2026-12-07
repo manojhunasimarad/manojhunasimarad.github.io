@@ -56,6 +56,28 @@ Connect → Brief. Search links for Scholar, Semantic Scholar, arXiv, Papers wit
 learning platforms. The literature matrix and the brief for your guide are built only from your own notes
 (`paper:<id>` records).
 
+## Research log (`#rlog`)
+
+A record of every guided research session, so each day ends with a trackable record. Reached from the Research desk
+and from Journey. The data is `day/research-log.json`; `day/research-log.mjs` draws it (newest day first) and checks it.
+Read only: nothing goes into `day.v1`.
+
+To add a session, append one object to `sessions` (any order; the page sorts by `date`, then `n`):
+
+| Field | What it holds |
+|---|---|
+| `id`, `date`, `n` | A unique id (`2026-12-08-1`), the day (`YYYY-MM-DD`), the session number that day |
+| `topic`, `with`, `source`, `mode` | What it was about, who with, the material followed, how it was run |
+| `phases[]` | `{ name, note?, steps[], result? }`; each step `{ n, title, did, feedback?, correction?, terms? }` (`did` and `feedback` are text or a list of texts) |
+| `terms[]` | `{ term, meaning }` |
+| `claims[]` | `{ text, status: "verified" \| "unverified", from?, check? }` |
+| `sources[]` | `{ role: anchor \| backup \| to read \| guide \| tool, title, authors?, year?, venue?, id?, url? (https), cited?, note? }` |
+| `notes[]` | `{ title, items[] }`: cheat sheets, metric maps, reading order |
+| `profile` | `{ status, items[]: { text, kind: strength \| pattern \| watch }, check }`: the learning-style profile as of that session |
+| `parked[]`, `habits[]` (`{ text, url? }`), `next[]` | Questions for later, daily habits, and the open next step (the newest session's is shown at the top) |
+
+Then run the tests (they check the file) and `node day/tools/stamp.mjs`.
+
 ## The ETL concept deck (inside Journey)
 
 `day/learn-a.mjs`, `learn-b.mjs` and `learn-c.mjs` hold one entry per concept section of the ETL repo's step notes
@@ -91,7 +113,7 @@ section, add it to `SECTION_COUNT` in `day/tests/learn.test.mjs` and write its c
 
 No build step and no dependencies. Files: `index.html`, `manifest.webmanifest`, `sw.js` at the root;
 everything else in `day/` (`core.mjs` rules, `sources.mjs` other apps, `sync.mjs`, `views.mjs`,
-`dial.mjs`, `journey.mjs` and `journey-view.mjs` for Journey, `learn*.mjs` for the ETL concept deck, `app.mjs`, `app.css`).
+`dial.mjs`, `journey.mjs` and `journey-view.mjs` for Journey, `research.mjs` and `research-log.mjs` (+ `research-log.json`) for research, `learn*.mjs` for the ETL concept deck, `app.mjs`, `app.css`).
 
 ```
 node --test "day/tests/*.test.mjs"   # rules, sources (with LLM From Zero's real modules), sync, cache version

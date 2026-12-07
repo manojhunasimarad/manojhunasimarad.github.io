@@ -36,7 +36,7 @@ function hero(m) {
     <h1 id="j-h1">Learn it. Build it. Show it.</h1>
     <p class="j-lede">You were an embedded engineer who went back to learn machine learning properly. Four projects are built. The work now is to own them: prove every idea they rest on, rebuild the core with your own hands, and show the numbers so someone else can check them.</p>
     <div class="j-rings">${ring('ideas proven', s.learn.got, s.learn.of, 'learn')}${ring('build steps', s.build.got, s.build.of, 'build')}${ring('things shown', s.show.got, s.show.of, 'show')}</div>
-    <div class="row-actions wrap j-cta"><button type="button" class="btn primary" data-act="session">▶ Start a focus session</button><button type="button" class="btn" data-act="tab" data-tab="research">Research desk</button><span class="small muted">Key: F</span></div>
+    <div class="row-actions wrap j-cta"><button type="button" class="btn primary" data-act="session">▶ Start a focus session</button><button type="button" class="btn" data-act="tab" data-tab="research">Research desk</button><button type="button" class="btn" data-act="tab" data-tab="rlog">Research log</button><span class="small muted">Key: F</span></div>
   </section>`;
 }
 
@@ -155,7 +155,7 @@ function research(x) {
   const ps = x.papers || [];
   return `<section class="j-sec" aria-labelledby="j-res-h"><header class="j-sec-h"><h2 id="j-res-h">Research: federated learning</h2><p class="small muted">Your guide’s direction, with NVIDIA FLARE. Frame, three passes, reproduce, critique, connect, brief: the same process for every paper.</p></header>
     <article class="j-build"><p>${ps.length ? `${ps.length} paper${ps.length > 1 ? 's' : ''} on the desk: ${ps.slice(0, 3).map(p => h(p.f.title.length > 50 ? p.f.title.slice(0, 48) + '…' : p.f.title)).join('; ')}.` : 'No papers on the desk yet. Start with FedAvg (McMahan et al., 2017).'}</p>
-    <div class="row-actions"><button type="button" class="btn primary small" data-act="tab" data-tab="research">Open the research desk</button></div></article></section>`;
+    <div class="row-actions"><button type="button" class="btn primary small" data-act="tab" data-tab="research">Open the research desk</button><button type="button" class="btn small" data-act="tab" data-tab="rlog">Research log: every session</button></div></article></section>`;
 }
 
 /* ------------------------------------------------------------------ where it can lead */

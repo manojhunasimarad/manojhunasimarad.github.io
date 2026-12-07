@@ -4,11 +4,11 @@
 // Zero and LLM From Zero have their own workers under their folders; for their pages theirs win, and
 // this one passes everything of theirs straight to the network.
 // VERSION changes whenever a file below changes (node day/tools/stamp.mjs), so phones get the update.
-const VERSION = 'day-1.0.0-ee788bdd724a';
+const VERSION = 'day-1.0.0-4ecbf41f9f05';
 const RUNTIME = 'day-runtime';
 const SHELL = [
   '/', '/manifest.webmanifest',
-  '/day/app.mjs', '/day/preserve.mjs', '/day/core.mjs', '/day/sources.mjs', '/day/sync.mjs', '/day/views.mjs', '/day/dial.mjs', '/day/journey.mjs', '/day/journey-view.mjs', '/day/session.mjs', '/day/session-view.mjs', '/day/sql-tasks.mjs', '/day/research.mjs', '/day/learn.mjs', '/day/learn-index.mjs', '/day/learn-a.mjs', '/day/learn-b.mjs', '/day/learn-c.mjs', '/day/app.css',
+  '/day/app.mjs', '/day/preserve.mjs', '/day/core.mjs', '/day/sources.mjs', '/day/sync.mjs', '/day/views.mjs', '/day/dial.mjs', '/day/journey.mjs', '/day/journey-view.mjs', '/day/session.mjs', '/day/session-view.mjs', '/day/sql-tasks.mjs', '/day/research.mjs', '/day/research-log.mjs', '/day/research-log.json', '/day/learn.mjs', '/day/learn-index.mjs', '/day/learn-a.mjs', '/day/learn-b.mjs', '/day/learn-c.mjs', '/day/app.css',
   '/day/fonts/AtkinsonHyperlegibleNext.woff',
   '/day/icons/icon-192.png', '/day/icons/icon-512.png', '/day/icons/maskable-512.png', '/day/icons/monochrome-512.png',
   '/day/icons/badge-96.png', '/day/icons/favicon-32.png', '/day/icons/apple-touch-icon.png',
