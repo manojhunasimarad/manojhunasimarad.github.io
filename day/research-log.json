@@ -443,6 +443,13 @@
             "ML: NeurIPS, ICML, ICLR",
             "Edge and systems: MLSys, MobiSys, MobiCom, SenSys"
           ]
+        },
+        {
+          "title": "Correction to my Research Process Manual (found 2026-12-08)",
+          "items": [
+            "Part B → Stage 6 → “Why not the other option” wrongly says the abstract page “has the section list”.",
+            "Fix: the abstract page has only the abstract; the headings are inside the paper (HTML view or PDF)."
+          ]
         }
       ],
       "parked": [
@@ -490,6 +497,418 @@
       ],
       "next": [
         "Open the anchor survey’s abstract page (arxiv.org/abs/2510.03847) and do the headings-first read."
+      ]
+    },
+    {
+      "id": "2026-12-08-1",
+      "date": "2026-12-08",
+      "n": 1,
+      "topic": "Learning the research process: SLMs as agents on edge devices",
+      "with": "Claude",
+      "source": "Worked from my Research Process Manual",
+      "mode": "Atomic steps, one action per message; Claude asks questions before correcting. New this session: every step names its manual stage.",
+      "phases": [
+        {
+          "name": "Phase 3: Read the anchor’s abstract (Stages 6–7)",
+          "note": "Anchor: Sharma & Mehta 2025, arXiv:2510.03847.",
+          "steps": [
+            {
+              "n": 1,
+              "title": "Open the abstract page (Stage 6)",
+              "did": "Opened arxiv.org/abs/2510.03847 (the abstract page, not the PDF). The abstract ran off-screen; fixed by zooming out (Ctrl −)."
+            },
+            {
+              "n": 2,
+              "title": "Cold read (Stage 6)",
+              "did": "Read the abstract and keywords once. Self-rating: ~30% understood.",
+              "feedback": "Normal for a cold read: abstracts are the densest part and full of tool and benchmark names."
+            },
+            {
+              "n": 3,
+              "title": "List the unknowns (Stage 6)",
+              "did": "Listed every unknown phrase (8 lines), no lookups."
+            },
+            {
+              "n": 4,
+              "title": "Star what I already know (Stage 6)",
+              "did": "Starred the lines already met in the car story or the manual (4 starred).",
+              "feedback": [
+                "The same idea in different wording got filed as “unknown”: I understood more than 30%.",
+                "API-constrained accuracy = tool-call correctness.",
+                "SLM-default / LLM-fallback = escalation (and CE-Agent).",
+                "p50/p95 latency = my “speed”; energy per request = my “power before it dies”.",
+                "CPS, schema validity rate, executable call rate = the manual’s vocabulary.",
+                "Verification win: executable call rate, p50/p95 latency and energy per request are now VERIFIED as metrics, named by Sharma & Mehta 2025 (a cited survey)."
+              ],
+              "terms": [
+                "SLM-default / LLM-fallback"
+              ]
+            },
+            {
+              "n": 5,
+              "title": "A false friend: “guided decoding” (Stage 6)",
+              "did": "Starred “guided decoding libraries”, thinking of speech-to-text decoding.",
+              "correction": "False friend. In language models, decoding = producing the output one token at a time; guided decoding = forcing the output to follow a fixed format (e.g. a JSON schema). Analogy: an AVTP transmitter that cannot build a malformed packet. Libraries named: XGrammar, Outlines.",
+              "terms": [
+                "false friend",
+                "decoding (LM sense)",
+                "guided decoding"
+              ]
+            },
+            {
+              "n": 6,
+              "title": "Which metric does guided decoding improve? (Stage 6)",
+              "did": "Answered: executable call rate.",
+              "correction": "Schema validity rate, directly (schema = the required format; valid = the output matches it). Executable call rate catches well-formed calls that still fail to run (e.g. the contact doesn’t exist). And CPS = total cost ÷ number of successful tasks (a cheap model that retries 5 times can cost more), not “right recipient” (that is task success).",
+              "terms": [
+                "schema",
+                "schema validity rate",
+                "executable call rate",
+                "CPS"
+              ]
+            },
+            {
+              "n": "•",
+              "title": "My feedback to Claude",
+              "did": "Claude was making the connections and handing over points instead of training the process.",
+              "feedback": [
+                "Change adopted: every step names its manual stage.",
+                "Process answer to “how would I know line 5 is my deliverable?”: hold each line against the Stage 0 deliverable sentence."
+              ]
+            },
+            {
+              "n": 7,
+              "title": "Mark each abstract line R / N (Stage 7)",
+              "did": "Marked each line of the abstract Relevant / Not-for-now against the Stage 0 deliverable.",
+              "feedback": "Rule: is it something you MEASURE (R) or something you DO (N for now)?"
+            },
+            {
+              "n": "8–9",
+              "title": "Apply the rules (Stage 7)",
+              "did": [
+                "Schema- and API-constrained accuracy → R (main noun: accuracy).",
+                "Techniques line (schema-first prompting, function registries, confidence scoring, LoRA) → N.",
+                "Open-domain reasoning / long-horizon planning → N (task types).",
+                "“Delineate limits” → a finding, not a metric."
+              ],
+              "feedback": [
+                "Rule: test the MAIN NOUN (the last word of the phrase).",
+                "Rule: you can’t judge a word you don’t know: look it up first (“delineate” = mark out the boundary)."
+              ],
+              "terms": [
+                "delineate"
+              ]
+            }
+          ],
+          "result": "3 relevant lines: schema/API-constrained accuracy; “engineering metrics that reflect real production goals”; CPS, schema validity rate, executable call rate, p50/p95 latency, energy per request."
+        },
+        {
+          "name": "Phase 4: Map the paper, headings first (Stage 6)",
+          "steps": [
+            {
+              "n": 1,
+              "title": "Open the PDF (Stage 6)",
+              "did": "Opened the PDF (9 pages)."
+            },
+            {
+              "n": 2,
+              "title": "List the main headings (Stage 6)",
+              "did": "Listed all 17 main headings (see Notes).",
+              "correction": "Missed the sub-headings and table titles (the later parts of the ask).",
+              "feedback": "XV (Security, Governance & Compliance) links to the parked safety/security question."
+            },
+            {
+              "n": 3,
+              "title": "Pick the sections (Stage 6)",
+              "did": "Picked X (clean metrics) and XI; judged the Introduction not relevant."
+            },
+            {
+              "n": 4,
+              "title": "Keyword match (Stage 6)",
+              "did": [
+                "Dropped XI myself with the measure/do test (it is a finding).",
+                "Found sub-heading III.B Evaluation Frameworks (III: A Model Selection and Scope, B Evaluation Frameworks, C Case Studies and Design Patterns)."
+              ],
+              "feedback": "Rule: KEYWORD MATCH first: underline the Stage 0 key nouns (evaluation, metrics, compare, benchmarks) and scan the headings for those exact words. Reading order: III.B → X → XIV.",
+              "correction": "Missed the main heading XIV Risks and Evaluation."
+            },
+            {
+              "n": 5,
+              "title": "Read III.B (Stage 6)",
+              "did": "Read III.B. Benchmarks named: BFCL v4, StableToolBench.",
+              "feedback": "Consistent with the abstract (a consistency check).",
+              "terms": [
+                "BFCL",
+                "StableToolBench"
+              ]
+            },
+            {
+              "n": 6,
+              "title": "Comparison table (proposed, not built yet)",
+              "did": "Proposed an empty comparison table: rows = BFCL v4, StableToolBench; columns = task completion, tool use, edge cases, speed/footprint/cost."
+            },
+            {
+              "n": "D",
+              "title": "Detour: the name lookup routine",
+              "did": [
+                "Searched “BFCL benchmark”. Picked Berkeley ✅ and GitHub; guessed the Hugging Face dataset was the catch."
+              ],
+              "correction": "github.com/speakleash/gorilla-bfcl-benchmark is a FORK (someone else’s copy: the trap word “FORK” is in the title, and the owner speakleash ≠ the Gorilla team). huggingface.co/datasets/gorilla-llm/… is official (owner = Gorilla team); it holds data, not the explanation. Rule: on GitHub and Hugging Face, the name right after the site is the owner.",
+              "feedback": "The routine is reusable: see Notes.",
+              "terms": [
+                "fork"
+              ]
+            }
+          ]
+        }
+      ],
+      "terms": [
+        {
+          "term": "false friend",
+          "meaning": "A word that looks familiar from another field but means something else here (decoding)."
+        },
+        {
+          "term": "decoding (LM sense)",
+          "meaning": "Producing the output one token at a time."
+        },
+        {
+          "term": "guided decoding",
+          "meaning": "Forcing the output to follow a fixed format, e.g. a JSON schema (libraries: XGrammar, Outlines). Like an AVTP transmitter that cannot build a malformed packet."
+        },
+        {
+          "term": "schema",
+          "meaning": "The required format of the output."
+        },
+        {
+          "term": "schema validity rate",
+          "meaning": "How often the output matches the schema. Guided decoding improves it directly."
+        },
+        {
+          "term": "executable call rate",
+          "meaning": "How often a well-formed call actually runs (e.g. fails if the contact doesn’t exist)."
+        },
+        {
+          "term": "CPS (cost per successful task)",
+          "meaning": "Total cost ÷ number of successful tasks. A cheap model that retries 5 times can cost more."
+        },
+        {
+          "term": "SLM-default / LLM-fallback",
+          "meaning": "The small model handles most requests and escalates the hard ones to a large model."
+        },
+        {
+          "term": "delineate",
+          "meaning": "Mark out the boundary. “Delineate limits” is a finding, not a metric."
+        },
+        {
+          "term": "BFCL (Berkeley Function-Calling Leaderboard)",
+          "meaning": "Tests right tool + right arguments."
+        },
+        {
+          "term": "StableToolBench",
+          "meaning": "Multi-step tool use, built for repeatable results."
+        },
+        {
+          "term": "fork",
+          "meaning": "Someone else’s copy of a repository; the owner name after the site tells you whose it is."
+        }
+      ],
+      "claims": [
+        {
+          "text": "Executable call rate is a metric for SLM agents.",
+          "status": "verified",
+          "from": "Phase 3, Step 4",
+          "check": "Named in Sharma & Mehta 2025 (arXiv:2510.03847), abstract."
+        },
+        {
+          "text": "p50/p95 latency is a metric for SLM agents.",
+          "status": "verified",
+          "from": "Phase 3, Step 4",
+          "check": "Named in Sharma & Mehta 2025, abstract."
+        },
+        {
+          "text": "Energy per request is a metric for SLM agents.",
+          "status": "verified",
+          "from": "Phase 3, Step 4",
+          "check": "Named in Sharma & Mehta 2025, abstract."
+        },
+        {
+          "text": "The survey’s evaluation section names BFCL v4 and StableToolBench, matching its abstract.",
+          "status": "verified",
+          "from": "Phase 4, Step 5",
+          "check": "Read section III.B."
+        },
+        {
+          "text": "Guided decoding improves schema validity rate directly.",
+          "status": "unverified",
+          "from": "Phase 3, Step 6",
+          "check": "Read section VI (Structured Generation)."
+        }
+      ],
+      "sources": [
+        {
+          "role": "anchor",
+          "title": "Small Language Models for Agentic Systems: A Survey of Architectures, Capabilities, and Deployment Trade offs",
+          "authors": "Raghav Sharma, Manan Mehta",
+          "year": "2025",
+          "venue": "arXiv preprint, 9 pages",
+          "id": "arXiv:2510.03847",
+          "url": "https://arxiv.org/abs/2510.03847",
+          "note": "Read: abstract, the headings, III.B. Next: X, then XIV."
+        },
+        {
+          "role": "guide",
+          "title": "BFCL V4: Berkeley Function-Calling Leaderboard (official)",
+          "authors": "Gorilla team, UC Berkeley",
+          "url": "https://gorilla.cs.berkeley.edu/leaderboard.html",
+          "note": "Next: read the first paragraph and the metrics/categories."
+        },
+        {
+          "role": "tool",
+          "title": "Hugging Face dataset gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+          "authors": "Gorilla team (official owner)",
+          "url": "https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard",
+          "note": "The data, not the explanation."
+        },
+        {
+          "role": "to read",
+          "title": "StableToolBench",
+          "note": "Find the official source with the name lookup routine."
+        }
+      ],
+      "notes": [
+        {
+          "title": "The survey’s 17 main headings",
+          "items": [
+            "I Introduction",
+            "II Background and Definitions",
+            "III Methodology (A Model Selection and Scope, B Evaluation Frameworks, C Case Studies and Design Patterns)",
+            "IV Survey of SLMs Used in Agents",
+            "V Tool Use and Function Calling",
+            "VI Structured Generation: JSON/CFG-Constrained Decoding",
+            "VII Training and Adaptation for Agents",
+            "VIII Routing, Abstention, and Fallback",
+            "IX Industrial Deployment Playbook and Cost Model",
+            "X Cost, Latency, and Energy",
+            "XI When Do LLMs Still Win?",
+            "XII A Reference Architecture for SLM-Default Agents",
+            "XIII Case Studies and Design Patterns",
+            "XIV Risks and Evaluation",
+            "XV Security, Governance & Compliance for Tool-Using Agents",
+            "XVI Limitations and Future Scope",
+            "XVII Conclusion"
+          ]
+        },
+        {
+          "title": "Reading order",
+          "items": [
+            "III.B Evaluation Frameworks (done)",
+            "X Cost, Latency, and Energy",
+            "XIV Risks and Evaluation"
+          ]
+        },
+        {
+          "title": "Rules learned (Stage 7 and headings-first)",
+          "items": [
+            "Measure or do: something you MEASURE is relevant (R); something you DO is not, for now (N).",
+            "Test the MAIN NOUN: the last word of the phrase.",
+            "You can’t judge a word you don’t know: look it up first.",
+            "Keyword match first: underline the Stage 0 key nouns and scan the headings for those exact words.",
+            "Hold each line against the Stage 0 deliverable sentence."
+          ]
+        },
+        {
+          "title": "Name lookup routine (reusable)",
+          "items": [
+            "A. Search “<name> benchmark”.",
+            "B. Pick the OFFICIAL source by reading the grey URL line, not the title. On GitHub and Hugging Face, the name right after the site is the owner.",
+            "C. Read the first paragraph and anything titled metrics, evaluation or categories.",
+            "D. Write: “<name> is a ___ that measures ___”."
+          ]
+        },
+        {
+          "title": "Comparison table (proposed)",
+          "items": [
+            "Rows: BFCL v4, StableToolBench.",
+            "Columns: task completion, tool use, edge cases, speed/footprint/cost.",
+            "Fill from sections III.B and X."
+          ]
+        },
+        {
+          "title": "Correction to my Research Process Manual (found 2026-12-08)",
+          "items": [
+            "Part B → Stage 6 → “Why not the other option” wrongly says the abstract page “has the section list”.",
+            "Fix: the abstract page has only the abstract; the headings are inside the paper (HTML view or PDF)."
+          ]
+        }
+      ],
+      "parked": [
+        "A planner / Research mode for Dinachari (after this exercise).",
+        "Safety by design: added after, or designed in from day one? Section XV of the survey (Security, Governance & Compliance) is the place to start."
+      ],
+      "profile": {
+        "status": "Draft, updated 2026-12-08 (carries the 2026-12-07 items)",
+        "items": [
+          {
+            "text": "System thinker: builds full end-to-end pipelines from intuition.",
+            "kind": "strength"
+          },
+          {
+            "text": "Goes wide first: adds features and constraints before narrowing.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Drops the later parts of multi-part asks. Not seen in Phase 2, Step 7, but it persists in reading tasks (sub-headings, table titles, last lines, XIV).",
+            "kind": "watch"
+          },
+          {
+            "text": "Jumps from measuring to fixing (evaluation → training).",
+            "kind": "watch"
+          },
+          {
+            "text": "Concrete stories unlock him; abstract prompts stall him.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Asks “why this?” when handed something: keep it.",
+            "kind": "strength"
+          },
+          {
+            "text": "Needs truly atomic steps: one action per message.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Maps new words onto embedded / signal-processing knowledge: fast analogies.",
+            "kind": "strength"
+          },
+          {
+            "text": "…and the same habit risks false friends (decoding).",
+            "kind": "watch"
+          },
+          {
+            "text": "Wants the explicit PROCESS named at each step, not connections made for him.",
+            "kind": "pattern"
+          },
+          {
+            "text": "Applies a rule well once given it (measure/do, main noun, keyword match).",
+            "kind": "strength"
+          },
+          {
+            "text": "Under-rates his own understanding when the wording is unfamiliar (30% self-rating vs actual).",
+            "kind": "watch"
+          }
+        ],
+        "check": "To be validated by behaviour, not opinion."
+      },
+      "habits": [
+        {
+          "text": "5 min a day: open Hugging Face Papers, read titles only, pick one SLM / edge / agents paper, read its abstract, write one line: “This paper is about ___”.",
+          "url": "https://huggingface.co/papers"
+        }
+      ],
+      "next": [
+        "Detour Step C: open the BFCL leaderboard (gorilla.cs.berkeley.edu), read the first paragraph and the metrics/categories, and write “BFCL is a ___ that measures ___”.",
+        "Then the same routine for StableToolBench.",
+        "Then build the empty comparison table and fill it from sections III.B and X."
       ]
     }
   ]
