@@ -1,0 +1,84 @@
+name: Android app
+# Builds Dinachari for Android (android/) and, from main, publishes the APK as a GitHub release. Always the newest:
+# https://github.com/manojhunasimarad/manojhunasimarad.github.io/releases/latest/download/Dinachari.apk
+# The app opens the live site, so website changes need no new APK; only changes under android/ build one.
+on:
+  push:
+    branches: [main, android-alarms]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Signing key from repository secrets (optional)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/release.jks
+            echo "Signing with the private key from repository secrets."
+          else
+            echo "Signing with android/dinachari-signing.jks (the same key every build, so updates install over the old app)."
+          fi
+      - name: Build the APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle -p android assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
+      - name: Show build errors as annotations
+        if: failure()
+        run: |
+          grep -E "error:|warning: \[|What went wrong|FAILURE|Could not|> " build.log | grep -v "^> Task" | head -80 | while IFS= read -r l; do
+            echo "::error::$(echo "$l" | sed 's#/home/runner/work/[^ ]*/android/#android/#')"
+          done
+      - name: Check and collect the APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | head -5
+          cp "$APK" Dinachari.apk
+          sha256sum Dinachari.apk | tee Dinachari.apk.sha256
+          echo "::notice::APK built: $(du -h Dinachari.apk | cut -f1), versionCode ${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dinachari-apk
+          path: |
+            Dinachari.apk
+            Dinachari.apk.sha256
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-${GITHUB_RUN_NUMBER}"
+          NOTES="Dinachari for Android, build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA::7}.
+
+          On your phone: download Dinachari.apk below and open it to install (allow installing from your browser if asked).
+          It installs over the previous version and keeps your data."
+          gh release create "$TAG" Dinachari.apk Dinachari.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Dinachari for Android (build ${GITHUB_RUN_NUMBER})" --notes "$NOTES" --latest
+          # keep the five newest
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 60 --json tagName -q '.[].tagName' | grep '^android-' | tail -n +6 \
+            | xargs -r -I{} gh release delete {} --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
