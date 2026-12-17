@@ -419,7 +419,7 @@ public class RingService extends Service {
         if (RideService.current != null && "ridehome".equals(item.kind)) { h.postDelayed(() -> nextIf(first), 500); return; }
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         boolean riding = RideService.status().contains("\"recording\":true");
-        boolean sound = !riding && am != null && am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && am.getMode() == AudioManager.MODE_NORMAL;
+        boolean sound = !riding && !"ridehome".equals(item.kind) && am != null && am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && am.getMode() == AudioManager.MODE_NORMAL;
         final Plan.Item mine = item;
         if (!sound || !voiceOn()) {
             if (sound) { melody = new Melody("chime", AudioAttributes.USAGE_ASSISTANT); melody.setVolume(0.6f); melody.play(); }

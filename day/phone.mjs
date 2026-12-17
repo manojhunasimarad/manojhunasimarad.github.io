@@ -5,6 +5,7 @@
 
 import * as C from './core.mjs';
 import { jobsOn, cleanWords, joinAnd } from './clean.mjs';
+import { blockReminders, normPlan } from './plan.mjs';
 
 const { fromMin, toMin } = C;
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -29,6 +30,8 @@ export function buildPlan(input) {
   const r = st.routine, p = st.phone, rules = [], once = [], days = {};
   const top3Of = input.top3Of || (() => []), mealsOn = input.mealsOn || (() => null), kitchenJobs = input.kitchenJobs || (() => []);
   const prep = (input.prep || []).filter(t => !t.done);
+  const pl = normPlan(st.plan), dayPlans = pl.on ? (input.dayPlans || []) : [];
+  const planned = Object.fromEntries(dayPlans.map(d => [d.plan.date, d]));
 
   /* ---------- the repeating rules */
   rules.push({ id: 'wake', kind: 'wake', time: r.wake, days: ALL, title: 'Wake up', mission: 'wake' });
@@ -37,10 +40,12 @@ export function buildPlan(input) {
     rules.push({ id: 'leave', kind: 'leave', time: fromMin(at - 10), days: r.office, title: 'Leave for the office',
       say: `Leave in 10 minutes, by ${fromMin(at)}. Laptop, charger, ID card, lunch box and water bottle.` });
   }
-  if (p.clean) {
+  if (p.clean && !dayPlans.length) {
     rules.push({ id: 'clean', kind: 'clean', time: p.cleanAt, days: [1, 2, 3, 4, 5], title: 'Cleaning', say: 'Open Dinachari for today’s cleaning.' });
     rules.push({ id: 'clean-we', kind: 'clean', time: p.cleanWeekendAt, days: [0, 6], title: 'Cleaning', say: 'Open Dinachari for today’s cleaning.' });
   }
+  // Leaving the office: arms the ride log home (silent; on office days).
+  if (dayPlans.length && r.office.length && p.rideLog) rules.push({ id: 'ridehome', kind: 'ridehome', time: pl.officeLeave, days: r.office, title: 'Leaving the office?', say: 'The ride home gets logged when you set off.' });
   if (p.mealPrep) rules.push({ id: 'mealprep', kind: 'mealprep', time: p.mealPrepAt, days: ALL, title: 'Food for tomorrow',
     say: 'Plan tomorrow’s meals in Kitchen and start any soaking tonight.' });
   if (st.tradeAt) rules.push({ id: 'trade', kind: 'trade', time: st.tradeAt, days: ALL, title: 'Trading practice', say: `${st.tradeMins} minutes in Dalal Dojo, on paper.` });
@@ -68,7 +73,11 @@ export function buildPlan(input) {
     if (meals.length) parts.push(meals.join('. ') + '.');
     const soak = prep.filter(t => t.start && C.ymd(new Date(t.start)) === d).map(t => C.shortPrep(t.what));
     if (soak.length) parts.push(`Kitchen prep today: ${joinAnd(soak)}.`);
-    if (clean) parts.push(`Cleaning at ${C.isWeekend(d) ? p.cleanWeekendAt : p.cleanAt}: ${joinAnd(cleanList.filter(x => !x.done).map(x => x.job.t.toLowerCase()).concat(kjobs.map(k => (k.s || k.t.split(':')[0]).toLowerCase())))}.`);
+    const dp = planned[d] && planned[d].plan, cb = dp && dp.blocks.find(b => b.kind === 'clean' && b.mins > 0);
+    if (dp && dp.kind === 'rest') parts.push('A day off from the plan: no study owed today.');
+    if (dp && dp.studyTotal) parts.push(`Study today: ${Math.round(dp.studyTotal / 6) / 10} hours, the first block at ${fromMin(dp.blocks.find(b => b.kind === 'study' && b.mins > 0).start)}.`);
+    if (kind === 'office' && input.commute) parts.push(input.commute);
+    if (clean && (!dp || cb)) parts.push(`Cleaning at ${cb ? fromMin(cb.start) : C.isWeekend(d) ? p.cleanWeekendAt : p.cleanAt}: ${joinAnd(cleanList.filter(x => !x.done).map(x => x.job.t.toLowerCase()).concat(kjobs.map(k => (k.s || k.t.split(':')[0]).toLowerCase())))}.`);
     if (i === 0 && input.nextStudy) parts.push(`Study next: ${input.nextStudy}.`);
     parts.push('Lights on, curtains open, and a glass of water.');
     day.brief = parts.join(' ');
@@ -101,8 +110,18 @@ export function buildPlan(input) {
     // the review is done, or bedtime already logged: no need to ring today
     if (i === 0 && input.reviewed) day.review = { skip: true };
     if (i === 0 && input.sleepOpen) { day.bed = { skip: true }; day.winddown = { skip: true }; }
+    // the day plan: when you should be home, and the late versions the phone applies when it happens
+    if (planned[d]) {
+      const dp2 = planned[d];
+      if (dp2.plan.home != null) day.home = dp2.plan.home;
+      if (dp2.late && dp2.late.length) day.late = dp2.late;
+      if (dp2.lateHome && dp2.lateHome.length) day.lateHome = dp2.lateHome;
+      if (dp2.plan.kind === 'rest') for (const id of ['leave', 'mealprep', 'review', 'trade', 'ridehome']) day[id] = { skip: true };
+      if (dp2.plan.sleepIn) day.wake = { time: fromMin(toMin(r.wake) + 90) };
+    }
     days[d] = day;
   }
+  for (const dp of dayPlans) for (const rem of blockReminders(dp.plan)) if (rem.at > now) once.push(rem);
 
   /* ---------- one-off moments */
   if (st.remind.prep) for (const t of prep) {
@@ -119,7 +138,7 @@ export function buildPlan(input) {
 
   return {
     v: 1, name: p.name, rules, once, days,
-    opts: { wakeTask: p.wakeTask, snooze: p.snooze, check: p.check, voice: p.voice, bedCharge: p.bedCharge }
+    opts: { wakeTask: p.wakeTask, snooze: p.snooze, check: p.check, voice: p.voice, bedCharge: p.bedCharge, rideLog: p.rideLog }
   };
 }
 
@@ -134,12 +153,16 @@ export function readStatus(json) {
     { id: 'fullscreen', ok: s.fullScreen !== false, name: 'Full-screen alarm', how: 'Allow full-screen notifications, so the alarm opens over the lock screen.' },
     { id: 'battery', ok: s.battery === true, name: 'Battery: no restrictions', how: 'Let Dinachari run without battery limits, so the phone never stops an alarm.' }
   ];
-  return { ...s, checks, oem, allOk: checks.every(c => c.ok) };
+  if (s.v2) checks.push(
+    { id: 'background', optional: true, ok: s.bgLocation === true, name: 'Location: allow all the time', how: 'For the ride log to start by itself when you leave. Without it, tap “Log the ride” on the reminder.' },
+    { id: 'usage', optional: true, ok: s.usage === true, name: 'Usage access', how: 'To show reels and YouTube time next to study time. Dinachari only reads it.' });
+  return { ...s, checks, oem, allOk: checks.filter(c => !c.optional).every(c => c.ok) };
 }
 
 /** What the phone saw since last time, turned into sleep-log changes: [{type: 'wake'|'bed'|'missed', at}]. */
 export function eventsToLog(json) {
   let a = [];
   try { a = JSON.parse(json || '[]'); } catch {}
-  return (Array.isArray(a) ? a : []).filter(e => e && Number.isFinite(e.at) && ['wake', 'bed', 'missed'].includes(e.k)).map(e => ({ type: e.k, at: e.at, how: e.how || '' }));
+  return (Array.isArray(a) ? a : []).filter(e => e && Number.isFinite(e.at) && ['wake', 'bed', 'missed', 'focus', 'focus-missed', 'focus-stopped', 'ride', 'late'].includes(e.k))
+    .map(e => ({ ...e, type: e.k, how: e.how || '' }));
 }

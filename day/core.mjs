@@ -134,14 +134,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
    until one is saved), sums, or the two on alternate days. */
 export const DEFAULT_PHONE = Object.freeze({
   name: '', wakeTask: 'barcode', snooze: 1, check: true, voice: true, bedCharge: true,
-  leave: true, clean: true, cleanAt: '19:30', cleanWeekendAt: '10:00', mealPrep: true, mealPrepAt: '20:30', cleanOff: {}
+  leave: true, clean: true, cleanAt: '19:30', cleanWeekendAt: '10:00', mealPrep: true, mealPrepAt: '20:30', cleanOff: {}, rideLog: true
 });
 export function normPhone(p) {
   const d = { ...DEFAULT_PHONE, ...(p && typeof p === 'object' ? p : {}) };
   d.name = String(d.name || '').trim().slice(0, 40);
   if (!['barcode', 'math', 'alternate'].includes(d.wakeTask)) d.wakeTask = 'barcode';
   d.snooze = Math.max(0, Math.min(2, Math.round(+d.snooze || 0)));
-  for (const k of ['check', 'voice', 'bedCharge', 'leave', 'clean', 'mealPrep']) d[k] = d[k] !== false;
+  for (const k of ['check', 'voice', 'bedCharge', 'leave', 'clean', 'mealPrep', 'rideLog']) d[k] = d[k] !== false;
   for (const k of ['cleanAt', 'cleanWeekendAt', 'mealPrepAt']) if (!Number.isFinite(toMin(d[k]))) d[k] = DEFAULT_PHONE[k];
   d.cleanOff = Object.fromEntries(Object.entries(d.cleanOff && typeof d.cleanOff === 'object' ? d.cleanOff : {}).filter(([, v]) => v === true));
   return d;

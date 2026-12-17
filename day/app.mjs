@@ -16,6 +16,12 @@ import * as Focus from './session-view.mjs';
 import * as R from './research.mjs';
 import * as P from './phone.mjs';
 import * as CL from './clean.mjs';
+import * as PL from './plan.mjs';
+import * as GO from './goals.mjs';
+import * as CA from './care.mjs';
+import * as RV from './revise.mjs';
+import * as CM from './commute.mjs';
+import * as PV from './plan-view.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -144,6 +150,7 @@ async function gather() {
     clean, cleanRecs, native: !!native, apk: APK_URL, isAndroid: /Android/i.test(navigator.userAgent),
     phone: native ? P.readStatus(safeCall(() => native.status(), '{}')) : null
   };
+  gatherPlan(x);
   return x;
 }
 let gathering = null;
@@ -163,7 +170,14 @@ function phonePlan() {
   return P.buildPlan({
     now: Date.now(), today: x.today, st, top3Of: x.top3Of, mealsOn: d => Src.mealsOn(k, d), kitchenUsed: !!k.summary,
     prep: x.prep, tonight: k.summary && k.summary.tonight, timers, cleanRecs: x.cleanRecs, kitchenJobs,
-    nextStudy: x.j && x.j.next ? x.j.next.title : '', sleepOpen: !!x.sleep.open, reviewed: !!x.review
+    nextStudy: x.j && x.j.next ? x.j.next.title : '', sleepOpen: !!x.sleep.open, reviewed: !!x.review,
+    commute: x.rides && x.rides.office && x.rides.office.rec ? CM.advice(x.rides.office) : '',
+    dayPlans: (x.plans || []).filter(p => p.date >= x.today).map(p => {
+      const near = p.date <= C.addDays(x.today, 1), input = planInput(p.date, st, x.today);
+      return { plan: p,
+        late: near && p.kind !== 'rest' && input.wakeAt == null ? PL.lateVariants(input, p) : [],
+        lateHome: near && (p.kind === 'office' || p.kind === 'home') && input.homeAt == null ? PL.lateVariants(input, p, 'home') : [] };
+    })
   });
 }
 function syncNative(force = false) {
@@ -189,6 +203,25 @@ function applyNativeEvents() {
       C.goToBed(S, e.at); changed = true;
       toast(`Bedtime ${C.clock(e.at)} logged when the phone went on charge.`);
     } else if (e.type === 'missed') toast(`The wake-up alarm at ${C.clock(e.at)} rang for 15 minutes with no answer.`);
+    else if (e.type === 'focus' && e.mins > 0) {
+      C.put(S, { id: 'focus:' + e.at, k: 'focus', d: C.dayOf(e.at), at: e.at, track: e.track || 'job', mins: e.mins, planned: e.planned, pickups: e.pickups, title: e.title || '' }); changed = true;
+      toast(`${e.mins} min of ${e.title || 'study'} counted${e.pickups ? `, picked up ${e.pickups}×` : ', phone down the whole time'}.`);
+    } else if (e.type === 'focus-missed') toast(`The ${e.title || 'study'} block didn’t start: the phone was never put face down.`);
+    else if (e.type === 'ride' && e.start) {
+      let t = null;
+      try { t = JSON.parse(native.trips(String(e.start)) || '[]').find(r => String(r.id) === String(e.id)); } catch {}
+      if (t) {
+        const sm = CM.summarise(t), d = C.dayOf(t.start);
+        C.put(S, { ...sm, id: 'ride:' + sm.id, k: 'ride', d }); changed = true;
+        if (sm.dir === 'home' && !C.get(S, 'home:' + d)) C.put(S, { id: 'home:' + d, k: 'home', d, at: t.end, via: 'ride' });
+        toast(`Ride ${sm.dir === 'home' ? 'home' : 'to the office'} logged: ${sm.mins} min, ${(sm.dist / 1000).toFixed(1)} km.`);
+      }
+    } else if (e.type === 'late' && e.date) {
+      const v = e.where === 'lateHome' ? 'home' : 'up', base = x && x.plans ? x.plans.find(p => p.date === e.date) : null;
+      const vs = base ? PL.lateVariants(planInput(e.date, C.settingsOf(S), x.today), base, v) : [];
+      const pick = vs.filter(w => w.min <= e.variant).pop();
+      C.put(S, { id: `late:${e.date}:${v}`, k: 'late', d: e.date, at: e.at, where: v, mins: e.mins, say: pick ? pick.say : '' }); changed = true;
+    }
   }
   if (changed) save();
   return changed;
@@ -211,6 +244,76 @@ function loadKitchenCare() {
   kcareTried = true;
   import('/Kitchen/src/care.js').then(() => { kcare = globalThis.KitchenCare || null; if (kcare) refresh(); }).catch(() => {});
 }
+/* ================================================================== the day plan, goals, food, rides, phone use */
+const minuteOfDay = (ms, date) => Math.round((ms - C.atMinute(date, 0)) / 60000);
+function planInput(date, st, today) {
+  const sleepRec = C.get(S, 'sleep:' + date), homeRec = C.get(S, 'home:' + date);
+  return {
+    date, st, cleanRecs: C.all(S, 'cleandone'),
+    wakeAt: date === today && sleepRec && sleepRec.wake ? minuteOfDay(sleepRec.wake, date) : null,
+    homeAt: date === today && homeRec ? minuteOfDay(homeRec.at, date) : null,
+    skips: C.all(S, 'skip').filter(r => r.d === date).map(r => r.b), off: C.get(S, 'off:' + date) || null
+  };
+}
+function gatherPlan(x) {
+  const { st, today, minute } = x, planSt = PL.normPlan(st.plan);
+  x.planOn = planSt.on; x.planSt = planSt; x.foodSt = CA.normFood(st.food);
+  const mon = C.addDays(today, -((C.weekday(today) + 6) % 7)), dates = [];
+  for (let d = mon; d <= C.addDays(today, 6); d = C.addDays(d, 1)) dates.push(d);
+  let plans = dates.map(d => PL.dayPlan(planInput(d, st, today)));
+  let since = C.get(S, 'plansince');
+  if (!since) { since = { id: 'plansince', k: 'plansince', d: today }; C.put(S, since); save(); }
+  const focus = C.all(S, 'focus').map(f => ({ d: f.d, track: f.track, mins: f.mins }));
+  const rounds = dates.filter(d => d <= today).flatMap(d => Src.roundsOn(store, d).map(r => ({ d, track: 'job', mins: +r.mins || 0 })));
+  const ledger = PL.weekLedger({ today, minute, plans, done: [...focus, ...rounds], since: since.d });
+  plans = plans.map(p => C.weekday(p.date) === 6 && p.date >= today && ledger.owe ? PL.dayPlan({ ...planInput(p.date, st, today), catchUp: ledger.owe }) : p);
+  x.plans = plans; x.plan = plans.find(p => p.date === today); x.ledger = ledger;
+  x.homeLogged = !!C.get(S, 'home:' + today);
+  const late = C.all(S, 'late').filter(r => r.d === today).sort((a, b) => b.at - a.at)[0];
+  x.lateToday = late && late.say ? late.say : '';
+  x.studyToday = focus.filter(f => f.d === today).reduce((n, f) => n + (+f.mins || 0), 0);
+  // goals
+  const dsa = C.all(S, 'dsa');
+  const jobWeek = {};
+  for (const j of C.all(S, 'jobact')) if (j.d >= mon) jobWeek[j.a] = (jobWeek[j.a] || 0) + 1;
+  x.goals = {
+    a2z: GO.a2z({ recs: dsa, base: planSt.a2zBase, perWeek: planSt.a2zPerWeek, today }),
+    revise: RV.due(dsa, C.atMinute(today, 24 * 60) - 1), job: jobWeek,
+    paper: GO.paperPlan((C.get(S, 'flpaper') || {}).done || {}, today)
+  };
+  // food, supplies, body
+  x.food = { week: Array.from({ length: 7 }, (_, i) => { const d = C.addDays(today, i); return { date: d, ...CA.foodFor(d, st.food) }; }) };
+  x.food.steps = (x.food.week.find(d => d.batch) || {}).batch ? x.food.week.find(d => d.batch).batch.steps : [];
+  x.supplies = CA.supplies(C.all(S, 'supply').map(r => ({ item: r.item, d: r.d })), today, st.food);
+  x.bodyJobs = CA.routineDue(C.all(S, 'bodyjob').map(r => ({ item: r.item, d: r.d })), today);
+  // rides
+  const names = (C.get(S, 'routenames') || {}).names || {};
+  const list = CM.routes(C.all(S, 'ride'), names);
+  x.rides = { list, names, office: list.length ? CM.analyse(list, 'office', C.toMin(st.routine.workStart)) : null, home: list.length ? CM.analyse(list, 'home') : null };
+  x.rideStatus = native ? JSON.parse(safeCall(() => native.rideStatus(), '{}') || '{}') : null;
+  x.usageToday = usageCache.today; x.usageWeek = usageCache.week;
+}
+
+/* phone use: read from the phone on demand, kept per day */
+const usageCache = { today: null, week: null, at: 0 };
+function readUsage(force = false) {
+  if (!native || !x || !x.phone || !x.phone.usage) return;
+  if (!force && Date.now() - usageCache.at < 5 * 60000) return;
+  usageCache.at = Date.now();
+  const dayUse = d => PV.classifyUsage(JSON.parse(safeCall(() => native.usage(String(C.atMinute(d, 4 * 60)), String(C.atMinute(C.addDays(d, 1), 4 * 60))), '{}') || '{}'));
+  usageCache.today = dayUse(x.today);
+  const days = C.lastDays(x.today, 7).sort();
+  usageCache.week = days.map(d => {
+    let rec = C.get(S, 'screen:' + d);
+    if (!rec && d < x.today) { const u = dayUse(d); rec = { id: 'screen:' + d, k: 'screen', d, reels: u.reelsMins, learn: u.learnMins, unlocks: u.unlocks, screen: u.screen }; C.put(S, rec); }
+    const u = d === x.today ? usageCache.today : rec;
+    const study = C.all(S, 'focus').filter(f => f.d === d).reduce((n, f) => n + (+f.mins || 0), 0);
+    return { date: d, reels: d === x.today ? u.reelsMins : u.reels, study };
+  });
+  save();
+  x.usageToday = usageCache.today; x.usageWeek = usageCache.week;
+}
+
 function kitchenJobs(date) {
   const care = Src.kitchenCare(store);
   if (!care) return [];
@@ -238,6 +341,7 @@ function render() {
   document.body.classList.toggle('has-timers', timers.length > 0);
   journeyModel();
   x.papers = C.all(S, 'paper').sort((a, b) => a.at - b.at);
+  if (ui.tab === 'me') readUsage();
   const view = { research: R.view, today: V.today, journey: V.journey, cook: V.cook, learn: V.learn, trade: V.trade, me: V.me, settings: V.settings }[ui.tab] || V.today;
   // Redrawing the same tab keeps unsaved edits, focus, selection and open sections (audit B09). The form
   // the person just submitted is left out, so a successful save or "add" can clear its fields.
@@ -536,6 +640,43 @@ const closeSheet = () => { if (dlg().open) dlg().close(); };
 const num = v => (v === '' || v == null ? null : Number.isFinite(+v) ? +v : null);
 const parseLocal = v => { if (!v) return null; const t = new Date(v).getTime(); return Number.isFinite(t) ? t : null; };
 const sheetForms = {
+  dsa(fd) {
+    const name = String(fd.get('name') || '').trim().slice(0, 80);
+    if (!name) { toast('Name the problem.'); return false; }
+    const at = Date.now(), grade = String(fd.get('grade') || 'good'), link = String(fd.get('link') || '').trim();
+    const card = RV.firstReview(grade, at);
+    C.put(S, { id: 'dsa:' + at, k: 'dsa', d: C.dayOf(at), at, step: String(fd.get('step') || 'basics'), name, link: /^https?:\/\//.test(link) ? link.slice(0, 300) : '', grade, mins: num(fd.get('mins')) || null, card });
+    if (num(fd.get('mins')) >= 5) C.put(S, { id: 'focus:' + at, k: 'focus', d: C.dayOf(at), at, track: 'dsa', mins: num(fd.get('mins')), title: 'DSA: ' + name, logged: true });
+    save(); toast(`Logged. It comes back for revision in ${RV.daysUntil(card, at)} days.`);
+  },
+  late(fd) {
+    const mins = num(fd.get('mins')) || 30, where = fd.get('where') === 'home' ? 'home' : 'up', st = C.settingsOf(S), today = x.today;
+    const base = x.plans.find(p => p.date === today);
+    if (!base) return;
+    if (where === 'up') {
+      const open = C.get(S, C.OPEN_SLEEP), wakeAt = C.atMinute(today, base.wake0 + mins);
+      const rec = C.get(S, 'sleep:' + today);
+      if (open || !rec || !rec.wake) C.wakeUp(S, Math.min(Date.now(), wakeAt));
+      else C.patch(S, 'sleep:' + today, { wake: Math.min(Date.now(), wakeAt) });
+    } else C.put(S, { id: 'home:' + today, k: 'home', d: today, at: C.atMinute(today, base.home + mins), via: 'late' });
+    const alt = PL.dayPlan(planInput(today, st, today));
+    C.put(S, { id: `late:${today}:${where}`, k: 'late', d: today, at: Date.now(), where, mins, say: PL.lateWords(base, alt, mins, where) });
+    save(); syncNative(true);
+    if (native && alt) safeCall(() => native.speak(PL.lateWords(base, alt, mins, where)));
+  },
+  off(fd) {
+    const today = x.today, reason = String(fd.get('reason') || 'Rest day').slice(0, 40);
+    C.put(S, { id: 'off:' + today, k: 'off', d: today, reason });
+    if (fd.get('sleepIn')) C.put(S, { id: 'off:' + C.addDays(today, 1), k: 'off', d: C.addDays(today, 1), reason, sleepIn: true });
+    save(); toast('Today is off: no study owed, no streak broken. Rest well.'); syncNative(true);
+  },
+  routename(fd) {
+    const id = String(fd.get('id') || ''), name = String(fd.get('name') || '').trim().slice(0, 40);
+    const rec = C.get(S, 'routenames') || { id: 'routenames', k: 'routenames', names: {} };
+    const names = { ...(rec.names || {}) };
+    if (name) names[id] = name; else delete names[id];
+    C.put(S, { ...rec, names }); save();
+  },
   review(fd) {
     const date = fd.get('date');
     C.put(S, { id: 'rev:' + date, k: 'rev', d: date, mood: num(fd.get('mood')), energy: num(fd.get('energy')),
@@ -619,6 +760,15 @@ const pageForms = {
     const st = C.settingsOf(S);
     C.patch(S, 'settings', { ...st, remind: { bedtime: !!fd.get('bedtime'), review: !!fd.get('review'), prep: !!fd.get('prep'), morning: !!fd.get('morning') }, keepAwake: !!fd.get('keepAwake') });
     save(); toast('Reminders saved.'); refresh();
+  },
+  plan(fd) {
+    const st = C.settingsOf(S);
+    const plan = PL.normPlan({ ...st.plan, on: !!fd.get('on'), intensity: fd.get('intensity'), officeLeave: fd.get('officeLeave'), free: num(fd.get('free')),
+      move: !!fd.get('move'), moveMins: num(fd.get('moveMins')), read: !!fd.get('read'), readMins: num(fd.get('readMins')),
+      a2zBase: num(fd.get('a2zBase')), a2zPerWeek: num(fd.get('a2zPerWeek')) });
+    const batch = [0, 1].map(i => fd.has('batchDay' + i) ? { day: num(fd.get('batchDay' + i)), at: fd.get('batchAt' + i) || '', mins: num(fd.get('batchMins' + i)) } : null).filter(Boolean);
+    const food = CA.normFood({ batch, orderBig: { day: num(fd.get('bigDay')), at: fd.get('bigAt') }, orderTop: { day: num(fd.get('topDay')), at: fd.get('topAt') } });
+    C.patch(S, 'settings', { ...st, plan, food }); save(); toast('Saved. Today is re-planned.'); refresh();
   },
   phone(fd) {
     const st = C.settingsOf(S), old = st.phone;
@@ -793,7 +943,72 @@ const handlers = {
       toast('Reading the steps aloud.', { act: 'clean-quiet', label: 'Stop' });
     } else toast('This browser can’t read aloud.');
   },
-  'clean-quiet'() { try { speechSynthesis.cancel(); } catch {} }
+  'clean-quiet'() { try { speechSynthesis.cancel(); } catch {} },
+  // the day plan
+  'plan-skip'(el) {
+    const id = `skip:${x.today}:${el.dataset.id}`;
+    if (C.get(S, id)) C.remove(S, id); else C.put(S, { id, k: 'skip', d: x.today, b: el.dataset.id });
+    save(); refresh();
+  },
+  'plan-late'() { openSheet(PV.sheetLate(x)); },
+  'plan-off'() { openSheet(PV.sheetOff(x)); },
+  'plan-off-undo'() { C.remove(S, 'off:' + x.today); save(); refresh(); },
+  'plan-home'() { C.put(S, { id: 'home:' + x.today, k: 'home', d: x.today, at: Date.now(), via: 'tap' }); save(); toast('Welcome home. The evening is re-planned from now.'); refresh(); },
+  'plan-guide'(el) {
+    const b = x.plan && x.plan.blocks.find(z => z.id === el.dataset.id);
+    if (b && native) safeCall(() => native.guide(JSON.stringify({ id: 'block:' + b.id, kind: 'clean', title: b.title, say: b.say || b.note || '', steps: b.steps || [] })));
+  },
+  'focus-start'(el) {
+    const b = x.plan && x.plan.blocks.find(z => z.id === el.dataset.id);
+    if (!b) return;
+    if (native) { safeCall(() => native.focusStart(JSON.stringify({ id: `block:${x.today}:${b.id}`, track: b.track, title: b.title, mins: b.mins }))); toast('Put the phone face down: the timer starts then.'); }
+  },
+  'focus-log'(el) {
+    const b = x.plan && x.plan.blocks.find(z => z.id === el.dataset.id);
+    if (!b) return;
+    const at = Date.now();
+    C.put(S, { id: 'focus:' + at, k: 'focus', d: x.today, at, track: b.track, mins: b.mins, title: b.title, logged: true });
+    save(); toast(`${b.mins} min of ${b.title} counted.`); refresh();
+  },
+  // goals
+  'dsa-log'() { openSheet(PV.sheetDsa(x)); },
+  'dsa-revise'() { openSheet(PV.sheetRevise(x)); },
+  'dsa-grade'(el) {
+    const r = C.get(S, el.dataset.id);
+    if (!r) return;
+    const card = RV.review(r.card, el.dataset.grade, Date.now());
+    C.patch(S, r.id, { card, revised: (r.revised || 0) + 1, lastRevised: x.today }); save();
+    toast(`Back in ${RV.daysUntil(card)} days.`);
+    x.goals.revise = x.goals.revise.filter(z => z.id !== r.id);
+    if (x.goals.revise.length) openSheet(PV.sheetRevise(x)); else { closeSheet(); refresh(); }
+  },
+  'job-tick'(el) { const at = Date.now(); C.put(S, { id: 'jobact:' + at, k: 'jobact', d: x.today, at, a: el.dataset.a }); save(); refresh(); },
+  'paper-done'(el) {
+    const rec = C.get(S, 'flpaper') || { id: 'flpaper', k: 'flpaper', done: {} }, done = { ...(rec.done || {}) };
+    if (done[el.dataset.id]) delete done[el.dataset.id]; else done[el.dataset.id] = x.today;
+    C.put(S, { ...rec, done }); save(); refresh();
+  },
+  // food and supplies
+  'supply-bought'(el) { C.put(S, { id: `supply:${el.dataset.item}:${x.today}`, k: 'supply', item: el.dataset.item, d: x.today }); save(); toast('Noted. Dinachari learns how long it lasts you.'); refresh(); },
+  'order-share'() {
+    const k = x.kitchen, list = k.summary ? Src.shoppingText(k) : '';
+    const due = x.supplies.filter(s => s.due).map(s => '• ' + s.t).join('\n');
+    const text = [list, due ? 'Supplies:\n' + due : ''].filter(Boolean).join('\n\n') || 'Nothing on the list yet: plan the batch dishes in Kitchen.';
+    if (android && android.shareText) android.shareText(text); else if (navigator.share) navigator.share({ text }).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(text); toast('Copied the list.'); }
+  },
+  // rides
+  'ride-start'(el) { if (native) { safeCall(() => native.rideStart(el.dataset.dir)); toast('The ride log starts when you set off.'); setTimeout(refresh, 1500); } },
+  'ride-stop'() { if (native) { safeCall(() => native.rideStop()); setTimeout(refresh, 1500); } },
+  'place-set'(el) { if (native) toast(safeCall(() => native.setPlace(el.dataset.name), false) ? `Saved: this is ${el.dataset.name === 'home' ? 'home' : 'the office'}.` : 'No location yet: allow location for Dinachari, then try again.'); },
+  'route-name'(el) { const cur = (x.rides.names || {})[el.dataset.id] || ''; openSheet(`<header class="sheet-h"><h2>Name this route</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Close">✕</button></header><div class="sheet-body"><input type="hidden" name="id" value="${C.esc(el.dataset.id)}"><label>Name<input name="name" maxlength="40" value="${C.esc(cur)}" placeholder="e.g. via ORR"></label></div><footer class="sheet-f"><button class="btn primary" value="save" data-form="routename">Save</button></footer>`); },
+  'rides-csv'() { download('dinachari-rides.csv', CM.toCsv(x.rides.list), 'text/csv'); },
+  'ride-gpx'() {
+    if (!native) return;
+    let t = null;
+    try { const all = JSON.parse(native.trips('0') || '[]'); t = all.sort((a, b) => b.start - a.start)[0]; } catch {}
+    if (t) download(`ride-${C.dayOf(t.start)}-${t.dir}.gpx`, CM.toGpx(t), 'application/gpx+xml'); else toast('No ride on this phone yet.');
+  },
+  'usage-refresh'() { readUsage(true); render(); }
 };
 /** One job (or all of today's) as {title, say, steps} for the phone's step-by-step screen or the browser's voice. */
 function cleanGuide(id) {
@@ -841,6 +1056,10 @@ document.addEventListener('change', e => {
     const id = `cleandone:${x.today}:${t.dataset.j}`;
     if (t.checked) C.put(S, { id, k: 'cleandone', d: x.today, j: t.dataset.j }); else C.remove(S, id);
     save(); buzz(15); if (t.checked) toast('Done. That’s today’s cleaning off your mind.'); refresh();
+  } else if (t.matches('input[data-act="body-done"]')) {
+    const id = `bodyjob:${t.dataset.id}:${x.today}`;
+    if (t.checked) C.put(S, { id, k: 'bodyjob', item: t.dataset.id, d: x.today }); else C.remove(S, id);
+    save(); buzz(15); refresh();
   } else if (t.matches('input[data-act="kclean"]')) {
     const ok = Src.markCareDone(store, t.dataset.id, x.today, t.checked);
     if (!ok) { t.checked = !t.checked; toast('Open Kitchen once so this can be ticked.'); return; }

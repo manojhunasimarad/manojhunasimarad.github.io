@@ -1,5 +1,5 @@
 // Dinachari: keeping the home clean without a big weekend of it. One short job a day, spread over the week so
-// office days stay light, and the monthly jobs one Sunday each in turn. Every job says how, step by step, so the
+// office days and Wednesday's batch cook stay light, and the monthly jobs one Sunday each in turn. Every job says how, step by step, so the
 // phone can read it out while you do it. Kitchen From Zero looks after the kitchen's own jobs (bottles, cooker
 // gaskets, fridge, purifier); Dinachari shows the ones that are due next to these and can tick them there.
 // Pure: no DOM, no storage. Tested in day/tests/clean.test.mjs.
@@ -9,12 +9,12 @@ import { weekday, parseYmd } from './core.mjs';
 /* days: weekdays (0 Sunday … 6 Saturday) for weekly jobs. every + slot: monthly jobs, done on a Sunday; never done
    yet, each waits for its own Sunday of four (slot), so they don't all fall on the first one. */
 export const HOME_JOBS = Object.freeze([
-  { id: 'tidy', t: 'Ten-minute tidy', area: 'Room', mins: 10, days: [1, 2, 4], steps: [
+  { id: 'tidy', t: 'Ten-minute tidy', area: 'Room', mins: 10, days: [1, 3, 4], steps: [
     'Clothes: hang up what you will wear again; the rest goes in the laundry bag.',
     'Desk and bed: books, chargers and papers back in their place; cups and plates to the kitchen.',
     'Waste: tie the wet-waste bag for the morning pickup, and keep dry waste (paper, plastic) in its own bag.',
     'Two minutes on the floor: anything lying there goes back where it lives.'] },
-  { id: 'bathroom', t: 'Bathroom and toilet', area: 'Bathroom', mins: 20, days: [3], steps: [
+  { id: 'bathroom', t: 'Bathroom and toilet', area: 'Bathroom', mins: 20, days: [2], steps: [
     'Pour toilet cleaner under the rim and leave it for 10 minutes. Use one cleaner at a time: never mix a bleach cleaner with an acid toilet cleaner, the fumes are poisonous.',
     'Spray the tiles, tap and wash basin with bathroom cleaner. While it works, wipe the mirror with a dry cloth.',
     'Scrub inside the toilet bowl with the brush, then wipe the seat, lid, flush button and outside with a cloth kept only for the toilet.',

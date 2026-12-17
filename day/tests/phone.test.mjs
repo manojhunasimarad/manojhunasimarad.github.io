@@ -17,8 +17,9 @@ test('settings: phone defaults and limits', () => {
 });
 
 test('cleaning: one job a day, office days light, monthly jobs one Sunday each', () => {
-  // Wed 16 Dec 2026: bathroom; Mon: tidy; Fri: floors; Sat: laundry; Sun: dust (+ a monthly job on its Sunday)
-  assert.deepEqual(jobsOn('2026-12-16').map(x => x.job.id), ['bathroom']);
+  // Tue 15 Dec 2026: bathroom (Wednesday is the batch cook); Mon: tidy; Fri: floors; Sat: laundry; Sun: dust (+ a monthly job)
+  assert.deepEqual(jobsOn('2026-12-15').map(x => x.job.id), ['bathroom']);
+  assert.deepEqual(jobsOn('2026-12-16').map(x => x.job.id), ['tidy']);
   assert.deepEqual(jobsOn('2026-12-14').map(x => x.job.id), ['tidy']);
   assert.deepEqual(jobsOn('2026-12-18').map(x => x.job.id), ['floors']);
   assert.deepEqual(jobsOn('2026-12-19').map(x => x.job.id), ['laundry']);
@@ -32,16 +33,16 @@ test('cleaning: one job a day, office days light, monthly jobs one Sunday each',
   assert.equal(jobsOn('2027-01-17', recs).some(x => x.job.id === 'fans'), true);
   assert.deepEqual(lastDone([{ d: '2026-12-01', j: 'a' }, { d: '2026-12-09', j: 'a' }]), { a: '2026-12-09' });
   // turned off in Settings
-  assert.deepEqual(jobsOn('2026-12-16', [], { bathroom: true }), []);
+  assert.deepEqual(jobsOn('2026-12-15', [], { bathroom: true }), []);
   for (const j of HOME_JOBS) assert.ok(j.steps.length >= 3 && j.mins > 0, j.id + ' says how');
 });
 
 test('cleaning words: what is said, and the steps to read out', () => {
-  const w = cleanWords(jobsOn('2026-12-16'), [{ id: 'mixer', t: 'Mixer jars: blade base and lid gasket', how: 'Pull the gasket.' }]);
+  const w = cleanWords(jobsOn('2026-12-15'), [{ id: 'mixer', t: 'Mixer jars: blade base and lid gasket', how: 'Pull the gasket.' }]);
   assert.match(w.say, /about 25 minutes: bathroom and toilet and mixer jars/);
   assert.ok(w.steps.some(s => /never mix a bleach cleaner with an acid/.test(s)), 'the safety step is there');
   assert.equal(w.steps.at(-1), 'Mixer jars: blade base and lid gasket: Pull the gasket.');
-  assert.equal(cleanWords(jobsOn('2026-12-16', [{ d: '2026-12-16', j: 'bathroom' }])), null, 'all done: nothing to say');
+  assert.equal(cleanWords(jobsOn('2026-12-15', [{ d: '2026-12-15', j: 'bathroom' }])), null, 'all done: nothing to say');
   assert.equal(joinAnd(['a', 'b', 'c']), 'a, b and c');
 });
 
@@ -54,7 +55,7 @@ test('plan: rules for the routine, with office-day leaving and the bed alarm', (
   assert.equal(by.winddown.time, '22:00'); assert.equal(by.bed.time, '22:30'); assert.equal(by.review.time, '21:45');
   assert.equal(by.clean.time, '19:30'); assert.deepEqual(by['clean-we'].days, [0, 6]); assert.equal(by.mealprep.time, '20:30');
   assert.equal(by.trade, undefined, 'no fixed trading time: no alarm');
-  assert.deepEqual(plan.opts, { wakeTask: 'barcode', snooze: 1, check: true, voice: true, bedCharge: true });
+  assert.deepEqual(plan.opts, { wakeTask: 'barcode', snooze: 1, check: true, voice: true, bedCharge: true, rideLog: true });
   assert.equal(Object.keys(plan.days).length, 7);
   // Thursday 17 Dec is an office day; the evening before says so
   assert.match(plan.days['2026-12-17'].brief, /^Office day: leave by 08:20\./);
@@ -98,7 +99,7 @@ test('plan: running cooking timers ring on the phone; paused ones and stopwatche
 
 test('plan: skip what is already done today', () => {
   const plan = buildPlan({ now: T('2026-12-16T21:50'), today: '2026-12-16', st: st(), sleepOpen: true, reviewed: true,
-    cleanRecs: [{ d: '2026-12-16', j: 'bathroom' }] });
+    cleanRecs: [{ d: '2026-12-16', j: 'tidy' }] });
   const d = plan.days['2026-12-16'];
   assert.deepEqual([d.bed, d.winddown, d.review, d.clean], [{ skip: true }, { skip: true }, { skip: true }, { skip: true }]);
   assert.ok(plan.days['2026-12-18'].clean.steps.length > 3, 'Friday still has the floors');
@@ -108,6 +109,26 @@ test('phone status and events', () => {
   const s = readStatus(JSON.stringify({ notif: true, exact: true, fullScreen: false, battery: false, maker: 'Xiaomi', barcode: '…4417' }));
   assert.equal(s.allOk, false); assert.deepEqual(s.checks.filter(c => !c.ok).map(c => c.id), ['fullscreen', 'battery']); assert.equal(s.oem, 'Xiaomi');
   assert.equal(readStatus('nonsense').allOk, false);
-  assert.deepEqual(eventsToLog(JSON.stringify([{ k: 'wake', at: 5, how: 'barcode' }, { k: 'snooze', at: 4 }, { k: 'bed', at: 'x' }])), [{ type: 'wake', at: 5, how: 'barcode' }]);
+  assert.deepEqual(eventsToLog(JSON.stringify([{ k: 'wake', at: 5, how: 'barcode' }, { k: 'snooze', at: 4 }, { k: 'bed', at: 'x' }])), [{ k: 'wake', type: 'wake', at: 5, how: 'barcode' }]);
   assert.deepEqual(eventsToLog('{bad'), []);
+});
+
+test('plan v2: day plans add block reminders, late versions and the ride home; cleaning follows the plan', async () => {
+  const { dayPlan, lateVariants } = await import('../plan.mjs');
+  const s = st();
+  const input = { date: '2026-12-17', st: s }, p = dayPlan(input);
+  const plan = buildPlan({ now: T('2026-12-17T05:00'), today: '2026-12-17', st: s,
+    dayPlans: [{ plan: p, late: lateVariants(input, p), lateHome: lateVariants(input, p, 'home') }], commute: 'To the office: leave around 08:05 by Route A, usually 31 min.' });
+  assert.ok(!plan.rules.some(r => r.id === 'clean'), 'cleaning comes from the plan’s block');
+  assert.equal(plan.rules.find(r => r.id === 'ridehome').time, '16:00');
+  const am = plan.once.find(o => o.id === 'block:2026-12-17:study-am');
+  assert.equal(am.mission, 'focus'); assert.equal(am.track, 'dsa');
+  const d = plan.days['2026-12-17'];
+  assert.equal(d.home, 16 * 60 + 40); assert.equal(d.late.length, 5); assert.equal(d.lateHome.length, 5);
+  assert.match(d.brief, /Study today: \d/); assert.match(d.brief, /leave around 08:05 by Route A/);
+  const off = buildPlan({ now: T('2026-12-17T05:00'), today: '2026-12-17', st: s, dayPlans: [{ plan: dayPlan({ ...input, off: { reason: 'Travel' } }) }] });
+  assert.deepEqual(off.days['2026-12-17'].leave, { skip: true });
+  assert.equal(off.once.filter(o => o.kind === 'study').length, 0);
+  const lie = buildPlan({ now: T('2026-12-17T05:00'), today: '2026-12-17', st: s, dayPlans: [{ plan: dayPlan({ ...input, off: { reason: 'Rest day', sleepIn: true } }) }] });
+  assert.deepEqual(lie.days['2026-12-17'].wake, { time: '07:30' });
 });

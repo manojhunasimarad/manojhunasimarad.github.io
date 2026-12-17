@@ -139,6 +139,13 @@ final class Plan {
                     JSONObject day = days.optJSONObject(date);
                     JSONObject over = day == null ? null : day.optJSONObject(rid);
                     if (over != null && over.optBoolean("skip", false)) continue;
+                    if (over != null && toMin(over.optString("time", "")) >= 0) {        // e.g. a day off: sleep in
+                        int m2 = toMin(over.optString("time"));
+                        k.set(Calendar.HOUR_OF_DAY, m2 / 60);
+                        k.set(Calendar.MINUTE, m2 % 60);
+                        at = k.getTimeInMillis();
+                        if (at <= from || at > to) continue;
+                    }
                     Item it = new Item();
                     it.id = rid + "@" + date;
                     it.kind = r.optString("kind", "note");

@@ -39,6 +39,21 @@ Lights out plays a low, slow tune with a dim screen and stops when the phone goe
 "15 more minutes" twice. Cooking timers ring and say the dish until Stop. Gentle reminders chime and speak once, and
 only speak when the phone isn't on silent or in a call.
 
+## v2: the day plan on the phone
+
+- **Block reminders.** Dinachari plans the day in blocks (`day/plan.mjs`) and sends each study, workout, cooking,
+  order, cleaning and reading block for the next week. A study block arms `FocusService`: the timer counts only
+  while the phone lies face down, pauses (and says so) when it is picked up, and reports the minutes as study.
+- **Late.** With each day come late versions of the morning and the evening. When the wake-up stops 40 minutes
+  late, or a ride home ends late, `Late` applies the matching version: the block reminders move or drop and the
+  voice says what changed (e.g. no workout, DSA 30 minutes instead of 45, 15 minutes moved to tonight).
+- **Rides.** `RideService` logs scooter rides between home and the office: armed by the leave reminders (by itself
+  with "Allow all the time" location, otherwise from the notification's "Log the ride"), it starts on moving and
+  stops at the other place, learned from where rides end. `day/commute.mjs` groups rides into routes and learns
+  the best time to leave and the quickest road.
+- **Screen time.** `Usage` reads the phone's own usage records (with usage access): minutes per app, unlocks and
+  screen-on time; Dinachari shows reels and video next to study.
+
 ## Build
 
 CI (`.github/workflows/android.yml`) builds on every change under `android/` and publishes from `main`. Locally,

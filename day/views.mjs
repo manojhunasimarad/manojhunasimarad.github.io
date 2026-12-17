@@ -8,6 +8,7 @@ import { CONCEPTS, BY_ID, STEPS } from './learn-index.mjs';
 import { href, LINKS } from './sources.mjs';
 import { dial, sleepChart, dayBars, spark, meter } from './dial.mjs';
 import { HOME_JOBS as CLJOBS } from './clean.mjs';
+import * as PV from './plan-view.mjs';
 
 const h = C.esc;
 const { fromMin, fmtDur, fromNow, fmtDate, relDay, rupees } = C;
@@ -78,7 +79,7 @@ export function today(x) {
   const alerts = conflictAlert(x) + firstRun(x);
   return `<h1 class="sr-only">Today</h1><div class="today">
     <div class="today-main">${hero(x)}${timeline(x)}</div>
-    <div class="today-side">${alerts}${JV.todayCard(x)}${top3Block(x)}${kitchenBlock(x)}${cleanBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
+    <div class="today-side">${alerts}${PV.planCard(x)}${JV.todayCard(x)}${top3Block(x)}${x.goals ? PV.goalsCard(x) : ''}${kitchenBlock(x)}${cleanBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
   </div>`;
 }
 
@@ -297,6 +298,7 @@ export function cook(x) {
   const links = ['kitchen:today|Today in Kitchen', 'kitchen:cook|Cook from pantry', 'kitchen:recipes|Recipes', 'kitchen:check|Pantry check', 'kitchen:surprise|Surprise me', 'kitchen:me|Me and health'].map(s => { const [to, label] = s.split('|'); return go(label, to, 'btn ghost small'); }).join('');
   return `<div class="page"><h1 class="page-h">Cook</h1>
     ${block('cook', 'Meals', meals, k.summary ? `<span class="count">${ago(x.now - k.summary.at)}</span>` : '')}
+    ${x.food ? PV.foodBlocks(x) : ''}
     ${block('cook', 'Prep ahead', prep, `<span class="count">next 4 days</span>`)}
     ${block('', 'Timers', timers)}
     ${block('cook', 'Shopping', shop)}
@@ -314,6 +316,7 @@ export function learn(x) {
   const links = [['llm:today', 'Today’s plan'], ['llm:clock', 'Study clock'], ['llm:practice', 'Exercises'], ['llm:recall', 'Recall cards'], ['llm:quiz', 'Quiz'], ['llm:etl', 'ETL step guide'], ['llm:library', 'Learn and listen'], ['llm:progress', 'Progress']].map(([to, n]) => go(n, to, 'btn ghost small')).join('');
   const books = x.books.length ? `<ul class="books">${x.books.map(b => `<li><div><b>${h(b.title)}</b> <span class="muted small">${b.kind === 'study' ? 'for study' : 'not for study'}</span></div>${b.pages ? `<p class="kv">${meter(b.page || 0, b.pages, 'k-study')}<b>${b.page || 0} of ${b.pages}</b></p>` : ''}<div class="row-actions">${btn('+10 pages', 'book-pages', { id: b.id, n: 10 }, 'btn small')}${btn('Update', 'book-edit', { id: b.id }, 'btn ghost small')}</div></li>`).join('')}</ul>` : '<p class="muted">Add what you are reading. Moving the page on counts as today’s reading habit.</p>';
   return `<div class="page"><h1 class="page-h">Learn</h1>
+    ${x.goals ? PV.goalsCard(x, true) : ''}
     ${block('study', 'LLM From Zero today', `${steps5(st)}${llmTimer(x)}${stepsList}${l.error ? `<p class="note">${h(l.error)}</p>` : ''}<div class="row-actions wrap">${go('Open today’s plan', 'llm:today', 'btn')}${go('Start practice', 'llm:practice', 'btn ghost')}</div>`, `<span class="count">${st ? st.done + ' of 5' : ''}</span>`)}
     <div class="two">${block('study', 'Study blocks today', blocks(l.blocks))}${block('study', 'Tomorrow', blocks(x.llmTomorrow || []))}</div>
     ${block('study', 'This week', `${chart}<p class="muted small">${x.streak ? x.streak + '-day streak of timed rounds.' : 'Finish a timed round in LLM From Zero to start a streak.'} Blocks come from the study clock, which uses the same routine as Dinachari.</p>`)}
@@ -357,9 +360,11 @@ export function me(x) {
   const grid = habitGrid(x);
   const revs = x.reviews.slice(0, 10).map(rv => `<li><button type="button" class="linkish" data-act="review" data-date="${h(rv.d)}">${h(relDay(rv.d, x.today))}</button> <span class="muted">mood ${h(C.ratingWords[rv.mood] || '–')}, energy ${h(C.ratingWords[rv.energy] || '–')}</span>${rv.win ? `<br><span class="small">${h(rv.win)}</span>` : ''}</li>`).join('');
   return `<div class="page"><h1 class="page-h">Me</h1>
+    ${PV.phoneUseBlock(x)}${x.rides ? PV.ridesBlock(x) : ''}
     ${block('sleep', 'Sleep, last 7 nights', x.sleep.list.length ? sleepFacts + chart : empty('No nights logged yet. Tap “Going to sleep” on Today at bedtime and “I’m awake” in the morning, or add last night here.', btn('Add last night', 'sleep-new', {}, 'btn primary small')), x.sleep.list.length ? btn('Add a night', 'sleep-new', {}, 'btn small') : '')}
     <div class="two">${block('', 'Weight', `${weight}<div class="row-actions">${go('Log weight in Kitchen', 'kitchen:me', 'btn ghost small')}</div>`)}
     ${block('', 'Movement this week', `<p class="big-num">${fmtDur(actWeek.reduce((a, b) => a + (b.mins || 0), 0))}</p>${acts}`, btn('Log activity', 'act-new', {}, 'btn small'))}</div>
+    ${x.bodyJobs ? PV.bodyBlock(x) : ''}
     ${block('', 'Habits, last 14 days', grid, btn('Edit habits', 'tab', { tab: 'settings', focus: 'habits' }, 'btn ghost small'))}
     ${block('', 'This week', weekSummary(x), btn(x.weekReview ? 'Edit the weekly review' : 'Weekly review', 'week-review', {}, 'btn small'))}
     ${block('', 'Daily reviews', revs ? `<ul class="notes">${revs}</ul>` : '<p class="muted">Your evening reviews collect here.</p>', btn('Review today', 'review', {}, 'btn ghost small'))}</div>`;
@@ -425,7 +430,7 @@ export function settings(x) {
     <fieldset><legend>Open Kitchen, LLM From Zero and Dalal Dojo</legend><span class="seg">${[['auto', 'Automatic'], ['same', 'In this window'], ['new', 'In a new window']].map(([v, n]) => `<label><input type="radio" name="openApps" value="${v}"${st.openApps === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</span><span class="hint">Automatic: a new window on a laptop, so Dinachari’s timers keep running; the same window on a phone, where Back returns here.</span></fieldset>
     <div class="row-actions"><button class="btn primary" type="submit">Save</button></div></form>`;
   return `<div class="page settings"><h1 class="page-h">Settings</h1>
-    ${block('sleep', 'Routine', routine)}${block('', 'Habits', habits)}${block('', 'Phone alarms', phone, x.native ? '<span class="tag good">Android app</span>' : '', 'phone')}${block('', x.native ? 'Which reminders' : 'Reminders and alarms', reminders)}${block('', 'Install', install)}${block('', 'Sync', sync)}
+    ${block('sleep', 'Routine', routine)}${block('', 'Habits', habits)}${block('', 'Your day plan', PV.planSettings(x), '', 'dayplan')}${block('', 'Phone alarms', phone, x.native ? '<span class="tag good">Android app</span>' : '', 'phone')}${block('', x.native ? 'Which reminders' : 'Reminders and alarms', reminders)}${block('', 'Install', install)}${block('', 'Sync', sync)}
     ${block('', 'Your data', data)}${block('', 'Offline', offline)}${block('', 'Look and apps', look)}
     ${block('', 'About', `<p>Dinachari ${h(x.version)}: one app for the day, on top of Kitchen From Zero, LLM From Zero and Dalal Dojo. Each app keeps working on its own.</p><p class="hint">The day starts at 04:00, so after midnight still counts as the evening before.</p>`)}</div>`;
 }
@@ -443,7 +448,7 @@ function phoneBlock(x) {
       <p class="hint">On the phone: open the download, allow installing from your browser if asked, then open Dinachari. Sign in to sync once inside the app, so your data is there too. New versions install over the old one.</p>`;
   }
   const s = x.phone || P0;
-  const fixes = s.checks.map(c => `<li>${c.ok ? '<span class="tag good">OK</span>' : '<span class="tag bad">Fix</span>'} ${h(c.name)}${c.ok ? '' : ` <span class="muted small">${h(c.how)}</span> ${btn('Fix', 'phone-fix', { what: c.id }, 'btn small')}`}</li>`).join('');
+  const fixes = s.checks.map(c => `<li>${c.ok ? '<span class="tag good">OK</span>' : c.optional ? '<span class="tag warn">Optional</span>' : '<span class="tag bad">Fix</span>'} ${h(c.name)}${c.ok ? '' : ` <span class="muted small">${h(c.how)}</span> ${btn('Fix', 'phone-fix', { what: c.id }, 'btn small')}`}</li>`).join('');
   const oem = s.oem ? `<p class="note">On ${h(s.oem)} phones, also turn on <b>Autostart</b> (or “Allow background activity”) for Dinachari, and set its battery use to <b>No restrictions</b>, or the phone may stop alarms. ${btn('Open the app’s settings', 'phone-fix', { what: 'app' }, 'btn small')}</p>` : '';
   const when = o => o && o.at ? `${h(o.title || o.kind)}, ${new Date(o.at).toDateString() === new Date().toDateString() ? 'today' : C.DAY_NAMES[new Date(o.at).getDay()]} ${C.clock(o.at)}` : 'none';
   const code = s.barcode ? `<p>Wake-up code saved (<b>${h(s.barcode)}</b>${s.barcodeFormat ? ', ' + h(s.barcodeFormat.replace('_', '-')) : ''}). ${btn('Scan a new one', 'phone-scan', {}, 'btn small')} ${btn('Forget it', 'phone-forget', {}, 'btn ghost small')}</p>`
@@ -465,7 +470,7 @@ function phoneBlock(x) {
       <div class="fgrid"><label>Food for tomorrow at<input type="time" name="mealPrepAt" value="${h(p.mealPrepAt)}"></label></div>
       ${tog('clean', 'Cleaning: one short job a day, with the steps read out', p.clean)}
       <div class="fgrid"><label>Weekdays at<input type="time" name="cleanAt" value="${h(p.cleanAt)}"></label><label>Weekends at<input type="time" name="cleanWeekendAt" value="${h(p.cleanWeekendAt)}"></label></div>
-      <fieldset><legend>Cleaning jobs</legend><span class="day-boxes clean-jobs">${jobs}</span><span class="hint">Mon, Tue, Thu: a ten-minute tidy. Wed: bathroom. Fri: floors. Sat: laundry. Sun: dusting, plus one monthly job (fans, windows, mattress, bathroom deep clean) in turn.</span></fieldset>
+      <fieldset><legend>Cleaning jobs</legend><span class="day-boxes clean-jobs">${jobs}</span><span class="hint">Mon, Wed, Thu: a ten-minute tidy. Tue: bathroom. Fri: floors. Sat: laundry. Sun: dusting, plus one monthly job (fans, windows, mattress, bathroom deep clean) in turn.</span></fieldset>
       <div class="row-actions"><button class="btn primary" type="submit">Save phone alarms</button></div></form>
     <h3 class="sub-h">Try it</h3>
     <p class="hint">Each rings 10 seconds after you tap. Lock the phone to see it as it will be.</p>
