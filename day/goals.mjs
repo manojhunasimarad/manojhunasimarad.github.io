@@ -47,9 +47,10 @@ export const JOB_WEEKLY = Object.freeze([
 /* How much study a day holds, by intensity. Minutes for the morning, after-work and night blocks; weekends have
    three longer blocks. */
 export const INTENSITY = Object.freeze({
-  steady: { name: 'Steady', am: 30, pm: 45, night: 30, we: [90, 60, 45] },
-  push: { name: 'Push', am: 45, pm: 60, night: 45, we: [120, 90, 60] },
-  sprint: { name: 'Sprint', am: 60, pm: 75, night: 60, we: [150, 120, 90] }
+  // office: the evening after a day at the office and a long ride home is lighter than a work-from-home evening
+  steady: { name: 'Steady', am: 30, pm: 45, night: 30, office: [30, 20], we: [90, 60, 45] },
+  push: { name: 'Push', am: 45, pm: 60, night: 45, office: [45, 30], we: [120, 90, 60] },
+  sprint: { name: 'Sprint', am: 60, pm: 75, night: 60, office: [60, 45], we: [150, 120, 90] }
 });
 
 /** What each study block is for on a date: mornings DSA (a fresh mind for new problems), after work the job track,

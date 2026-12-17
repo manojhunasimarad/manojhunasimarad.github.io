@@ -22,6 +22,7 @@ import * as CA from './care.mjs';
 import * as RV from './revise.mjs';
 import * as CM from './commute.mjs';
 import * as PV from './plan-view.mjs';
+import * as DB from './doubts.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -45,7 +46,7 @@ const learnOpen = new Set();   // the ETL concept deck: which step and concept s
 const tabOf = t => t === 'prep' ? 'journey' : t;   // the old Disney tab's address opens Journey
 ui.tab = tabOf(ui.tab);
 if (!tabs.includes(ui.tab)) ui.tab = 'today';
-let jLayout = null, jLoading = null, jErr = '', jAnimated = false, jAnimTimer = null, jLastHtml = '';
+let jLayout = null, jLoading = null, jErr = '', jAnimated = false, jAnimTimer = null, jLastHtml = '', jRetryAt = 0;
 
 function save({ sync = true } = {}) { write(KEY, S); if (sync) scheduleSync(); }
 const saveTimers = () => { const ok = write(TIMERS, timers); setTimeout(() => syncNative(), 50); return ok; };
@@ -206,7 +207,11 @@ function applyNativeEvents() {
     else if (e.type === 'focus' && e.mins > 0) {
       C.put(S, { id: 'focus:' + e.at, k: 'focus', d: C.dayOf(e.at), at: e.at, track: e.track || 'job', mins: e.mins, planned: e.planned, pickups: e.pickups, title: e.title || '' }); changed = true;
       toast(`${e.mins} min of ${e.title || 'study'} counted${e.pickups ? `, picked up ${e.pickups}×` : ', phone down the whole time'}.`);
-    } else if (e.type === 'focus-missed') toast(`The ${e.title || 'study'} block didn’t start: the phone was never put face down.`);
+    } else if (e.type === 'focus-missed') {
+      const b = String(e.id || '').split(':').pop();
+      if (b) { C.put(S, { id: `focusmiss:${C.dayOf(e.at)}:${b}`, k: 'focusmiss', d: C.dayOf(e.at), b, at: e.at }); changed = true; }
+      toast(`The ${e.title || 'study'} block didn’t start: the phone was never put face down.`);
+    }
     else if (e.type === 'ride' && e.start) {
       let t = null;
       try { t = JSON.parse(native.trips(String(e.start)) || '[]').find(r => String(r.id) === String(e.id)); } catch {}
@@ -246,10 +251,11 @@ function loadKitchenCare() {
 }
 /* ================================================================== the day plan, goals, food, rides, phone use */
 const minuteOfDay = (ms, date) => Math.round((ms - C.atMinute(date, 0)) / 60000);
+const planCtx = { intensity: null, homeCommute: null };      // the first week's gentler start; the ride time your rides taught
 function planInput(date, st, today) {
   const sleepRec = C.get(S, 'sleep:' + date), homeRec = C.get(S, 'home:' + date);
   return {
-    date, st, cleanRecs: C.all(S, 'cleandone'),
+    date, st, cleanRecs: C.all(S, 'cleandone'), intensity: planCtx.intensity, homeCommute: planCtx.homeCommute,
     wakeAt: date === today && sleepRec && sleepRec.wake ? minuteOfDay(sleepRec.wake, date) : null,
     homeAt: date === today && homeRec ? minuteOfDay(homeRec.at, date) : null,
     skips: C.all(S, 'skip').filter(r => r.d === date).map(r => r.b), off: C.get(S, 'off:' + date) || null
@@ -260,9 +266,17 @@ function gatherPlan(x) {
   x.planOn = planSt.on; x.planSt = planSt; x.foodSt = CA.normFood(st.food);
   const mon = C.addDays(today, -((C.weekday(today) + 6) % 7)), dates = [];
   for (let d = mon; d <= C.addDays(today, 6); d = C.addDays(d, 1)) dates.push(d);
-  let plans = dates.map(d => PL.dayPlan(planInput(d, st, today)));
   let since = C.get(S, 'plansince');
   if (!since) { since = { id: 'plansince', k: 'plansince', d: today }; C.put(S, since); save(); }
+  // week one: Steady, to build the habit before the hours (unless you picked an intensity yourself)
+  x.rampUntil = planSt.chosen || planSt.intensity !== 'push' ? '' : C.addDays(since.d, 7);
+  planCtx.intensity = x.rampUntil && today < x.rampUntil ? 'steady' : null;
+  if (!(x.rampUntil && today < x.rampUntil)) x.rampUntil = '';
+  // the ride home: what your own rides say, once there are four
+  const homeRides = C.all(S, 'ride').filter(r => r.dir === 'home' && r.mins > 5 && r.mins < 180).map(r => r.mins).sort((a, b) => a - b);
+  planCtx.homeCommute = homeRides.length >= 4 ? homeRides[Math.floor((homeRides.length - 1) / 2)] : null;
+  x.homeCommute = planCtx.homeCommute ?? planSt.homeCommute; x.homeCommuteLearned = planCtx.homeCommute != null;
+  let plans = dates.map(d => PL.dayPlan(planInput(d, st, today)));
   const focus = C.all(S, 'focus').map(f => ({ d: f.d, track: f.track, mins: f.mins }));
   const rounds = dates.filter(d => d <= today).flatMap(d => Src.roundsOn(store, d).map(r => ({ d, track: 'job', mins: +r.mins || 0 })));
   const ledger = PL.weekLedger({ today, minute, plans, done: [...focus, ...rounds], since: since.d });
@@ -291,6 +305,16 @@ function gatherPlan(x) {
   const list = CM.routes(C.all(S, 'ride'), names);
   x.rides = { list, names, office: list.length ? CM.analyse(list, 'office', C.toMin(st.routine.workStart)) : null, home: list.length ? CM.analyse(list, 'home') : null };
   x.rideStatus = native ? JSON.parse(safeCall(() => native.rideStatus(), '{}') || '{}') : null;
+  // questions, when the plan and your days disagree
+  const last = Array.from({ length: 10 }, (_, i) => C.addDays(today, -i));
+  const wakes = last.filter(d => C.dayKind(st.routine, d) !== 'off').map(d => { const s = C.get(S, 'sleep:' + d); return s && s.wake ? { d, min: minuteOfDay(s.wake, d) } : null; }).filter(Boolean);
+  const homes = last.filter(d => C.dayKind(st.routine, d) === 'office').map(d => { const h = C.get(S, 'home:' + d); return h && h.via !== 'late' ? { d, min: minuteOfDay(h.at, d) } : null; }).filter(Boolean);
+  const titles = {};
+  for (const p of plans) for (const b of p.blocks) titles[b.id] = titles[b.id] || { title: b.title, ideal: b.ideal, kind: b.kind };
+  const misses = [...C.all(S, 'skip').map(s => ({ d: s.d, b: s.b })), ...C.all(S, 'focusmiss').map(f => ({ d: f.d, b: f.b }))]
+    .filter(m => titles[m.b] && ['study', 'move', 'read'].includes(titles[m.b].kind)).map(m => ({ ...m, ...titles[m.b] }));
+  const answered = Object.fromEntries(C.all(S, 'doubt').map(a => [a.q, a.d]));
+  x.doubts = DB.doubts({ today, st, wakes, homes, misses, over: x.plan ? x.plan.over : 0, answered });
   x.usageToday = usageCache.today; x.usageWeek = usageCache.week;
 }
 
@@ -381,7 +405,8 @@ function journeyModel() {
   x.jerr = jErr;
   if (!data) {
     x.j = null;
-    if (!jLoading) jLoading = J.load().then(() => { jErr = ''; render(); }).catch(e => { jErr = e.message || 'offline'; jLoading = null; render(); });
+    // a failed load waits 30 s before the next try, so being offline never turns into a request loop
+    if (!jLoading && Date.now() >= jRetryAt) jLoading = J.load().then(() => { jErr = ''; render(); }).catch(e => { jErr = e.message || 'offline'; jLoading = null; jRetryAt = Date.now() + 30000; render(); });
     return;
   }
   const ticks = new Set(C.all(S, 'jtick').filter(r => r.done).map(r => r.id.slice(6)));
@@ -587,6 +612,27 @@ async function connectToken(token, work) {
     toast('Connected. Syncing now.'); runSync(true);
   } catch (e) { toast(e.message || 'Could not connect that token.'); }
 }
+/* linking: the laptop shows a QR code, the phone app scans it */
+let linkCloseT = 0;
+async function showLink() {
+  const sg = Sync.signIn(store);
+  if (!sg.token) { toast('Sign in with GitHub here first; then the phone can link to it.'); setTab('settings', 'sync'); return; }
+  const { default: qrcode } = await import('./vendor/qrcode.mjs');
+  const code = Sync.linkCode({ token: sg.token, via: sg.via, from: device });
+  const q = qrcode(0, 'M'); q.addData(code); q.make();
+  openSheet(V.sheetLink(q.createSvgTag({ cellSize: 5, margin: 3, scalable: true })));
+  clearTimeout(linkCloseT);
+  linkCloseT = setTimeout(() => { if ($('#sheet').open && $('#sheet-form .link-qr')) { closeSheet(); toast('The link code was hidden. Show it again when the phone is ready.'); } }, 120000);
+}
+window.dinachariScanned = async text => {
+  try {
+    const l = Sync.readLink(text);
+    const cs = await import('/llm-from-zero/cloud-sync.mjs');
+    await cs.connect(l.token, { via: l.via });
+    toast(`Linked${l.from ? ' with ' + l.from : ' with your laptop'}. Syncing now.`);
+    runSync(true);
+  } catch (e) { toast(e.message || 'Could not link. Show a new code on the laptop.'); }
+};
 async function signOut() {
   if (!confirm('Sign out of GitHub sync on this device? LLM From Zero uses the same sign-in, so it signs out too. Your data stays here.')) return;
   try { const auth = await import('/llm-from-zero/auth.mjs'); await auth.signOut(); }
@@ -660,9 +706,11 @@ const sheetForms = {
       else C.patch(S, 'sleep:' + today, { wake: Math.min(Date.now(), wakeAt) });
     } else C.put(S, { id: 'home:' + today, k: 'home', d: today, at: C.atMinute(today, base.home + mins), via: 'late' });
     const alt = PL.dayPlan(planInput(today, st, today));
-    C.put(S, { id: `late:${today}:${where}`, k: 'late', d: today, at: Date.now(), where, mins, say: PL.lateWords(base, alt, mins, where) });
+    const words = PL.lateWords(base, alt, mins, where);
+    C.put(S, { id: `late:${today}:${where}`, k: 'late', d: today, at: Date.now(), where, mins, say: words });
     save(); syncNative(true);
-    if (native && alt) safeCall(() => native.speak(PL.lateWords(base, alt, mins, where)));
+    if (!words) toast('Still fits: nothing had to move.');
+    else if (native) safeCall(() => native.speak(words));
   },
   off(fd) {
     const today = x.today, reason = String(fd.get('reason') || 'Rest day').slice(0, 40);
@@ -763,7 +811,8 @@ const pageForms = {
   },
   plan(fd) {
     const st = C.settingsOf(S);
-    const plan = PL.normPlan({ ...st.plan, on: !!fd.get('on'), intensity: fd.get('intensity'), officeLeave: fd.get('officeLeave'), free: num(fd.get('free')),
+    const plan = PL.normPlan({ ...st.plan, on: !!fd.get('on'), intensity: fd.get('intensity'), chosen: fd.get('intensity') !== (st.plan && st.plan.intensity || 'push') || !!(st.plan && st.plan.chosen),
+      officeLeave: fd.get('officeLeave'), homeCommute: num(fd.get('homeCommute')), weekendWake: fd.get('weekendWake'), free: num(fd.get('free')),
       move: !!fd.get('move'), moveMins: num(fd.get('moveMins')), read: !!fd.get('read'), readMins: num(fd.get('readMins')),
       a2zBase: num(fd.get('a2zBase')), a2zPerWeek: num(fd.get('a2zPerWeek')) });
     const batch = [0, 1].map(i => fd.has('batchDay' + i) ? { day: num(fd.get('batchDay' + i)), at: fd.get('batchAt' + i) || '', mins: num(fd.get('batchMins' + i)) } : null).filter(Boolean);
@@ -874,6 +923,8 @@ const handlers = {
   },
   ics() { download('dinachari-routine.ics', C.routineIcs(x.st, { url: location.origin + '/' }), 'text/calendar'); toast('Open the file to add the routine to your calendar, with an alarm at each time.'); },
   sync() { runSync(true); },
+  'link-show'() { showLink(); },
+  'link-scan'() { if (native) safeCall(() => native.scanCode()); },
   signin: signInGitHub, signout: signOut,
   conflict(el) { if (Sync.resolve(el.dataset.id, el.dataset.choice, store)) { toast(el.dataset.choice === 'synced' ? 'Using the synced copy. Your old copy is kept for undo.' : 'Keeping this device’s copy. It is sent on the next sync.'); runSync(true); } },
   backup() { download(`dinachari-backup-${x.today}.json`, JSON.stringify(Src.siteBackup(store), null, 1)); },
@@ -951,6 +1002,14 @@ const handlers = {
     save(); refresh();
   },
   'plan-late'() { openSheet(PV.sheetLate(x)); },
+  'doubt'(el) {
+    const q = (x.doubts || []).find(z => z.id === el.dataset.id), o = q && q.options[+el.dataset.i];
+    if (!o) return;
+    const st = C.settingsOf(S);
+    if (o.patch) C.patch(S, 'settings', DB.applyAnswer(st, o.patch));
+    C.put(S, { id: 'doubt:' + q.id, k: 'doubt', q: q.id, d: x.today, choice: o.label });
+    save(); toast(o.done); syncNative(true); refresh();
+  },
   'plan-off'() { openSheet(PV.sheetOff(x)); },
   'plan-off-undo'() { C.remove(S, 'off:' + x.today); save(); refresh(); },
   'plan-home'() { C.put(S, { id: 'home:' + x.today, k: 'home', d: x.today, at: Date.now(), via: 'tap' }); save(); toast('Welcome home. The evening is re-planned from now.'); refresh(); },
@@ -1120,6 +1179,8 @@ document.addEventListener('visibilitychange', () => {
   else if (syncTimer) runSync();
 });
 window.addEventListener('online', () => scheduleSync(2000));
+// Linked devices stay close: while Dinachari is open and signed in, pull changes every three minutes.
+setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine && Sync.signIn(store).token && Sync.readMeta(store).on) runSync(); }, 3 * 60000);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
 window.addEventListener('appinstalled', () => { installEvt = null; toast('Dinachari is installed.'); refresh(); });
 const tabFromUrl = () => { const t = tabOf(location.hash.slice(1) || 'today'); if (tabs.includes(t) && t !== ui.tab) setTab(t, null, true); };

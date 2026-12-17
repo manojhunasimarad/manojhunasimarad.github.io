@@ -160,7 +160,8 @@ function firstRun(x) {
       : ['Allow notifications for bedtime, prep and timers.', x.notif === 'granted' ? '<span class="tag good">On</span>' : btn('Allow', 'notif', {}, 'btn small')],
     ...(!x.native && x.isAndroid ? [['Get the Android app: alarms that ring with the phone locked, speak, and make you get up.', `<a class="btn small" href="${h(x.apk)}">Get it</a>`]] : []),
     [x.installed ? 'Installed as an app.' : 'Install Dinachari so it opens like an app.', x.installed ? '<span class="tag good">Done</span>' : x.canInstall ? btn('Install', 'install', {}, 'btn small') : btn('How', 'tab', { tab: 'settings', focus: 'install' }, 'btn small')],
-    [x.sync.token ? 'Signed in to GitHub through LLM From Zero: sync is on.' : 'Sync your phone and laptop with the GitHub sign-in LLM From Zero uses.', x.sync.token ? '<span class="tag good">On</span>' : btn('Set up', 'tab', { tab: 'settings', focus: 'sync' }, 'btn small')]
+    x.native && !x.sync.token ? ['Link with your laptop: scan the QR code from Dinachari on the laptop, and both stay in sync.', btn('Link', 'link-scan', {}, 'btn small')]
+      : [x.sync.token ? 'Signed in to GitHub through LLM From Zero: sync is on.' : 'Sync your phone and laptop with the GitHub sign-in LLM From Zero uses.', x.sync.token ? '<span class="tag good">On</span>' : btn('Set up', 'tab', { tab: 'settings', focus: 'sync' }, 'btn small')]
   ];
   return block('', 'Set up your day', `<p class="learn-note">Here to learn? <a href="/llm-from-zero/studio.html">LLM From Zero</a> is the free course, from Python basics to building language models. This page is a personal daily planner.</p><ol class="setup">${steps.map(([t, a]) => `<li><span>${t}</span>${a}</li>`).join('')}</ol><div class="row-actions">${btn('Done', 'intro-done', {}, 'btn ghost small')}</div>`);
 }
@@ -418,9 +419,11 @@ export function settings(x) {
   const sy = x.sync, conflicts = Object.keys(sy.meta.conflicts || {}).length;
   const sync = `<div id="sync">${sy.token ? `<p>Signed in to GitHub ${sy.via === 'github' ? 'through LLM From Zero' : 'with a token'}${sy.work ? ', in work mode (this browser forgets it when closed)' : ''}. ${sy.meta.last ? 'Last sync ' + ago(x.now - sy.meta.last) + '.' : 'Not synced yet.'}</p>
       ${sy.error ? `<p class="note bad">${h(sy.error)}</p>` : ''}${sy.report ? `<p class="muted small">${h(sy.report)}</p>` : ''}${conflicts ? '<p class="note">A copy needs your choice: see Today.</p>' : ''}
-      <div class="row-actions">${btn(sy.busy ? 'Syncing…' : 'Sync now', 'sync', { disabled: sy.busy }, 'btn primary')}${btn('Sign out of GitHub', 'signout', {}, 'btn ghost small')}</div>`
+      <div class="row-actions">${btn(sy.busy ? 'Syncing…' : 'Sync now', 'sync', { disabled: sy.busy }, 'btn primary')}${x.native ? '' : btn('Link the phone app', 'link-show', {}, 'btn')}${btn('Sign out of GitHub', 'signout', {}, 'btn ghost small')}</div>
+      ${x.native ? '' : '<p class="hint">Link the phone app: it shows a QR code; in the Dinachari app on your phone, open Settings, Sync, “Link with your laptop” and scan it. Both then stay in sync.</p>'}`
     : sy.needsToken ? `<p>Work mode: paste your token again for this browser session.</p>${tokenForm()}`
-      : `<p>Keep your phone and laptop the same: Dinachari, Kitchen and Dalal Dojo sync through a secret gist in your own GitHub account. It is the same sign-in LLM From Zero uses, so signing in once covers both.</p><div class="row-actions">${btn('Sign in with GitHub', 'signin', {}, 'btn primary')}</div><details><summary>Use a token instead</summary>${tokenForm()}</details>`}
+      : x.native ? `<p>Link this phone to Dinachari on your laptop, like WhatsApp Web: on the laptop open Settings, Sync, tap <b>Link the phone app</b>, then scan its QR code here. Everything then stays the same on both.</p><div class="row-actions">${btn('Link with your laptop', 'link-scan', {}, 'btn primary')}${btn('Sign in with GitHub instead', 'signin', {}, 'btn ghost small')}</div>`
+      : `<p>Keep your phone and laptop the same: Dinachari, Kitchen and Dalal Dojo sync through a secret gist in your own GitHub account. It is the same sign-in LLM From Zero uses, so signing in once covers both. Then link the phone app with a QR code.</p><div class="row-actions">${btn('Sign in with GitHub', 'signin', {}, 'btn primary')}</div><details><summary>Use a token instead</summary>${tokenForm()}</details>`}
     <p class="hint">Dinachari records merge item by item. Kitchen and Dojo are synced as whole copies: if both devices changed one since the last sync, nothing is overwritten and you choose. Sign-in tokens and API keys never go into the gist. LLM From Zero syncs its own progress from its own page.</p></div>`;
   const data = `<p>Everything stays in this browser on this device${sy.token ? ', plus your sync gist' : ''}. A backup file holds Dinachari, Kitchen, LLM From Zero (its studio data) and Dalal Dojo, without sign-in tokens or API keys.</p>
     <div class="row-actions">${btn('Download a backup', 'backup', {}, 'btn')}<label class="btn ghost file-btn">Restore from a backup<input type="file" accept="application/json,.json" data-act="restore" hidden></label></div>
@@ -564,6 +567,11 @@ export function sheetRestore(b, counts) {
     <ul class="checks plain">${[['dinachari', 'Dinachari', 'merged with what is here: the newer copy of each item wins'], ['kitchen', 'Kitchen From Zero', 'replaces Kitchen’s data here'], ['llm', 'LLM From Zero (studio data)', 'replaces it here; practice progress has its own backup'], ['dojo', 'Dalal Dojo', 'replaces the desk and lessons here']]
       .filter(([k]) => counts[k]).map(([k, n, note]) => `<li><label><input type="checkbox" name="app" value="${k}" checked><span><b>${n}</b><br><span class="small muted">${note}</span></span></label></li>`).join('')}</ul>`,
     '<button class="btn primary" value="save" data-form="restore">Restore</button>');
+}
+export function sheetLink(svg) {
+  return sheet('Link the phone app', `<div class="link-qr">${svg}</div>
+    <ol class="steps-ol"><li>On your phone, open the Dinachari app.</li><li>Settings, Sync: tap <b>Link with your laptop</b>.</li><li>Point the camera at this code.</li></ol>
+    <p class="note">This code carries your sync sign-in: scan it only with your own phone. It hides itself in two minutes, and a phone can’t use it after ten.</p>`, '');
 }
 export function sheetTop3(x, date) {
   const t = (x.top3Of(date) || []);

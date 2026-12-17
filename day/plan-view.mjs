@@ -44,10 +44,19 @@ export function planCard(x) {
   const home = p.kind === 'office' && !x.homeLogged && m >= C.toMin(x.st.routine.workStart) + 60 ? btn('I’m home', 'plan-home', {}, 'btn small') : '';
   const actions = p.kind === 'rest' ? btn('Back to the plan', 'plan-off-undo', {}, 'btn small')
     : `${btn('Running late', 'plan-late', {}, 'btn small')}${home}${btn('Day off', 'plan-off', {}, 'btn ghost small')}`;
-  return `<section class="block b-plan" id="plan"><header class="block-h"><h2>Your day</h2><span class="count">${h(p.kind === 'office' ? 'Office' : p.kind === 'home' ? 'Home' : p.kind === 'rest' ? 'Day off' : 'Weekend')}</span></header>
-    ${lateNote}<p class="small">${h(studyLine)}</p>
+  const ramp = x.rampUntil ? `<p class="small muted">Week one runs Steady, to build the habit before the hours; Push starts ${h(fmtDate(x.rampUntil))}.</p>` : '';
+  return `${doubtCards(x)}<section class="block b-plan" id="plan"><header class="block-h"><h2>Your day</h2><span class="count">${h(p.kind === 'office' ? 'Office' : p.kind === 'home' ? 'Home' : p.kind === 'rest' ? 'Day off' : 'Weekend')}</span></header>
+    ${lateNote}<p class="small">${h(studyLine)}</p>${ramp}
     <ol class="plan-list">${live.map(row).join('')}</ol>
     <div class="row-actions wrap">${actions}</div></section>`;
+}
+
+/* the plan asks when your days disagree with it */
+function doubtCards(x) {
+  const q = (x.doubts || [])[0];
+  if (!q) return '';
+  return `<section class="block b-ask" id="ask"><header class="block-h"><h2>${h(q.title)}</h2><span class="count">A question</span></header>
+    <p>${h(q.text)}</p><div class="row-actions wrap">${q.options.map((o, i) => btn(h(o.label), 'doubt', { id: q.id, i }, i === 0 ? 'btn primary small' : 'btn small')).join('')}</div></section>`;
 }
 
 /* ================================================================== goals */
@@ -196,6 +205,8 @@ export function planSettings(x) {
     <fieldset><legend>Study intensity</legend><span class="seg">${Object.entries(INTENSITY).map(([k, v]) => `<label><input type="radio" name="intensity" value="${k}"${p.intensity === k ? ' checked' : ''}><span>${v.name}: ${v.am + v.pm + v.night} min on weekdays</span></label>`).join('')}</span>
       <span class="hint">Mornings: DSA. After work: the GenAI job track. Nights: the FL paper (Mon, Wed, Fri) or DSA revision (Tue, Thu). Weekends: three longer blocks.</span></fieldset>
     <div class="fgrid"><label>Leave the office at (office days)<input type="time" name="officeLeave" value="${h(p.officeLeave)}"></label>
+      <label>Ride home, minutes${x.homeCommuteLearned ? ` (your rides say ${x.homeCommute})` : ''}<input type="number" name="homeCommute" min="10" max="180" value="${p.homeCommute}"></label>
+      <label>Weekend wake-up<input type="time" name="weekendWake" value="${h(p.weekendWake)}"></label>
       <label>Free time each evening (min)<input type="number" name="free" min="15" max="120" value="${p.free}"></label></div>
     <div class="fgrid"><label class="toggle"><input type="checkbox" name="move"${p.move ? ' checked' : ''}> Morning workout</label><label>Minutes<input type="number" name="moveMins" min="5" max="60" value="${p.moveMins}"></label>
       <label class="toggle"><input type="checkbox" name="read"${p.read ? ' checked' : ''}> Read a book before bed</label><label>Minutes<input type="number" name="readMins" min="10" max="60" value="${p.readMins}"></label></div>

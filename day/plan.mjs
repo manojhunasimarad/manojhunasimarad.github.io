@@ -15,15 +15,21 @@ import { foodFor, BODY } from './care.mjs';
 
 const { toMin, fromMin } = C;
 
-export const DEFAULT_PLAN = Object.freeze({ on: true, intensity: 'push', officeLeave: '16:00', move: true, moveMins: 20, read: true, readMins: 25, free: 45, a2zBase: 0, a2zPerWeek: 20 });
+export const DEFAULT_PLAN = Object.freeze({ on: true, intensity: 'push', officeLeave: '16:00', homeCommute: 80, weekendWake: '07:00', move: true, moveMins: 20,
+  read: true, readMins: 25, free: 45, a2zBase: 0, a2zPerWeek: 20, blockMins: {}, blockOff: {} });
 export function normPlan(p) {
   const d = { ...DEFAULT_PLAN, ...(p && typeof p === 'object' ? p : {}) };
-  d.on = d.on !== false; d.move = d.move !== false; d.read = d.read !== false;
+  d.on = d.on !== false; d.move = d.move !== false; d.read = d.read !== false; d.chosen = d.chosen === true;
   if (!INTENSITY[d.intensity]) d.intensity = 'push';
   if (!Number.isFinite(toMin(d.officeLeave))) d.officeLeave = DEFAULT_PLAN.officeLeave;
   const lim = (v, a, b, def) => Number.isFinite(+v) ? Math.max(a, Math.min(b, Math.round(+v))) : def;
   d.moveMins = lim(d.moveMins, 5, 60, 20); d.readMins = lim(d.readMins, 10, 60, 25); d.free = lim(d.free, 15, 120, 45);
   d.a2zBase = lim(d.a2zBase, 0, 474, 0); d.a2zPerWeek = lim(d.a2zPerWeek, 3, 70, 20);
+  d.homeCommute = lim(d.homeCommute, 10, 180, 80);
+  if (!Number.isFinite(toMin(d.weekendWake))) d.weekendWake = DEFAULT_PLAN.weekendWake;
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  d.blockMins = Object.fromEntries(Object.entries(obj(d.blockMins)).filter(([, v]) => Number.isFinite(+v) && +v >= 10 && +v <= 180).map(([k, v]) => [k, Math.round(+v)]));
+  d.blockOff = Object.fromEntries(Object.entries(obj(d.blockOff)).filter(([, v]) => v === true));
   return d;
 }
 
@@ -76,16 +82,20 @@ const studyLost = blocks => blocks.filter(b => b.kind === 'study').reduce((n, b)
  * input: { date, st (settings), wakeAt / homeAt (minutes, when known: the real wake-up and arrival), skips: block
  *   ids, off: {reason} for a day off, cleanRecs, catchUp (Saturday: study minutes owed this week) }
  */
-export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], off = null, cleanRecs = [], catchUp = 0 }) {
-  const r = st.routine, pl = normPlan(st.plan), I = INTENSITY[pl.intensity], wd = C.weekday(date);
+export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], off = null, cleanRecs = [], catchUp = 0, homeCommute = null, intensity = null }) {
+  const r = st.routine, pl = normPlan(st.plan), I = INTENSITY[intensity || pl.intensity] || INTENSITY[pl.intensity], wd = C.weekday(date);
   const kind = off ? 'rest' : C.dayKind(r, date), fast = (st.fastDays || []).includes(wd);
-  const W0 = toMin(r.wake), W = wakeAt ?? W0, S = Math.max(C.bedMinute(r), W + 60);
+  const W0 = off && off.sleepIn ? toMin(r.wake) + 90 : kind === 'off' ? Math.max(toMin(r.wake), toMin(pl.weekendWake)) : toMin(r.wake);
+  const W = wakeAt ?? W0, S = Math.max(C.bedMinute(r), W + 60);
+  const ride = homeCommute ?? pl.homeCommute;                 // the evening ride is slower than the morning one
   const ws = toMin(r.workStart), we = toMin(r.workEnd), L = ws - r.commute, leaveOffice = toMin(pl.officeLeave);
   const tr = tracksFor(date), food = foodFor(date, st.food), skip = new Set(skips);
   const cl = jobsOn(date, cleanRecs, (st.phone && st.phone.cleanOff) || {}).filter(j => !j.done);
   const cleanMins = cl.reduce((n, j) => n + j.job.mins, 0);
   const study = (id, track, ideal, o = {}) => blk(id, 'study', TRACKS[track].short, ideal, { track, down: true, note: TRACKS[track].how, ...o });
-  const keep = list => list.filter(b => b && !skip.has(b.id));
+  // a block you shortened or turned off when Dinachari asked (pl.blockMins, pl.blockOff)
+  const own = b => !b ? b : pl.blockOff[b.id] ? null : pl.blockMins[b.id] ? { ...b, ideal: pl.blockMins[b.id], min: Math.min(b.min, pl.blockMins[b.id]), max: Math.max(pl.blockMins[b.id], Math.min(b.max, pl.blockMins[b.id] + 15)) } : b;
+  const keep = list => list.map(own).filter(b => b && !skip.has(b.id));
   const skipped = list => list.filter(b => b && skip.has(b.id)).map(b => ({ ...b, mins: 0, skipped: true }));
   const fixedB = (id, k, title, s, e, o = {}) => ({ id, kind: k, title, start: s, end: e, mins: e - s, ideal: e - s, min: e - s, max: e - s, prio: 0, fixedTime: true, ...o });
   const out = [];
@@ -95,20 +105,24 @@ export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], of
     { min: Math.min(10, cleanMins), prio: 2, steps: cl.flatMap(j => j.job.steps), jobs: cl.map(j => j.job.id) }) : null;
   const orderB = food.order ? blk('order', 'order', food.order.title, 15, { min: 10, prio: 1, say: food.order.say, steps: food.order.steps }) : null;
 
+  const batchEve = !!(food.batch && food.batch.at === null), friday = wd === 5, office = kind === 'office';
   const evening = (start, carry) => {
-    const take = Math.min(carry, 30), nightIdeal = I.night + take;
+    // after the office: lighter; Friday: one block, then the weekend starts; batch-cook evening: no night block
+    const pmIdeal = office ? I.office[0] : batchEve || friday ? Math.min(I.pm, 45) : I.pm, night0 = friday || batchEve ? 0 : office ? I.office[1] : I.night;
+    const take = night0 ? Math.min(carry, 30) : 0, nightIdeal = night0 + take;
     const list0 = [{ id: 'study-pm' }, { id: 'study-night' }, { id: 'clean' }, { id: 'read' }];
     const list = [
       blk('fresh-pm', 'fresh', kind === 'office' ? 'Home: freshen up' : 'Freshen up', kind === 'office' ? 20 : 10, { min: 10, prio: 1, note: BODY.home }),
-      study('study-pm', tr.pm, I.pm, { min: 30, max: I.pm + 15, prio: 1 }),
+      batchEve ? blk('batch', 'cook', 'Batch cook', food.batch.mins, { min: 60, prio: 1, say: food.batch.say, steps: food.batch.steps }) : null,
+      batchEve ? blk('dinner', 'meal', 'Dinner with the house: fresh from the batch', 30, { min: 20, prio: 1 }) : null,
+      study('study-pm', tr.pm, pmIdeal, { min: 30, max: pmIdeal + 15, prio: 1 }),
       orderB && food.order.at >= start - 60 ? orderB : null,
-      food.batch && food.batch.at === null
-        ? blk('batch', 'cook', 'Batch cook', food.batch.mins, { min: 60, prio: 1, say: food.batch.say, steps: food.batch.steps })
-        : blk('cook', 'cook', fast ? 'Fast day: dinner' : 'Cook: reheat and make rotis', 30, { min: 20, prio: 1, note: fast ? 'One good meal from the batch, with fruit or curd.' : 'Reheat the batch food until steaming hot; make rotis or rice fresh.' }),
-      blk('dinner', 'meal', 'Dinner with the house', 30, { min: 20, prio: 1 }),
+      batchEve || fast ? null : blk('cook', 'cook', 'Cook: reheat and make rotis', 30, { min: 20, prio: 1, note: 'Reheat the batch food until steaming hot; make rotis or rice fresh.' }),
+      batchEve ? null : fast ? blk('dinner', 'meal', 'Fast day: your one meal, with the house', 40, { min: 25, prio: 1, note: 'From the batch, reheated; fruit or curd with it. Eat slowly.' })
+        : blk('dinner', 'meal', 'Dinner with the house', 30, { min: 20, prio: 1 }),
       cleanB,
-      study('study-night', tr.night, nightIdeal, { min: 15, max: nightIdeal + 30, prio: 2, grow: 2, carried: take }),
-      blk('free', 'free', 'Free time', Math.max(15, pl.free - take), { min: 15, max: list0.some(b => b && skip.has(b.id)) ? 150 : 75, prio: 3, grow: 1, note: 'Friends, a show, reels if you want. Enjoying it is part of the plan.' }),
+      nightIdeal ? study('study-night', tr.night, nightIdeal, { min: 15, max: nightIdeal + 30, prio: 2, grow: 2, carried: take }) : null,
+      blk('free', 'free', friday ? 'Friday evening: yours' : 'Free time', Math.max(15, pl.free - take), { min: 15, max: friday || list0.some(b => b && skip.has(b.id)) ? 180 : 75, prio: 3, grow: 1, note: 'Friends, a show, reels if you want. Enjoying it is part of the plan.' }),
       blk('review', 'review', 'Review and plan tomorrow', 15, { min: 5, prio: 1, note: 'One win, one thing to fix, tomorrow’s three; check tomorrow’s food and bag.' }),
       pl.read ? blk('read', 'read', 'Read a book, not for study', pl.readMins, { min: 10, max: pl.readMins + 15, prio: 2, grow: 3, note: 'Phone away. ' + BODY.night }) : null
     ];
@@ -125,30 +139,38 @@ export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], of
       blk('review', 'review', 'Plan tomorrow', 10, { min: 5 })];
     const res = fit(list, W, S); out.push(...res.blocks);
   } else if (kind === 'off') {
-    const we3 = I.we;
-    const list = [
+    // weekends: meals at clock times (lunch 13:00, dinner 19:30), study in the morning and afternoon, evenings free
+    const we3 = I.we, lunch = Math.max(13 * 60, W + 240), dinner = Math.max(19 * 60 + 30, lunch + 300);
+    const morning = [
       blk('fresh', 'fresh', 'Freshen up', 15, { min: 10, note: 'Water, brush, curtains open.' }),
       pl.move ? blk('move', 'move', 'Move', pl.moveMins + 10, { min: 0, prio: 3, note: 'A walk or run outside, or bodyweight: squats, push-ups, plank.' }) : null,
       blk('bath', 'care', 'Bath', 20, { min: 12, prio: 2, note: BODY.bath }),
       blk('breakfast', 'meal', 'Breakfast', 25, { min: 15, prio: 2 }),
       orderB,
       food.batch ? blk('batch', 'cook', 'Batch cook', food.batch.mins, { min: 60, prio: 1, say: food.batch.say, steps: food.batch.steps }) : null,
-      study('study-1', tr[0], we3[0] + Math.min(catchUp, 60), { min: 60, max: we3[0] + 60, prio: 1, catchUp: Math.min(catchUp, 60) }),
-      blk('lunch', 'meal', 'Lunch', 40, { min: 25, prio: 2 }),
+      study('study-1', tr[0], we3[0] + Math.min(catchUp, 60), { min: 60, max: we3[0] + 60, prio: 1, grow: 2, catchUp: Math.min(catchUp, 60) }),
+      blk('free-am', 'free', 'Your morning', 15, { min: 0, max: 240, prio: 3, grow: 1 })
+    ];
+    const afternoon = [
       blk('nap', 'free', 'Rest or a 20-minute nap', 30, { min: 0, prio: 3 }),
-      study('study-2', tr[1], we3[1], { min: 45, max: we3[1] + 30, prio: 1 }),
+      study('study-2', tr[1], we3[1], { min: 45, max: we3[1] + 30, prio: 1, grow: 2 }),
       cleanB,
-      blk('free', 'free', 'Free time', 90, { min: 30, max: 240, prio: 3, grow: 1, note: 'Friends, outside, a film. Enjoying it is part of the plan.' }),
+      study('study-3', tr[2], we3[2], { min: 30, max: we3[2] + 30, prio: 2, grow: 3 }),
+      blk('free', 'free', 'Free afternoon', 90, { min: 30, max: 300, prio: 3, grow: 1, note: 'Friends, outside, a film. Enjoying it is part of the plan.' })
+    ];
+    const evening = [
       blk('cook', 'cook', 'Cook: reheat and make rotis', 30, { min: 20, prio: 1 }),
       blk('dinner', 'meal', 'Dinner with the house', 30, { min: 20, prio: 1 }),
-      study('study-3', tr[2], we3[2], { min: 30, max: we3[2] + 30, prio: 2, grow: 2 }),
       wd === 0 ? blk('week', 'review', 'Plan the week', 20, { min: 10, prio: 1, note: 'The week’s food, the three goals, anything unusual (travel, deadlines).' }) : null,
+      blk('free-eve', 'free', 'Evening with the house', 45, { min: 15, max: 240, prio: 3, grow: 1, note: 'A film, a walk, a call home.' }),
       blk('review', 'review', 'Review and plan tomorrow', 10, { min: 5, prio: 1 }),
-      pl.read ? blk('read', 'read', 'Read a book, not for study', pl.readMins, { min: 10, max: pl.readMins + 20, prio: 2, grow: 3, note: 'Phone away. ' + BODY.night }) : null
+      pl.read ? blk('read', 'read', 'Read a book, not for study', pl.readMins, { min: 10, max: pl.readMins + 20, prio: 2, grow: 2, note: 'Phone away. ' + BODY.night }) : null
     ];
-    const res = fit(keep(list), W, S); out.push(...res.blocks, ...skipped(list)); over += res.over; lost += studyLost(res.blocks);
+    const a = fit(keep(morning), W, lunch), b = fit(keep(afternoon), lunch + 40, dinner - 30), c = fit(keep(evening), dinner - 30, S);
+    out.push(...a.blocks, ...skipped(morning), fixedB('lunch', 'meal', 'Lunch with the house', lunch, lunch + 40), ...b.blocks, ...skipped(afternoon), ...c.blocks, ...skipped(evening));
+    over += a.over + b.over + c.over;
+    lost += studyLost(a.blocks) + studyLost(b.blocks);
   } else {
-    const office = kind === 'office';
     const mEnd = office ? L : ws;
     const morning = [
       blk('fresh', 'fresh', 'Freshen up', 15, { min: 10, prio: 1, note: 'Water, brush, curtains open: daylight helps you wake up.' }),
@@ -164,8 +186,8 @@ export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], of
     if (office) {
       out.push(fixedB('ride', 'ride', 'Ride to the office', L, ws));
       out.push(fixedB('work', 'work', 'Office', ws, leaveOffice));
-      out.push(fixedB('ride-home', 'ride', 'Ride home', leaveOffice, leaveOffice + r.commute));
-      H = homeAt ?? leaveOffice + r.commute;
+      out.push(fixedB('ride-home', 'ride', 'Ride home', leaveOffice, leaveOffice + ride));
+      H = homeAt ?? leaveOffice + ride;
     } else {
       if (ws < 780 && we > 810) {
         out.push(fixedB('work', 'work', 'Work', ws, 780));
@@ -202,13 +224,13 @@ export function lateWords(base, alt, minutes, where = 'up') {
     if (where === 'up' && base.home != null && b.start >= base.home) continue;     // the morning only
     const a = by[b.id];
     if (!a || a.dropped || a.mins === 0) changes.push(`no ${b.kind === 'study' ? b.title + ' block' : b.title.toLowerCase()}`);
-    else if (a.mins < b.mins - (b.kind === 'study' ? 4 : 7)) changes.push(`${b.kind === 'study' ? b.title : b.title.toLowerCase()} ${a.mins} minutes instead of ${b.mins}`);
+    else if (a.mins < b.mins - (b.kind === 'study' ? 9 : 7)) changes.push(`${b.kind === 'study' ? b.title : b.title.toLowerCase()} ${a.mins} minutes instead of ${b.mins}`);
   }
   if (changes.length) parts.push(cap(joinAnd(changes)) + '.');
   if (alt.carried - base.carried >= 5) parts.push(`${alt.carried - base.carried} minutes of study move to tonight’s block.`);
   if (alt.lost - base.lost >= 5) parts.push(`${alt.lost - base.lost} minutes go to Saturday’s catch-up.`);
   if (where === 'up' && alt.kind === 'office') parts.push(alt.over > 0 ? `Even so, you’ll leave about ${alt.over} minutes late: eat breakfast at the office.` : `Leave by ${fromMin(alt.leave)}.`);
-  if (since != null && changes.length === 0 && alt.lost - base.lost < 5) return `You’re ${where === 'up' ? 'up' : 'home'} ${minutes} minutes late; the plan still fits.`;
+  if (since != null && changes.length === 0 && alt.lost - base.lost < 5) return '';      // still fits: nothing to say
   return parts.join(' ');
 }
 

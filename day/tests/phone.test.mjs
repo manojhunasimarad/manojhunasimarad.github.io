@@ -64,7 +64,8 @@ test('plan: rules for the routine, with office-day leaving and the bed alarm', (
   assert.match(plan.days['2026-12-19'].brief, /^A day off\./);
   // turned off
   const off = buildPlan({ now: T('2026-12-16T12:00'), today: '2026-12-16', st: st({ leave: false, clean: false, mealPrep: false }, { remind: { bedtime: false, review: false } }) });
-  assert.deepEqual(off.rules.map(r => r.id), ['wake']);
+  assert.deepEqual(off.rules.map(r => r.id), ['wake', 'wake-we'], 'weekends wake later');
+  assert.deepEqual(off.rules[0].days, [1, 2, 3, 4, 5]); assert.equal(off.rules[1].time, '07:00');
 });
 
 test('plan: the morning briefing and tomorrow’s food come from Kitchen, today’s three and study', () => {
@@ -124,11 +125,23 @@ test('plan v2: day plans add block reminders, late versions and the ride home; c
   const am = plan.once.find(o => o.id === 'block:2026-12-17:study-am');
   assert.equal(am.mission, 'focus'); assert.equal(am.track, 'dsa');
   const d = plan.days['2026-12-17'];
-  assert.equal(d.home, 16 * 60 + 40); assert.equal(d.late.length, 5); assert.equal(d.lateHome.length, 5);
+  assert.equal(d.home, 17 * 60 + 20); assert.equal(d.late.length, 5); assert.equal(d.lateHome.length, 5);
   assert.match(d.brief, /Study today: \d/); assert.match(d.brief, /leave around 08:05 by Route A/);
   const off = buildPlan({ now: T('2026-12-17T05:00'), today: '2026-12-17', st: s, dayPlans: [{ plan: dayPlan({ ...input, off: { reason: 'Travel' } }) }] });
   assert.deepEqual(off.days['2026-12-17'].leave, { skip: true });
   assert.equal(off.once.filter(o => o.kind === 'study').length, 0);
   const lie = buildPlan({ now: T('2026-12-17T05:00'), today: '2026-12-17', st: s, dayPlans: [{ plan: dayPlan({ ...input, off: { reason: 'Rest day', sleepIn: true } }) }] });
   assert.deepEqual(lie.days['2026-12-17'].wake, { time: '07:30' });
+});
+
+test('link a phone: the laptop’s code carries the sign-in; old or foreign codes are refused', async () => {
+  const S = await import('../sync.mjs');
+  const tok = 'gho_' + 'a'.repeat(36), now = 1_800_000_000_000;
+  const code = S.linkCode({ token: tok, via: 'github', from: 'Laptop', now });
+  assert.ok(code.startsWith('DINACHARI-LINK:1:'));
+  assert.deepEqual(S.readLink(code, now + 60000), { token: tok, via: 'github', from: 'Laptop' });
+  assert.throws(() => S.readLink(code, now + 11 * 60000), /old/);
+  assert.throws(() => S.readLink('https://example.com', now), /not a Dinachari link/);
+  assert.throws(() => S.readLink('DINACHARI-LINK:1:%%%', now), /could not be read/);
+  assert.throws(() => S.linkCode({ token: '' }), /Sign in/);
 });

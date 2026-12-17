@@ -27,14 +27,17 @@ const leaveMinute = r => toMin(r.workStart) - r.commute;
  */
 export function buildPlan(input) {
   const { now = Date.now(), today, st } = input;
-  const r = st.routine, p = st.phone, rules = [], once = [], days = {};
+  const r = st.routine, p = st.phone, rules = [], once = [], days = {}, pl0 = normPlan(st.plan);
   const top3Of = input.top3Of || (() => []), mealsOn = input.mealsOn || (() => null), kitchenJobs = input.kitchenJobs || (() => []);
   const prep = (input.prep || []).filter(t => !t.done);
   const pl = normPlan(st.plan), dayPlans = pl.on ? (input.dayPlans || []) : [];
   const planned = Object.fromEntries(dayPlans.map(d => [d.plan.date, d]));
 
   /* ---------- the repeating rules */
-  rules.push({ id: 'wake', kind: 'wake', time: r.wake, days: ALL, title: 'Wake up', mission: 'wake' });
+  // weekends (days off work) start later when the plan says so
+  const lie = pl0.on && toMin(pl0.weekendWake) > toMin(r.wake) && r.workdays.length && r.workdays.length < 7;
+  rules.push({ id: 'wake', kind: 'wake', time: r.wake, days: lie ? r.workdays : ALL, title: 'Wake up', mission: 'wake' });
+  if (lie) rules.push({ id: 'wake-we', kind: 'wake', time: pl0.weekendWake, days: ALL.filter(d => !r.workdays.includes(d)), title: 'Wake up', mission: 'wake' });
   if (p.leave && r.office.length && r.commute) {
     const at = leaveMinute(r);
     rules.push({ id: 'leave', kind: 'leave', time: fromMin(at - 10), days: r.office, title: 'Leave for the office',
@@ -117,7 +120,7 @@ export function buildPlan(input) {
       if (dp2.late && dp2.late.length) day.late = dp2.late;
       if (dp2.lateHome && dp2.lateHome.length) day.lateHome = dp2.lateHome;
       if (dp2.plan.kind === 'rest') for (const id of ['leave', 'mealprep', 'review', 'trade', 'ridehome']) day[id] = { skip: true };
-      if (dp2.plan.sleepIn) day.wake = { time: fromMin(toMin(r.wake) + 90) };
+      if (dp2.plan.sleepIn) { day.wake = { time: fromMin(dp2.plan.wake0) }; day['wake-we'] = { time: fromMin(dp2.plan.wake0) }; }
     }
     days[d] = day;
   }

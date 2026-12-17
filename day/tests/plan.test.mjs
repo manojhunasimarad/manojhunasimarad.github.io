@@ -26,7 +26,10 @@ test('office day: the morning fits before leaving, the evening between getting h
   assert.equal(p.kind, 'office'); assert.equal(p.over, 0); assert.equal(p.leave, 8 * 60 + 20);
   assert.equal(hm(at(p, 'fresh').start), '06:00'); assert.equal(hm(at(p, 'leave').end), '08:20');
   assert.equal(hm(at(p, 'work').start), '09:00'); assert.equal(hm(at(p, 'work').end), '16:00');
-  assert.equal(hm(at(p, 'fresh-pm').start), '16:40'); assert.equal(hm(p.blocks.at(-1).end), '22:30');
+  assert.equal(hm(at(p, 'ride-home').end), '17:20', 'the evening ride is planned at 80 minutes until rides teach better');
+  assert.equal(hm(at(p, 'fresh-pm').start), '17:20'); assert.equal(hm(p.blocks.at(-1).end), '22:30');
+  assert.equal(at(p, 'study-pm').ideal, 45, 'after the office, a lighter evening'); assert.ok(at(p, 'free').mins >= 45);
+  assert.equal(hm(at(dayPlan({ date: '2026-12-17', st: st(), homeCommute: 50 }), 'fresh-pm').start), '16:50', 'a learned ride time is used');
   assert.equal(at(p, 'study-am').track, 'dsa'); assert.equal(at(p, 'study-pm').track, 'job'); assert.equal(at(p, 'study-night').track, 'revise');
   assert.ok(p.studyTotal >= 150, 'about 2.5 to 3 hours of study'); assert.match(at(p, 'bath').note, /lotion/); assert.match(at(p, 'leave').note, /Sunscreen/);
   // live blocks never overlap
@@ -44,11 +47,16 @@ test('late: the workout goes first, study shrinks last, and what is lost moves t
   assert.ok(at(l90, 'study-night').mins >= at(base, 'study-night').ideal);
   const words = lateWords(base, l90, 90);
   assert.match(words, /^You’re up 90 minutes late/); assert.match(words, /no move/); assert.match(words, /move to tonight/); assert.match(words, /Leave by 08:20\./);
-  assert.match(lateWords(base, dayPlan({ date: '2026-12-17', st: st(), wakeAt: 6 * 60 + 5 }), 5), /the plan still fits|DSA/);
+  assert.equal(lateWords(base, dayPlan({ date: '2026-12-17', st: st(), wakeAt: 6 * 60 + 5 }), 5), '', 'it still fits: nothing to say');
+  const sat = dayPlan({ date: '2026-12-19', st: st() }), live = sat.blocks.filter(b => b.mins > 0);
+  assert.equal(hm(live.at(-1).end), '22:30', 'weekends run to lights out, no empty hours');
+  assert.ok(at(sat, 'dinner').start >= 18 * 60, 'dinner at a normal hour');
+  const tue = dayPlan({ date: '2026-12-22', st: st() });
+  assert.ok(!at(tue, 'cook') && /one meal/.test(at(tue, 'dinner').title), 'fast day: one meal, no second dinner');
   // home late: the evening shrinks, free time first
-  const h = dayPlan({ date: '2026-12-17', st: st(), homeAt: 18 * 60 });
+  const h = dayPlan({ date: '2026-12-17', st: st(), homeAt: 18 * 60 + 30 });
   assert.ok(at(h, 'free').mins < at(base, 'free').mins); assert.equal(hm(h.blocks.at(-1).end), '22:30');
-  assert.match(lateWords(base, h, 80, 'home'), /^You’re home 80 minutes late/);
+  assert.match(lateWords(base, h, 70, 'home'), /^You’re home 70 minutes late/);
 });
 
 test('phone: reminders for blocks, and late versions that move or drop them', () => {
@@ -74,6 +82,12 @@ test('skips, a day off, and the weekend catch-up', () => {
   assert.ok(at(dayPlan({ date: '2026-12-20', st: st() }), 'batch'), 'Sunday has the batch cook');
   const wed = dayPlan({ date: '2026-12-16', st: st() });
   assert.equal(wed.kind, 'home'); assert.ok(at(wed, 'batch'), 'Wednesday evening batch cook'); assert.equal(at(wed, 'lunch').start, 13 * 60);
+  assert.ok(at(wed, 'batch').start < at(wed, 'study-pm').start, 'batch cook first, dinner from it, then study'); assert.ok(!at(wed, 'study-night'), 'no night block on a batch evening');
+  const fri = dayPlan({ date: '2026-12-18', st: st() });
+  assert.ok(!at(fri, 'study-night') && at(fri, 'free').mins >= 60, 'Friday evening is yours');
+  assert.equal(hm(dayPlan({ date: '2026-12-19', st: st() }).wake), '07:00', 'weekends start at 07:00');
+  const own = dayPlan({ date: '2026-12-17', st: st({ plan: { blockMins: { 'study-am': 30 }, blockOff: { move: true } } }) });
+  assert.equal(at(own, 'study-am').ideal, 30); assert.ok(!at(own, 'move'), 'blocks you turned off stay off');
   assert.deepEqual(tracksFor('2026-12-19'), ['paper', 'job', 'dsa']);
   assert.equal(normPlan({ intensity: 'insane' }).intensity, 'push');
   const sprint = dayPlan({ date: '2026-12-17', st: st({ plan: { intensity: 'steady' } }) });
@@ -82,7 +96,7 @@ test('skips, a day off, and the weekend catch-up', () => {
 
 test('now and next, and the week’s study owed', () => {
   const p = dayPlan({ date: '2026-12-17', st: st() });
-  const nn = nowNext(p, 17 * 60 + 5);
+  const nn = nowNext(p, 17 * 60 + 45);
   assert.equal(nn.now.id, 'study-pm'); assert.equal(nn.next.id, 'cook');
   const plans = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'].map(d => dayPlan({ date: d, st: st() }));
   const led = weekLedger({ today: '2026-12-17', minute: 12 * 60, plans, done: [{ d: '2026-12-15', track: 'dsa', mins: 50 }, { d: '2026-12-10', track: 'dsa', mins: 500 }] });
@@ -127,4 +141,24 @@ test('revision: a solved problem comes back in days, sooner if it was hard', () 
   const later = review(good, 'good', good.due);
   assert.ok(later.due - good.due > good.due - now, 'the gap grows after another good review');
   assert.deepEqual(due([{ id: 'a', card: good }, { id: 'b', card: easy }, { id: 'c' }], good.due).map(r => r.id), ['a']);
+});
+
+test('questions: the plan asks when your days disagree with it, and an answer changes the plan', async () => {
+  const { doubts, applyAnswer } = await import('../doubts.mjs');
+  const s = st(), today = '2026-12-23';
+  const homes = ['2026-12-17', '2026-12-21', '2026-12-22'].map((d, i) => ({ d, min: [17 * 60 + 45, 18 * 60 + 5, 17 * 60 + 50][i] }));
+  const qs = doubts({ today, st: s, homes });
+  assert.equal(qs[0].id, 'late-home'); assert.match(qs[0].text, /around 17:45, not 17:20/);
+  const s2 = C.normSettings(applyAnswer(s, qs[0].options[0].patch));
+  assert.equal(normPlan(s2.plan).homeCommute, 105, 'evenings now start at 17:45');
+  assert.equal(doubts({ today, st: s, homes, answered: { 'late-home': '2026-12-20' } }).length, 0, 'not asked again within a week');
+  const wakes = ['2026-12-21', '2026-12-22', '2026-12-23'].map(d => ({ d, min: 6 * 60 + 40 }));
+  const w = doubts({ today, st: s, wakes })[0];
+  assert.equal(w.id, 'late-wake'); assert.equal(C.normSettings(applyAnswer(s, w.options[0].patch)).routine.sleep, '22:00');
+  const misses = ['2026-12-21', '2026-12-22', '2026-12-23'].map(d => ({ d, b: 'study-am', title: 'DSA', ideal: 45, kind: 'study' }));
+  const m = doubts({ today, st: s, misses })[0];
+  assert.equal(m.id, 'miss:study-am'); assert.match(m.options[0].label, /25 minutes/);
+  assert.equal(normPlan(C.normSettings(applyAnswer(s, m.options[0].patch)).plan).blockMins['study-am'], 25);
+  assert.equal(doubts({ today, st: s, over: 30 })[0].id, 'over');
+  assert.deepEqual(doubts({ today, st: s, wakes: wakes.slice(0, 2), misses: misses.slice(0, 2), over: 5 }), [], 'twice is not a pattern');
 });

@@ -32,6 +32,27 @@ export const APPS = [
     empty: v => !v || (!(+v.xp) && !nonEmpty(v.lessons) && !nonEmpty(v.quiz)) }
 ];
 
+/* ------------------------------------------------------------------ linking a phone (like WhatsApp Web) */
+// A signed-in device shows a QR code; the Dinachari Android app scans it and joins the same sync. The code holds
+// the sync sign-in (a gist-only token), so it is shown on demand, for two minutes, and a code over ten minutes
+// old is refused. Both devices then sync through the gist, on any network.
+export const LINK_PREFIX = 'DINACHARI-LINK:1:';
+const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+export function linkCode({ token, via = 'github', from = '', now = Date.now() }) {
+  if (!token) throw new SyncError('Sign in with GitHub on this device first.');
+  return LINK_PREFIX + b64u(JSON.stringify({ t: token, v: via, f: String(from).slice(0, 40), at: now }));
+}
+export function readLink(text, now = Date.now()) {
+  const s = String(text || '').trim();
+  if (!s.startsWith(LINK_PREFIX)) throw new SyncError('That is not a Dinachari link code. Open Settings, Sync on the laptop and tap “Link the phone app”.');
+  let o;
+  try { o = JSON.parse(unb64u(s.slice(LINK_PREFIX.length))); } catch { throw new SyncError('That code could not be read. Show a new one on the laptop.'); }
+  if (!o || typeof o.t !== 'string' || !/^(github_pat_|ghp_|gho_)[A-Za-z0-9_]{20,}$/.test(o.t)) throw new SyncError('That code has no sign-in in it. Show a new one on the laptop.');
+  if (!Number.isFinite(o.at) || now - o.at > 10 * 60000 || o.at - now > 5 * 60000) throw new SyncError('That code is old. Show a new one on the laptop and scan it within two minutes.');
+  return { token: o.t, via: o.v === 'token' ? 'token' : 'github', from: o.f || '' };
+}
+
 export class SyncError extends Error { constructor(msg, status = 0) { super(msg); this.status = status; } }
 
 /* ------------------------------------------------------------------ the sign-in shared with LLM From Zero */

@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     static final String HOME = "https://manojhunasimarad.github.io/";
     static final String HOST = "manojhunasimarad.github.io";
     static final int LIGHT_BG = 0xFFEEF1F6, DARK_BG = 0xFF10131F, LIGHT_BAR = 0xFFFBFCFE, DARK_BAR = 0xFF171B2B;
-    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8, ASK_LOCATION = 9, ASK_BG_LOCATION = 10;
+    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8, ASK_LOCATION = 9, ASK_BG_LOCATION = 10, SCAN_CODE = 4022;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -108,6 +108,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SCAN_CODE) {
+            if (resultCode == RESULT_OK && data != null && data.getStringExtra("code") != null)
+                web.evaluateJavascript("window.dinachariScanned && window.dinachariScanned(" + JSONObject.quote(data.getStringExtra("code")) + ")", null);
+            return;
+        }
         if (requestCode == PICK_FILE) {
             if (fileCallback != null) fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             fileCallback = null;
@@ -412,6 +417,12 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) openScanner();
                 else { scanAfterPermission = true; requestPermissions(new String[] { Manifest.permission.CAMERA }, ASK_CAMERA); }
             });
+        }
+
+        /** Opens the camera to read the laptop's link code; the page gets it in window.dinachariScanned(text). */
+        @JavascriptInterface
+        public void scanCode() {
+            runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, ScanActivity.class).putExtra("mode", "code"), SCAN_CODE));
         }
 
         @JavascriptInterface

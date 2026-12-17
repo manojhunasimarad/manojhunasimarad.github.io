@@ -58,7 +58,7 @@ public class ScanActivity extends Activity {
     private static final int PERM = 51;
     private static final int TEXT = 0xFFF2F4FA, MUTED = 0xFFA8B0C8, ACCENT = 0xFFF0B43A, CARD = 0xFF1B2033;
 
-    private boolean register;
+    private boolean register, anyCode;
     private TextureView preview;
     private TextView status;
     private Button fallback;
@@ -80,6 +80,7 @@ public class ScanActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         register = "register".equals(getIntent().getStringExtra("mode"));
+        anyCode = "code".equals(getIntent().getStringExtra("mode"));      // linking: read the laptop's QR code
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true);
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -96,7 +97,7 @@ public class ScanActivity extends Activity {
         col.setPadding(dp(16), dp(28), dp(16), dp(16));
 
         TextView title = new TextView(this);
-        title.setText(register ? "Save a code for the wake-up" : "Scan your code");
+        title.setText(anyCode ? "Link with your laptop" : register ? "Save a code for the wake-up" : "Scan your code");
         title.setTextColor(TEXT);
         title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -106,7 +107,8 @@ public class ScanActivity extends Activity {
         status.setTextColor(MUTED);
         status.setTextSize(16);
         status.setPadding(0, dp(6), 0, dp(12));
-        status.setText(register
+        status.setText(anyCode ? "On the laptop: Dinachari, Settings, Sync, “Link the phone app”. Point the camera at the QR code it shows."
+            : register
             ? "Point at a barcode that stays in another room: the toothpaste or soap in the bathroom works well. Each morning you'll have to get up and scan it."
             : "The code you saved (" + Store.barcodeLabel(this) + "). Turn the light on if it's dark.");
         col.addView(status);
@@ -137,7 +139,7 @@ public class ScanActivity extends Activity {
         col.addView(fallback, fl);
         setContentView(col);
 
-        if (!register) main.postDelayed(() -> fallback.setVisibility(android.view.View.VISIBLE), 45000);
+        if (!register && !anyCode) main.postDelayed(() -> fallback.setVisibility(android.view.View.VISIBLE), 45000);
 
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] { Manifest.permission.CAMERA }, PERM);
@@ -158,7 +160,7 @@ public class ScanActivity extends Activity {
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startWhenReady();
         else {
             status.setText("Dinachari needs the camera to read the code. You can allow it in the app's settings.");
-            if (!register) fallback.setVisibility(android.view.View.VISIBLE);
+            if (!register && !anyCode) fallback.setVisibility(android.view.View.VISIBLE);
         }
     }
 
@@ -318,6 +320,12 @@ public class ScanActivity extends Activity {
     private void found(Result res) {
         String text = res.getText(), fmt = res.getBarcodeFormat().name();
         if (text == null || text.isEmpty()) return;
+        if (anyCode) {
+            if (!text.startsWith("DINACHARI-LINK:")) { main.post(() -> status.setText("That isn’t Dinachari’s link code. Use the one under Settings, Sync on the laptop.")); return; }
+            done = true;
+            main.post(() -> { setResult(RESULT_OK, new Intent().putExtra("code", text)); finish(); });
+            return;
+        }
         if (register) {
             done = true;
             Store.setBarcode(this, text, fmt);
