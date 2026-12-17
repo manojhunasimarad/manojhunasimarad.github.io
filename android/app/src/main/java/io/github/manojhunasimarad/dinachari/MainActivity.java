@@ -46,19 +46,25 @@ import java.nio.charset.StandardCharsets;
  *
  * The page sees two objects:
  *   window.KitchenAndroid   the helpers Dinachari already uses in Kitchen's app (save a file, share, keep awake)
- *   window.DinachariNative  alarms: sync(plan), status(), events(), fix(what), registerBarcode(), test(kind), guide(item), speak(text)
+ *   window.DinachariNative  alarms: sync(plan), status(), events(), fix(what), registerBarcode(), test(kind), guide(item), speak(text);
+ *                           Kitchen's "Cook with me": listen(lang), stopListen(), wave(on), speakAs(text, lang, queue),
+ *                           voices(), cookTimer(json), cancelCookTimers(). What was heard (and a wave) comes back as a
+ *                           "dinachari-voice" event on window.
  */
 public class MainActivity extends Activity {
     static final String HOME = "https://manojhunasimarad.github.io/";
     static final String HOST = "manojhunasimarad.github.io";
     static final int LIGHT_BG = 0xFFEEF1F6, DARK_BG = 0xFF10131F, LIGHT_BAR = 0xFFFBFCFE, DARK_BAR = 0xFF171B2B;
-    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8, ASK_LOCATION = 9, ASK_BG_LOCATION = 10, SCAN_CODE = 4022;
+    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8, ASK_LOCATION = 9, ASK_BG_LOCATION = 10, ASK_MIC = 11, SCAN_CODE = 4022;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private Voice voice;
     private boolean scanAfterPermission;
     private String rideAfterPermission;
+    private Listener listener;
+    private Wave wave;
+    private boolean waveOn;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -151,6 +157,10 @@ public class MainActivity extends Activity {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) openScanner();
             else Toast.makeText(this, "The camera is needed to read the code", Toast.LENGTH_LONG).show();
         }
+        if (requestCode == ASK_MIC) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            try { voiceEvent(new JSONObject().put("type", "permission").put("granted", ok)); } catch (Exception ignored) { }
+        }
         if (requestCode == ASK_LOCATION && rideAfterPermission != null) {
             String dir = rideAfterPermission;
             rideAfterPermission = null;
@@ -161,6 +171,18 @@ public class MainActivity extends Activity {
 
     private void openScanner() {
         startActivity(new Intent(this, ScanActivity.class).putExtra("mode", "register"));
+    }
+
+    /** What the phone heard (or a wave over it), for Kitchen's "Cook with me". */
+    void voiceEvent(JSONObject ev) {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('dinachari-voice',{detail:" + ev.toString() + "}))", null);
+        });
+    }
+
+    private Listener listener() {
+        if (listener == null) listener = new Listener(this, this::voiceEvent);
+        return listener;
     }
 
     /** Something changed on the phone side (a permission, the saved code, alarms that rang): the page re-reads it. */
@@ -556,6 +578,85 @@ public class MainActivity extends Activity {
         public void stopSpeaking() {
             runOnUiThread(() -> { if (voice != null) voice.stop(); });
         }
+
+        /* ---------- Kitchen's "Cook with me" ---------- */
+
+        /** Listen for one command: "en-IN", "kn-IN" or "mix". Returns ok, permission (asked; tap again) or none. */
+        @JavascriptInterface
+        public String listen(String lang) {
+            if (!Listener.available(MainActivity.this)) return "none";
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, ASK_MIC));
+                return "permission";
+            }
+            runOnUiThread(() -> {
+                if (voice != null) voice.stop();
+                listener().start(lang);
+            });
+            return "ok";
+        }
+
+        @JavascriptInterface
+        public void stopListen() {
+            runOnUiThread(() -> { if (listener != null) listener.stop(); });
+        }
+
+        /** A wave over the phone asks it to listen (while the app is open). Returns false without a proximity sensor. */
+        @JavascriptInterface
+        public boolean wave(boolean on) {
+            runOnUiThread(() -> {
+                if (wave == null) wave = new Wave(MainActivity.this, () -> {
+                    try { voiceEvent(new JSONObject().put("type", "wave")); } catch (Exception ignored) { }
+                });
+                waveOn = on;
+                wave.set(on);
+            });
+            return new Wave(MainActivity.this, () -> { }).available();
+        }
+
+        @JavascriptInterface
+        public void speakAs(String text, String lang, boolean queue) {
+            runOnUiThread(() -> {
+                if (voice == null) voice = new Voice(MainActivity.this);
+                voice.sayAs(text, lang, queue);
+            });
+        }
+
+        /** Which voices the phone has: {"en": true, "kn": true|false}. Waits up to 2 s for the voice to start. */
+        @JavascriptInterface
+        public String voices() {
+            runOnUiThread(() -> { if (voice == null) voice = new Voice(MainActivity.this); });
+            for (int k = 0; k < 20; k++) {
+                Voice v = voice;
+                if (v != null && v.ready()) break;
+                try { Thread.sleep(100); } catch (InterruptedException e) { break; }
+            }
+            Voice v = voice;
+            try {
+                return new JSONObject().put("en", true).put("kn", v != null && v.has("kn-IN")).toString();
+            } catch (Exception e) {
+                return "{\"en\":true,\"kn\":false}";
+            }
+        }
+
+        /** A pot's timer, to ring with the app in the background: {"id":"cook:…","at":ms,"title":…,"say":…}. */
+        @JavascriptInterface
+        public void cookTimer(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                if (!o.optString("id").startsWith("cook:") || o.optLong("at") <= System.currentTimeMillis()) return;
+                o.put("kind", "timer");
+                Store.addExtra(MainActivity.this, o);
+                Scheduler.reschedule(MainActivity.this);
+            } catch (Exception ignored) { }
+        }
+
+        /** Back in the app: the page keeps the timers itself again. */
+        @JavascriptInterface
+        public void cancelCookTimers() {
+            Store.removeExtra(MainActivity.this, "cook:");
+            Scheduler.reschedule(MainActivity.this);
+        }
     }
 
     @Override
@@ -576,6 +677,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (wave != null) wave.set(false);
+        if (listener != null) listener.stop();
         web.onPause();
         super.onPause();
     }
@@ -584,12 +687,15 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (wave != null && waveOn) wave.set(true);
         tellPage();
     }
 
     @Override
     protected void onDestroy() {
         if (voice != null) voice.shutdown();
+        if (wave != null) wave.set(false);
+        if (listener != null) listener.destroy();
         if (web != null) {
             web.removeJavascriptInterface("KitchenAndroid");
             web.removeJavascriptInterface("DinachariNative");

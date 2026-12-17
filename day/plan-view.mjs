@@ -6,6 +6,7 @@ import { TRACKS, A2Z_STEPS, A2Z_TOTAL, JOB_WEEKLY, INTENSITY } from './goals.mjs
 import { GRADES } from './revise.mjs';
 import { advice } from './commute.mjs';
 import { BODY } from './care.mjs';
+import { href } from './sources.mjs';
 
 const h = C.esc;
 const { fromMin, fmtDur, fmtDate } = C;
@@ -14,6 +15,7 @@ const btn = (label, act, data = {}, cls = 'btn') => `<button type="button" class
 const block = (kind, title, body, extra = '', id = '') => `<section class="block${kind ? ' b-' + kind : ''}"${id ? ` id="${id}"` : ''}><header class="block-h"><h2>${title}</h2>${extra}</header>${body}</section>`;
 const sheet = (title, body, actions) => `<header class="sheet-h"><h2>${title}</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Close">✕</button></header><div class="sheet-body">${body}</div><footer class="sheet-f">${actions}</footer>`;
 const save = (form, label = 'Save') => `<button class="btn primary" value="save" data-form="${form}">${label}</button>`;
+const go = (label, to, cls = 'btn') => `<a class="${cls}" href="${h(href(to))}" data-app="${h(to)}">${label}</a>`;
 const KIND_ICON = { study: '📘', move: '🏃', care: '🚿', meal: '🍽️', leave: '🎒', ride: '🛵', work: '💼', fresh: '💧', cook: '🍳', clean: '🧹', free: '🎉', review: '📝', read: '📖', order: '🛒' };
 const dur = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
 const dayName = d => C.DAY_NAMES[C.weekday(d)];
@@ -30,7 +32,8 @@ export function planCard(x) {
     const canSkip = !b.fixedTime && ['study', 'move', 'clean', 'read', 'free', 'cook', 'order'].includes(b.kind) && !past;
     const study = b.kind === 'study';
     const act = study && !past && !b.skipped ? (x.native ? btn(now ? 'Start: phone face down' : 'Start', 'focus-start', { id: b.id }, now ? 'btn primary small' : 'btn small')
-      : btn('Done', 'focus-log', { id: b.id }, 'btn small')) : '';
+      : btn('Done', 'focus-log', { id: b.id }, 'btn small'))
+      : (b.id === 'batch' || b.id === 'cook-am') && !past && !b.skipped ? go('🎙 Cook with me', 'kitchen:cookalong', now ? 'btn primary small' : 'btn small') : '';
     const steps = b.steps && b.steps.length ? `<details class="clean-how"><summary>How</summary><ol>${b.steps.map(s => `<li>${h(s)}</li>`).join('')}</ol>${x.native ? btn('Guide me, step by step', 'plan-guide', { id: b.id }, 'btn ghost small') : ''}</details>` : '';
     return `<li class="pb pb-${b.kind}${past ? ' past' : ''}${now ? ' now' : ''}${b.skipped ? ' skipped' : ''}">
       <span class="pb-time">${b.skipped ? '—' : fromMin(b.start)}</span>

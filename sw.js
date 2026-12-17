@@ -4,7 +4,7 @@
 // Zero and LLM From Zero have their own workers under their folders; for their pages theirs win, and
 // this one passes everything of theirs straight to the network.
 // VERSION changes whenever a file below changes (node day/tools/stamp.mjs), so phones get the update.
-const VERSION = 'day-1.0.0-48e32b4a122f';
+const VERSION = 'day-1.0.0-08529dafe902';
 const RUNTIME = 'day-runtime';
 const SHELL = [
   '/', '/manifest.webmanifest',

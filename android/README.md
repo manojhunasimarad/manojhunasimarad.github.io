@@ -54,6 +54,20 @@ only speak when the phone isn't on silent or in a call.
 - **Screen time.** `Usage` reads the phone's own usage records (with usage access): minutes per app, unlocks and
   screen-on time; Dinachari shows reels and video next to study.
 
+## Kitchen: Cook with me
+
+Kitchen From Zero (opened inside this app at `/Kitchen/`) has a hands-free cooking mode. The app gives it what a web
+page can't do on a phone:
+
+- `listen(lang)`: one spoken command through the phone's recogniser (`Listener`): Indian English, Kannada, or both
+  (Android 14+ switches between them). Up to five guesses come back as a `dinachari-voice` event; the page matches
+  them. The microphone permission is asked the first time.
+- `wave(on)`: a hand waved over the earpiece (the proximity sensor, `Wave`) starts listening, so messy hands never
+  touch the screen. Only while the app is open.
+- `speakAs(text, lang, queue)`: English steps with Kannada replies, when the phone has a Kannada voice (`voices()`).
+- `cookTimer(json)` / `cancelCookTimers()`: when you leave the app mid-cook, the page hands its pot timers to the
+  alarm scheduler, so they ring like any cooking timer; back in the app, it takes them back.
+
 ## Build
 
 CI (`.github/workflows/android.yml`) builds on every change under `android/` and publishes from `main`. Locally,

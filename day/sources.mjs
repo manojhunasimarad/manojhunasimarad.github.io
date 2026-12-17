@@ -20,6 +20,7 @@ export const LINKS = {
   'kitchen:today': '/Kitchen/#today', 'kitchen:shop': '/Kitchen/#shop', 'kitchen:recipes': '/Kitchen/#recipes',
   'kitchen:pantry': '/Kitchen/#pantry', 'kitchen:check': '/Kitchen/#check', 'kitchen:me': '/Kitchen/#me', 'kitchen:cook': '/Kitchen/#cook',
   'kitchen:surprise': '/Kitchen/#surprise', 'kitchen:setup': '/Kitchen/#setup', 'kitchen:care': '/Kitchen/#care',
+  'kitchen:cookalong': '/Kitchen/#cookalong',
   'llm:today': '/llm-from-zero/studio.html#today', 'llm:clock': '/llm-from-zero/studio.html#clock',
   'llm:practice': '/llm-from-zero/index.html#/practice/python', 'llm:recall': '/llm-from-zero/index.html#/recall',
   'llm:quiz': '/llm-from-zero/index.html#/quiz', 'llm:etl': '/llm-from-zero/studio.html#etl', 'llm:library': '/llm-from-zero/studio.html#library',
