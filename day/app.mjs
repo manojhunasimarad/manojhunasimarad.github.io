@@ -14,6 +14,8 @@ import * as J from './journey.mjs';
 import { mount as mountJourney } from './journey-view.mjs';
 import * as Focus from './session-view.mjs';
 import * as R from './research.mjs';
+import * as P from './phone.mjs';
+import * as CL from './clean.mjs';
 
 export const VERSION = '1.0.0';
 const KEY = 'day.v1', TIMERS = 'day.timers', FIRED = 'day.fired', UI = 'day.ui', SEEN = 'day.routine.seen';
@@ -22,6 +24,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const read = (k, d) => { try { const v = store.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { store.setItem(k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device: its storage is full or blocked.'); return false; } };
 const android = typeof window.KitchenAndroid === 'object' && window.KitchenAndroid;
+// The Android app (android/): alarms that ring with the app closed. Present only inside that app.
+const native = typeof window.DinachariNative === 'object' && window.DinachariNative;
+export const APK_URL = 'https://github.com/manojhunasimarad/manojhunasimarad.github.io/releases/latest/download/Dinachari.apk';
 const device = /Android/i.test(navigator.userAgent) ? 'your Android phone' : /Windows/i.test(navigator.userAgent) ? 'your Windows laptop' : 'another device';
 
 let S = C.normState(read(KEY, null));
@@ -37,7 +42,7 @@ if (!tabs.includes(ui.tab)) ui.tab = 'today';
 let jLayout = null, jLoading = null, jErr = '', jAnimated = false, jAnimTimer = null, jLastHtml = '';
 
 function save({ sync = true } = {}) { write(KEY, S); if (sync) scheduleSync(); }
-const saveTimers = () => write(TIMERS, timers);
+const saveTimers = () => { const ok = write(TIMERS, timers); setTimeout(() => syncNative(), 50); return ok; };
 const saveUi = () => write(UI, ui);
 const snapshot = () => { undoSnap = JSON.stringify(S); };
 
@@ -116,6 +121,8 @@ async function gather() {
   const facts = C.weekFacts(S, dates, st, dd => ({ auto: autoOf(dd), study: { rounds: studyRounds[dd] || 0, mins: studyMins[dd] || 0 },
     meals: Src.eatenOn(k.state, dd).length, trade: tradeDays.has(dd) }));
   const sync = { ...Sync.signIn(store), meta: Sync.readMeta(store), ...syncState };
+  const cleanRecs = C.all(S, 'cleandone');
+  const clean = { list: CL.jobsOn(today, cleanRecs, st.phone.cleanOff), kitchen: kitchenJobs(today), at: C.isWeekend(today) ? st.phone.cleanWeekendAt : st.phone.cleanAt };
   x = {
     version: VERSION, now, today, minute, st, tab: ui.tab, ui, android: !!android, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
     dayKind: C.dayKind(st.routine, today), fast: st.fastDays.includes(C.weekday(today)),
@@ -133,14 +140,85 @@ async function gather() {
     weights: Src.weights(k.state), timers, sync,
     notif: 'Notification' in window ? Notification.permission : 'unsupported',
     installed: matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true,
-    canInstall: !!installEvt, ...extras
+    canInstall: !!installEvt, ...extras,
+    clean, cleanRecs, native: !!native, apk: APK_URL, isAndroid: /Android/i.test(navigator.userAgent),
+    phone: native ? P.readStatus(safeCall(() => native.status(), '{}')) : null
   };
   return x;
 }
 let gathering = null;
 function refresh() {
-  if (!gathering) gathering = gather().then(() => { gathering = null; render(); maybeRefreshKitchen(); badge(); }).catch(e => { gathering = null; console.error(e); });
+  if (!gathering) gathering = gather().then(() => { gathering = null; render(); maybeRefreshKitchen(); badge(); syncNative(); }).catch(e => { gathering = null; console.error(e); });
   return gathering;
+}
+const safeCall = (fn, d) => { try { const v = fn(); return v == null ? d : v; } catch { return d; } };
+
+/* ================================================================== the Android app's alarms */
+// Inside the Android app, Dinachari hands the phone a plan (day/phone.mjs) whenever it changes; the phone rings
+// it with the app closed. What happened there (woke up at 06:04, went to bed at 22:41) comes back as events.
+let nativeHash = '', nativeAt = 0;
+function phonePlan() {
+  if (!x) return null;
+  const k = x.kitchen, st = x.st;
+  return P.buildPlan({
+    now: Date.now(), today: x.today, st, top3Of: x.top3Of, mealsOn: d => Src.mealsOn(k, d), kitchenUsed: !!k.summary,
+    prep: x.prep, tonight: k.summary && k.summary.tonight, timers, cleanRecs: x.cleanRecs, kitchenJobs,
+    nextStudy: x.j && x.j.next ? x.j.next.title : '', sleepOpen: !!x.sleep.open, reviewed: !!x.review
+  });
+}
+function syncNative(force = false) {
+  if (!native || !x) return;
+  const plan = phonePlan(); if (!plan) return;
+  const json = JSON.stringify(plan), hsh = C.hash(json);
+  if (!force && hsh === nativeHash && Date.now() - nativeAt < 30 * 60000) return;
+  nativeHash = hsh; nativeAt = Date.now();
+  const st = safeCall(() => native.sync(json), '');
+  if (st && x) x.phone = P.readStatus(st);
+}
+function applyNativeEvents() {
+  if (!native) return false;
+  let changed = false;
+  for (const e of P.eventsToLog(safeCall(() => native.events(), '[]'))) {
+    if (e.type === 'wake') {
+      const date = C.ymd(new Date(e.at)), old = C.get(S, 'sleep:' + date);
+      if (old && old.wake) continue;                       // already logged by hand
+      C.wakeUp(S, e.at); changed = true;
+      toast(`Good morning. Wake-up at ${C.clock(e.at)} logged from the alarm.`);
+    } else if (e.type === 'bed') {
+      if (C.get(S, C.OPEN_SLEEP)) continue;
+      C.goToBed(S, e.at); changed = true;
+      toast(`Bedtime ${C.clock(e.at)} logged when the phone went on charge.`);
+    } else if (e.type === 'missed') toast(`The wake-up alarm at ${C.clock(e.at)} rang for 15 minutes with no answer.`);
+  }
+  if (changed) save();
+  return changed;
+}
+window.dinachariNativeChanged = () => { applyNativeEvents(); refresh(); };
+// Back on the phone: close a sheet or the focus session before leaving the page.
+window.dinachariBack = () => {
+  if (dlg().open) { closeSheet(); return true; }
+  const ex = document.querySelector('#focus [data-s="quit"]');
+  if (document.body.classList.contains('in-focus') && ex) { ex.click(); return true; }
+  return false;
+};
+
+/* ================================================================== Kitchen's cleaning jobs */
+// Kitchen From Zero keeps the kitchen's own jobs (src/care.js, the same file Kitchen runs); Dinachari shows the
+// bigger ones that are due next to the rooms' jobs, once Clean & water has been opened in Kitchen.
+let kcare = null, kcareTried = false;
+function loadKitchenCare() {
+  if (kcare || kcareTried) return;
+  kcareTried = true;
+  import('/Kitchen/src/care.js').then(() => { kcare = globalThis.KitchenCare || null; if (kcare) refresh(); }).catch(() => {});
+}
+function kitchenJobs(date) {
+  const care = Src.kitchenCare(store);
+  if (!care) return [];
+  if (!kcare) { loadKitchenCare(); return []; }
+  try {
+    return kcare.dueOn(care, date, null).filter(j => j.task.every > 1).slice(0, 3)
+      .map(j => ({ id: j.task.id, t: j.task.t, s: j.task.s || '', how: j.task.how, late: j.late }));
+  } catch { return []; }
 }
 
 /* ================================================================== drawing */
@@ -296,6 +374,7 @@ function startTimer(opt) {
 function stopTimer(id) { timers = timers.filter(t => t.id !== id); saveTimers(); keepAwake(); render(); badge(); }
 function ringTimer(t) {
   t.rang = Date.now(); t.rings = 1; saveTimers();
+  if (native) { render(); badge(); return; }   // the phone rings it, with its voice
   chime(5); buzz([500, 200, 500, 200, 500]);
   notify({ title: `${t.label} is done`, body: `Your ${C.fmtDur(t.secs / 60)} timer has finished.`, act: 'timer', tag: 'timer-' + t.id, force: true });
   render(); badge();
@@ -309,7 +388,7 @@ async function keepAwake() {
   } else if (!want && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 function checkReminders(now = Date.now()) {
-  if (!x) return;
+  if (!x || native) return;     // in the Android app the phone rings them, even when Dinachari is closed
   const fired = read(FIRED, {});
   const list = C.remindersFor({ date: x.today, settings: x.st, items: x.items, prep: x.prep, openSleep: x.sleep.open, reviewed: !!x.review });
   for (const r of C.dueNow(list, fired, now)) { fired[r.key] = now; notify(r); if (r.act !== 'cook') chime(2); }
@@ -326,7 +405,7 @@ function tick() {
     const el = document.querySelector(`[data-left="${CSS.escape(t.id)}"]`), done = C.timerDone(t, now);
     if (el) el.textContent = done ? 'Done' : C.fmtLeft(t.up ? C.elapsed(t, now) : C.timerLeft(t, now));
     if (done && !t.rang) ringTimer(t);
-    else if (done && t.rang && t.rings < 6 && now - t.rang > t.rings * 15000) { t.rings++; saveTimers(); chime(3); buzz([300, 150, 300]); }
+    else if (done && t.rang && !native && t.rings < 6 && now - t.rang > t.rings * 15000) { t.rings++; saveTimers(); chime(3); buzz([300, 150, 300]); }
   }
   const lt = x && x.llm.timer, lel = document.querySelector('[data-llm-left]');
   if (lt && lel) { const left = Math.max(0, (lt.phase === 'work' ? lt.work : lt.rest) - Math.floor((now - lt.start) / 1000)); lel.textContent = C.fmtLeft(left); }
@@ -413,7 +492,7 @@ async function signOut() {
 
 /* ================================================================== files */
 function download(name, text, type = 'application/json') {
-  if (android && android.saveFile && type === 'application/json') { const p = android.saveFile(name, text); toast(p ? 'Saved to ' + p : 'Could not save the file.'); return; }
+  if (android && android.saveFile && (type === 'application/json' || native)) { const p = android.saveFile(name, text); toast(p ? 'Saved to ' + p : 'Could not save the file.'); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
   document.body.append(a); a.click();
@@ -540,6 +619,16 @@ const pageForms = {
     const st = C.settingsOf(S);
     C.patch(S, 'settings', { ...st, remind: { bedtime: !!fd.get('bedtime'), review: !!fd.get('review'), prep: !!fd.get('prep'), morning: !!fd.get('morning') }, keepAwake: !!fd.get('keepAwake') });
     save(); toast('Reminders saved.'); refresh();
+  },
+  phone(fd) {
+    const st = C.settingsOf(S), old = st.phone;
+    const off = Object.fromEntries(CL.HOME_JOBS.filter(j => !fd.getAll('cleanJob').includes(j.id)).map(j => [j.id, true]));
+    const phone = C.normPhone({ ...old, name: fd.get('name'), wakeTask: fd.get('wakeTask'), snooze: num(fd.get('snooze')),
+      check: !!fd.get('check'), voice: !!fd.get('voice'), bedCharge: !!fd.get('bedCharge'), leave: !!fd.get('leave'),
+      clean: !!fd.get('clean'), cleanAt: fd.get('cleanAt'), cleanWeekendAt: fd.get('cleanWeekendAt'), mealPrep: !!fd.get('mealPrep'),
+      mealPrepAt: fd.get('mealPrepAt'), cleanOff: off });
+    C.patch(S, 'settings', { ...st, phone }); save();
+    toast(native ? 'Saved. The phone has the new alarms.' : 'Saved. The Android app picks these up when you open it.'); refresh();
   },
   look(fd) {
     ui.theme = fd.get('theme') || 'auto'; saveUi(); applyTheme();
@@ -682,8 +771,40 @@ const handlers = {
     const todo = CONCEPTS.filter(k => !x.dlearn.has(k.id)), pool = todo.length ? todo : CONCEPTS;
     openConcept(pool[Math.floor(Math.random() * pool.length)].id);
   },
-  'dial-tip'() {}
+  'dial-tip'() {},
+  // the Android app
+  'phone-fix'(el) { if (native) safeCall(() => native.fix(el.dataset.what || 'app')); },
+  'phone-scan'() { if (native) safeCall(() => native.registerBarcode()); },
+  'phone-forget'() { if (native) { safeCall(() => native.forgetBarcode()); toast('Code forgotten: the wake-up uses sums until you save another.'); refresh(); } },
+  'phone-test'(el) {
+    if (!native) return;
+    syncNative(true);
+    const at = safeCall(() => native.test(el.dataset.kind || 'note'), '');
+    toast(at ? `It rings at ${at}. Lock the phone now to see it as it will be.` : 'Could not set the test.');
+  },
+  'clean-guide'(el) {
+    const words = cleanGuide(el.dataset.id);
+    if (!words) return;
+    if (native) { safeCall(() => native.guide(JSON.stringify(words))); return; }
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(words.title + '. ' + words.steps.map((st, i) => `Step ${i + 1}. ${st}`).join(' '));
+      u.lang = 'en-IN'; u.rate = 0.95; speechSynthesis.speak(u);
+      toast('Reading the steps aloud.', { act: 'clean-quiet', label: 'Stop' });
+    } else toast('This browser can’t read aloud.');
+  },
+  'clean-quiet'() { try { speechSynthesis.cancel(); } catch {} }
 };
+/** One job (or all of today's) as {title, say, steps} for the phone's step-by-step screen or the browser's voice. */
+function cleanGuide(id) {
+  if (!x) return null;
+  const left = x.clean.list.filter(j => !j.done), one = left.find(j => j.job.id === id) || x.clean.list.find(j => j.job.id === id);
+  if (one) return { id: 'clean:' + one.job.id, kind: 'clean', title: one.job.t, say: `About ${one.job.mins} minutes.`, steps: one.job.steps };
+  const k = x.clean.kitchen.find(j => j.id === id);
+  if (k) return { id: 'kclean:' + k.id, kind: 'clean', title: k.t, say: '', steps: [k.how] };
+  const w = CL.cleanWords(x.clean.list, x.clean.kitchen);
+  return w ? { id: 'clean:today', kind: 'clean', title: 'Cleaning today', say: w.say, steps: w.steps } : null;
+}
 function showTip(el) { const tip = $('#dial-tip'); if (tip) { tip.textContent = el.dataset.tip; tip.classList.add('show'); clearTimeout(showTip.t); showTip.t = setTimeout(() => tip.classList.remove('show'), 3500); } }
 
 document.addEventListener('click', e => {
@@ -716,6 +837,14 @@ document.addEventListener('change', e => {
   } else if (t.matches('input[data-act="top3"]')) {
     const items = x.top3.map((it, i) => i === +t.dataset.i ? { ...it, done: t.checked } : it);
     C.put(S, { id: 'top3:' + x.today, k: 'top3', d: x.today, items }); save(); buzz(15); refresh();
+  } else if (t.matches('input[data-act="clean"]') && CL.JOB[t.dataset.j]) {
+    const id = `cleandone:${x.today}:${t.dataset.j}`;
+    if (t.checked) C.put(S, { id, k: 'cleandone', d: x.today, j: t.dataset.j }); else C.remove(S, id);
+    save(); buzz(15); if (t.checked) toast('Done. That’s today’s cleaning off your mind.'); refresh();
+  } else if (t.matches('input[data-act="kclean"]')) {
+    const ok = Src.markCareDone(store, t.dataset.id, x.today, t.checked);
+    if (!ok) { t.checked = !t.checked; toast('Open Kitchen once so this can be ticked.'); return; }
+    buzz(15); toast(t.checked ? 'Ticked in Kitchen too.' : 'Unticked.'); refresh();
   } else if (t.matches('input[data-act="restore"]') && t.files && t.files[0]) { startRestore(t.files[0]); t.value = ''; }
 });
 document.addEventListener('toggle', e => {   // toggle does not bubble: listen while it travels down
@@ -768,7 +897,7 @@ window.addEventListener('storage', e => {
   else if (e.key && /^(kfz\.(summary|state)|lfz-|dojo\.|dalal-dojo)/.test(e.key)) { clearTimeout(window.__dayStorageT); window.__dayStorageT = setTimeout(refresh, 400); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { keepAwake(); refresh(); checkReminders(); }
+  if (document.visibilityState === 'visible') { applyNativeEvents(); keepAwake(); refresh(); checkReminders(); }
   else if (syncTimer) runSync();
 });
 window.addEventListener('online', () => scheduleSync(2000));
@@ -797,7 +926,8 @@ if ('serviceWorker' in navigator) {
   applyTheme();
   const q = new URLSearchParams(location.search), h0 = tabOf(location.hash.slice(1));
   if (tabs.includes(h0)) ui.tab = h0;
-  await gather(); render();
+  applyNativeEvents();
+  await gather(); render(); syncNative(true);
   // The first entry must describe the tab on screen (the last-used tab can open without a hash), so Back to it
   // shows the same tab. This is the one place a replace is right: it canonicalises, it is not a navigation.
   if ((h0 || 'today') !== ui.tab) history.replaceState({ tab: ui.tab }, '', ui.tab === 'today' ? location.pathname + location.search : '#' + ui.tab);

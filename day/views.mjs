@@ -7,6 +7,7 @@ import { MODES, STEP_NAMES, textFor } from './learn.mjs';
 import { CONCEPTS, BY_ID, STEPS } from './learn-index.mjs';
 import { href, LINKS } from './sources.mjs';
 import { dial, sleepChart, dayBars, spark, meter } from './dial.mjs';
+import { HOME_JOBS as CLJOBS } from './clean.mjs';
 
 const h = C.esc;
 const { fromMin, fmtDur, fromNow, fmtDate, relDay, rupees } = C;
@@ -77,7 +78,7 @@ export function today(x) {
   const alerts = conflictAlert(x) + firstRun(x);
   return `<h1 class="sr-only">Today</h1><div class="today">
     <div class="today-main">${hero(x)}${timeline(x)}</div>
-    <div class="today-side">${alerts}${JV.todayCard(x)}${top3Block(x)}${kitchenBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
+    <div class="today-side">${alerts}${JV.todayCard(x)}${top3Block(x)}${kitchenBlock(x)}${cleanBlock(x)}${habitsBlock(x)}${studyBlock(x)}${tradeBlock(x)}${reviewBlock(x)}</div>
   </div>`;
 }
 
@@ -154,7 +155,9 @@ function firstRun(x) {
   if (x.hasSettings || x.ui.introDone) return '';
   const steps = [
     [`Your routine: up at ${x.st.routine.wake}, lights out at ${x.st.routine.sleep}${x.routineFrom ? ', taken from LLM From Zero’s study clock' : ''}.`, btn('Check it', 'tab', { tab: 'settings', focus: 'routine' }, 'btn small')],
-    ['Allow notifications for bedtime, prep and timers.', x.notif === 'granted' ? '<span class="tag good">On</span>' : btn('Allow', 'notif', {}, 'btn small')],
+    x.native ? [x.phone && x.phone.allOk ? 'Phone alarms are ready: they ring with the app closed.' : 'Let the phone ring alarms with the app closed.', x.phone && x.phone.allOk ? '<span class="tag good">Ready</span>' : btn('Set up', 'tab', { tab: 'settings', focus: 'phone' }, 'btn small')]
+      : ['Allow notifications for bedtime, prep and timers.', x.notif === 'granted' ? '<span class="tag good">On</span>' : btn('Allow', 'notif', {}, 'btn small')],
+    ...(!x.native && x.isAndroid ? [['Get the Android app: alarms that ring with the phone locked, speak, and make you get up.', `<a class="btn small" href="${h(x.apk)}">Get it</a>`]] : []),
     [x.installed ? 'Installed as an app.' : 'Install Dinachari so it opens like an app.', x.installed ? '<span class="tag good">Done</span>' : x.canInstall ? btn('Install', 'install', {}, 'btn small') : btn('How', 'tab', { tab: 'settings', focus: 'install' }, 'btn small')],
     [x.sync.token ? 'Signed in to GitHub through LLM From Zero: sync is on.' : 'Sync your phone and laptop with the GitHub sign-in LLM From Zero uses.', x.sync.token ? '<span class="tag good">On</span>' : btn('Set up', 'tab', { tab: 'settings', focus: 'sync' }, 'btn small')]
   ];
@@ -204,6 +207,19 @@ function buyChips(k) {
   const shown = items.slice(0, 8), more = items.length - shown.length;
   return `<h3 class="sub-h">To buy</h3><p class="buy">${shown.map(i => `<span class="chip">${h(i)}</span>`).join('')}${more > 0 ? `<span class="chip muted">${more} more</span>` : ''}</p>
     <div class="row-actions">${btn('Share the list', 'share-shop', {}, 'btn small')}${go('Shopping', 'kitchen:shop', 'btn ghost small')}</div>`;
+}
+
+function cleanBlock(x) {
+  const c = x.clean, list = c.list, kit = c.kitchen;
+  if (!list.length && !kit.length) return '';
+  const left = list.filter(j => !j.done).length + kit.length, mins = list.filter(j => !j.done).reduce((n, j) => n + j.job.mins, 0) + kit.length * 5;
+  const row = j => `<li class="clean-row${j.done ? ' done' : ''}"><label><input type="checkbox" data-act="clean" data-j="${h(j.job.id)}"${j.done ? ' checked' : ''}><span><b>${h(j.job.t)}</b><span class="small">About ${j.job.mins} min · ${h(j.job.area)}</span></span></label>
+    <details class="clean-how"><summary>How</summary><ol>${j.job.steps.map(st => `<li>${h(st)}</li>`).join('')}</ol>${btn(x.native ? 'Guide me, step by step' : 'Read it aloud', 'clean-guide', { id: j.job.id }, 'btn ghost small')}</details></li>`;
+  const krow = k => `<li class="clean-row"><label><input type="checkbox" data-act="kclean" data-id="${h(k.id)}"><span><b>${h(k.t)}</b><span class="small">Kitchen${k.late > 0 ? ` · <span class="tag warn">${k.late} day${k.late === 1 ? '' : 's'} late</span>` : ''}</span></span></label>
+    <details class="clean-how"><summary>How</summary><p>${h(k.how)}</p></details></li>`;
+  return block('', 'Clean today', `<ul class="prep clean">${list.map(row).join('')}${kit.map(krow).join('')}</ul>
+    <p class="foot"><span>${left ? `${x.native ? 'The phone reminds you' : 'Reminder'} at ${h(c.at)}, about ${mins} min.` : 'All done for today.'}</span>${go('Kitchen’s jobs', 'kitchen:care', 'linkish')}</p>`,
+    `<span class="count">${list.filter(j => j.done).length} of ${list.length + kit.length}</span>`);
 }
 
 function habitsBlock(x) {
@@ -388,8 +404,9 @@ export function settings(x) {
   const rm = st.remind, tog = (name, label, on) => `<label class="toggle"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> ${label}</label>`;
   const reminders = `<form class="form" data-form="remind">${tog('bedtime', `Wind down and bedtime (${fromMin(C.bedMinute(r) - st.windDown)}, ${r.sleep})`, rm.bedtime)}${tog('review', `Evening review (${fromMin(C.reviewMinute(st))})`, rm.review)}${tog('prep', 'Kitchen prep: soaking, sprouting, marinating', rm.prep)}${tog('morning', 'Morning: log your wake-up', rm.morning)}${tog('keepAwake', 'Keep the screen on while a cooking timer runs', st.keepAwake)}
     <p class="status-line">Notifications: <b>${h({ granted: 'allowed', denied: 'blocked in the browser’s site settings', default: 'not asked yet', unsupported: 'not supported here' }[x.notif] || x.notif)}</b> ${x.notif === 'default' ? btn('Allow notifications', 'notif', {}, 'btn small') : ''}${x.notif === 'granted' ? btn('Send a test', 'notif-test', {}, 'btn ghost small') : ''}</p>
-    <p class="hint">Reminders and timers ring while Dinachari is open, in front or in the background. A phone closes background apps to save battery, so for alarms that must ring with the app closed, add the routine to your calendar: it has a reminder at each time.</p>
+    <p class="hint">${x.native ? 'In the Android app the phone rings these, even with Dinachari closed. Wake-up, lights out and cooking timers ring; the others chime and speak once.' : 'Reminders and timers ring while Dinachari is open, in front or in the background. A phone closes background apps to save battery: for alarms that ring with the phone locked, use the Android app (Phone alarms, above), or add the routine to your calendar.'}</p>
     <div class="row-actions"><button class="btn primary" type="submit">Save reminders</button>${btn('Add the routine to my calendar (.ics)', 'ics', {}, 'btn ghost small')}</div></form>`;
+  const phone = phoneBlock(x);
   const install = `<div id="install">${x.installed ? '<p><span class="tag good">Installed</span> Dinachari opens as its own app.</p>' : x.canInstall ? `<p>Put Dinachari on your home screen or Start menu, with its own window.</p><div class="row-actions">${btn('Install Dinachari', 'install', {}, 'btn primary')}</div>` :
     '<p><b>Android, in Chrome:</b> menu (⋮), then <i>Add to home screen</i> or <i>Install app</i>.</p><p><b>Windows, in Edge or Chrome:</b> the install icon at the right end of the address bar, or menu, then <i>Apps</i>, then <i>Install this site as an app</i>.</p>'}
     <p class="hint">Long-press the icon (Android) or right-click it on the taskbar (Windows) for shortcuts: I’m awake, Going to sleep, New timer, Review today.</p></div>`;
@@ -408,10 +425,55 @@ export function settings(x) {
     <fieldset><legend>Open Kitchen, LLM From Zero and Dalal Dojo</legend><span class="seg">${[['auto', 'Automatic'], ['same', 'In this window'], ['new', 'In a new window']].map(([v, n]) => `<label><input type="radio" name="openApps" value="${v}"${st.openApps === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</span><span class="hint">Automatic: a new window on a laptop, so Dinachari’s timers keep running; the same window on a phone, where Back returns here.</span></fieldset>
     <div class="row-actions"><button class="btn primary" type="submit">Save</button></div></form>`;
   return `<div class="page settings"><h1 class="page-h">Settings</h1>
-    ${block('sleep', 'Routine', routine)}${block('', 'Habits', habits)}${block('', 'Reminders and alarms', reminders)}${block('', 'Install', install)}${block('', 'Sync', sync)}
+    ${block('sleep', 'Routine', routine)}${block('', 'Habits', habits)}${block('', 'Phone alarms', phone, x.native ? '<span class="tag good">Android app</span>' : '', 'phone')}${block('', x.native ? 'Which reminders' : 'Reminders and alarms', reminders)}${block('', 'Install', install)}${block('', 'Sync', sync)}
     ${block('', 'Your data', data)}${block('', 'Offline', offline)}${block('', 'Look and apps', look)}
     ${block('', 'About', `<p>Dinachari ${h(x.version)}: one app for the day, on top of Kitchen From Zero, LLM From Zero and Dalal Dojo. Each app keeps working on its own.</p><p class="hint">The day starts at 04:00, so after midnight still counts as the evening before.</p>`)}</div>`;
 }
+/* ================================================================== the Android app */
+function phoneBlock(x) {
+  const p = x.st.phone, r = x.st.routine, tog = (name, label, on, hint = '') => `<label class="toggle"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> ${label}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
+  if (!x.native) {
+    return `<p>A web page can’t ring when the phone is locked: Android stops it to save battery. The <b>Dinachari Android app</b> can. It is this same page, plus:</p>
+      <ul class="bullets"><li>Alarms on time with the app closed and the phone locked, full screen over the lock screen.</li>
+      <li>A wake-up that gets you up: a soft tune that grows, a voice that says the time and what to do, and a task to stop it (scan a barcode in the bathroom, or sums). Five minutes later it checks you are still up.</li>
+      <li>It reads you the day: office or home, when to leave, today’s three, meals and soaking, cleaning, the next study step.</li>
+      <li>Lights out stops when the phone goes on charge. Wake-up and bedtime are logged by themselves.</li>
+      <li>Spoken reminders for leaving, Kitchen prep, cleaning (step by step), tomorrow’s food, the review; cooking timers that say the dish.</li></ul>
+      <div class="row-actions"><a class="btn primary" href="${h(x.apk)}">${x.isAndroid ? 'Download the app' : 'The app (open this on your phone)'}</a></div>
+      <p class="hint">On the phone: open the download, allow installing from your browser if asked, then open Dinachari. Sign in to sync once inside the app, so your data is there too. New versions install over the old one.</p>`;
+  }
+  const s = x.phone || P0;
+  const fixes = s.checks.map(c => `<li>${c.ok ? '<span class="tag good">OK</span>' : '<span class="tag bad">Fix</span>'} ${h(c.name)}${c.ok ? '' : ` <span class="muted small">${h(c.how)}</span> ${btn('Fix', 'phone-fix', { what: c.id }, 'btn small')}`}</li>`).join('');
+  const oem = s.oem ? `<p class="note">On ${h(s.oem)} phones, also turn on <b>Autostart</b> (or “Allow background activity”) for Dinachari, and set its battery use to <b>No restrictions</b>, or the phone may stop alarms. ${btn('Open the app’s settings', 'phone-fix', { what: 'app' }, 'btn small')}</p>` : '';
+  const when = o => o && o.at ? `${h(o.title || o.kind)}, ${new Date(o.at).toDateString() === new Date().toDateString() ? 'today' : C.DAY_NAMES[new Date(o.at).getDay()]} ${C.clock(o.at)}` : 'none';
+  const code = s.barcode ? `<p>Wake-up code saved (<b>${h(s.barcode)}</b>${s.barcodeFormat ? ', ' + h(s.barcodeFormat.replace('_', '-')) : ''}). ${btn('Scan a new one', 'phone-scan', {}, 'btn small')} ${btn('Forget it', 'phone-forget', {}, 'btn ghost small')}</p>`
+    : `<p><b>Save a wake-up code:</b> any barcode that stays in another room, like the toothpaste or soap in the bathroom. Each morning you’ll have to get up and scan it. ${btn('Scan it now', 'phone-scan', {}, 'btn primary small')}</p><p class="hint">Until a code is saved, the wake-up asks for 3 sums.</p>`;
+  const jobs = CLJOBS.map(j => `<label><input type="checkbox" name="cleanJob" value="${h(j.id)}"${p.cleanOff[j.id] ? '' : ' checked'}><span>${h(j.t)}</span></label>`).join('');
+  return `<ul class="offline phone-checks">${fixes}</ul>${oem}
+    <p class="status-line">Next alarm: <b>${when(s.next)}</b>. Next reminder: <b>${when(s.nextGentle)}</b>.</p>
+    ${code}
+    <form class="form" data-form="phone">
+      <div class="fgrid"><label>Your name, for the greeting<input name="name" value="${h(p.name)}" maxlength="40" autocomplete="given-name" placeholder="optional"></label>
+      <label>Snoozes allowed<select name="snooze">${[0, 1, 2].map(n => `<option value="${n}"${p.snooze === n ? ' selected' : ''}>${n === 0 ? 'None' : n === 1 ? 'One, 5 minutes' : 'Two, 5 minutes each'}</option>`).join('')}</select></label></div>
+      <fieldset><legend>To stop the wake-up (${h(r.wake)})</legend><span class="seg">${[['barcode', 'Scan the code'], ['math', '3 sums'], ['alternate', 'Code and sums, alternate days']].map(([v, n]) => `<label><input type="radio" name="wakeTask" value="${v}"${p.wakeTask === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</span>
+        <span class="hint">Getting up to scan works best: you have to walk, see light and you’re at the sink. If the code won’t scan, sums are offered after 45 seconds.</span></fieldset>
+      ${tog('check', 'Wake-up check: 5 minutes later, “Still up?” — no tap in a minute and it rings again', p.check)}
+      ${tog('voice', 'Speak: the time, the task, the morning briefing and reminders', p.voice, 'Reminders speak only when the phone isn’t on silent or in a call; alarms always do.')}
+      ${tog('bedCharge', `Lights out (${h(r.sleep)}) stops when the phone goes on charge`, p.bedCharge, 'Keep the charger away from the bed. “15 more minutes” works twice.')}
+      ${tog('leave', 'Leave for the office: 10 minutes before (office days)', p.leave)}
+      ${tog('mealPrep', 'Food for tomorrow: meals and what to soak tonight', p.mealPrep)}
+      <div class="fgrid"><label>Food for tomorrow at<input type="time" name="mealPrepAt" value="${h(p.mealPrepAt)}"></label></div>
+      ${tog('clean', 'Cleaning: one short job a day, with the steps read out', p.clean)}
+      <div class="fgrid"><label>Weekdays at<input type="time" name="cleanAt" value="${h(p.cleanAt)}"></label><label>Weekends at<input type="time" name="cleanWeekendAt" value="${h(p.cleanWeekendAt)}"></label></div>
+      <fieldset><legend>Cleaning jobs</legend><span class="day-boxes clean-jobs">${jobs}</span><span class="hint">Mon, Tue, Thu: a ten-minute tidy. Wed: bathroom. Fri: floors. Sat: laundry. Sun: dusting, plus one monthly job (fans, windows, mattress, bathroom deep clean) in turn.</span></fieldset>
+      <div class="row-actions"><button class="btn primary" type="submit">Save phone alarms</button></div></form>
+    <h3 class="sub-h">Try it</h3>
+    <p class="hint">Each rings 10 seconds after you tap. Lock the phone to see it as it will be.</p>
+    <div class="row-actions">${btn('Wake-up', 'phone-test', { kind: 'wake' }, 'btn small')}${btn('Lights out', 'phone-test', { kind: 'bed' }, 'btn small')}${btn('Cooking timer', 'phone-test', { kind: 'timer' }, 'btn small')}${btn('Spoken reminder', 'phone-test', { kind: 'note' }, 'btn small')}</div>
+    <p class="hint">App ${h(s.app || '')}. Alarms are kept on the phone, so they ring even if Dinachari isn’t opened for days; open it now and then so the morning briefing stays fresh.</p>`;
+}
+const P0 = { checks: [], allOk: false };
+
 const tokenForm = () => `<form class="inline-form" data-form="token"><label class="grow">GitHub token <input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><label class="toggle"><input type="checkbox" name="work"> Work or shared computer</label><button class="btn" type="submit">Connect</button></form><p class="hint">A fine-grained token with only “Gists: read and write”.</p>`;
 
 /* ================================================================== sheets */

@@ -797,3 +797,21 @@ body.in-focus { overflow: hidden; }
 .r-matrix td { min-width: 140px; }
 .r-flare code { padding: 1px 6px; border-radius: 6px; background: var(--sunk); font-family: ui-monospace, Consolas, monospace; }
 .r-flare-steps { display: grid; gap: 6px; padding-left: 20px; }
+
+/* Clean today, and the Android app's settings */
+.clean-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px; padding: 8px 0; border-top: 1px solid var(--line); }
+.clean-row:first-child { border-top: 0; }
+.clean-row label { display: flex; gap: 10px; align-items: flex-start; flex: 1 1 70%; cursor: pointer; }
+.clean-row label > span { display: grid; gap: 2px; }
+.clean-row b { font-weight: 700; line-height: 1.35; }
+.clean-row .small { color: var(--ink-3); }
+.clean-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--good); }
+.clean-row.done b { text-decoration: line-through; color: var(--ink-3); }
+.clean-how { flex: 1 1 100%; margin-left: 32px; }
+.clean-how summary { cursor: pointer; color: var(--ink-3); font-size: .9em; }
+.clean-how ol { margin: 6px 0 8px; padding-left: 1.2em; display: grid; gap: 4px; }
+.clean-how p { margin: 6px 0; }
+.bullets { margin: 6px 0 12px; padding-left: 1.2em; display: grid; gap: 6px; }
+.phone-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.clean-jobs { flex-wrap: wrap; }
+.clean-jobs label span { white-space: normal; }

@@ -127,8 +127,25 @@ export const DEFAULT_SETTINGS = Object.freeze({
   remind: { bedtime: true, review: true, prep: true, morning: true },
   keepAwake: true,                    // keep the screen on while a cooking timer runs
   openApps: 'auto',                   // 'same' window, 'new' window, or auto (new on a laptop)
-  habits: null                        // null: the default list
+  habits: null,                       // null: the default list
+  phone: null                         // the Android app's alarms (DEFAULT_PHONE); null: the defaults
 });
+/* The Android app (android/): what rings on the phone and how. Wake task: the barcode saved on the phone (sums
+   until one is saved), sums, or the two on alternate days. */
+export const DEFAULT_PHONE = Object.freeze({
+  name: '', wakeTask: 'barcode', snooze: 1, check: true, voice: true, bedCharge: true,
+  leave: true, clean: true, cleanAt: '19:30', cleanWeekendAt: '10:00', mealPrep: true, mealPrepAt: '20:30', cleanOff: {}
+});
+export function normPhone(p) {
+  const d = { ...DEFAULT_PHONE, ...(p && typeof p === 'object' ? p : {}) };
+  d.name = String(d.name || '').trim().slice(0, 40);
+  if (!['barcode', 'math', 'alternate'].includes(d.wakeTask)) d.wakeTask = 'barcode';
+  d.snooze = Math.max(0, Math.min(2, Math.round(+d.snooze || 0)));
+  for (const k of ['check', 'voice', 'bedCharge', 'leave', 'clean', 'mealPrep']) d[k] = d[k] !== false;
+  for (const k of ['cleanAt', 'cleanWeekendAt', 'mealPrepAt']) if (!Number.isFinite(toMin(d[k]))) d[k] = DEFAULT_PHONE[k];
+  d.cleanOff = Object.fromEntries(Object.entries(d.cleanOff && typeof d.cleanOff === 'object' ? d.cleanOff : {}).filter(([, v]) => v === true));
+  return d;
+}
 export function normSettings(s) {
   const d = { ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) };
   d.routine = normRoutine(d.routine);
@@ -139,6 +156,7 @@ export function normSettings(s) {
   if (!Number.isFinite(toMin(d.reviewAt))) d.reviewAt = '';
   if (!Number.isFinite(toMin(d.tradeAt))) d.tradeAt = '';
   if (!['auto', 'same', 'new'].includes(d.openApps)) d.openApps = 'auto';
+  d.phone = normPhone(d.phone);
   d.habits = Array.isArray(d.habits) && d.habits.length ? d.habits.filter(h => h && h.id && h.name).map(h => ({ id: String(h.id), name: String(h.name).slice(0, 60), ...(h.auto ? { auto: h.auto } : {}) })) : null;
   return d;
 }

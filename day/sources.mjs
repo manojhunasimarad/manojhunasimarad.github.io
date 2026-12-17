@@ -19,7 +19,7 @@ const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null;
 export const LINKS = {
   'kitchen:today': '/Kitchen/#today', 'kitchen:shop': '/Kitchen/#shop', 'kitchen:recipes': '/Kitchen/#recipes',
   'kitchen:pantry': '/Kitchen/#pantry', 'kitchen:check': '/Kitchen/#check', 'kitchen:me': '/Kitchen/#me', 'kitchen:cook': '/Kitchen/#cook',
-  'kitchen:surprise': '/Kitchen/#surprise', 'kitchen:setup': '/Kitchen/#setup',
+  'kitchen:surprise': '/Kitchen/#surprise', 'kitchen:setup': '/Kitchen/#setup', 'kitchen:care': '/Kitchen/#care',
   'llm:today': '/llm-from-zero/studio.html#today', 'llm:clock': '/llm-from-zero/studio.html#clock',
   'llm:practice': '/llm-from-zero/index.html#/practice/python', 'llm:recall': '/llm-from-zero/index.html#/recall',
   'llm:quiz': '/llm-from-zero/index.html#/quiz', 'llm:etl': '/llm-from-zero/studio.html#etl', 'llm:library': '/llm-from-zero/studio.html#library',
@@ -72,6 +72,22 @@ export function markPrepDone(store, key, on, now = Date.now()) {
   const state = obj(read(store, 'kfz.state', null)) || { v: 2 };
   state.done = obj(state.done) || {};
   if (on) state.done[key] = Math.floor(now / 1000); else delete state.done[key];
+  try { store.setItem('kfz.state', JSON.stringify(state)); return true; } catch { return false; }
+}
+/** Kitchen's Clean & water state (kfz.state.set.care), once it has been opened there; else null. */
+export function kitchenCare(store = globalThis.localStorage) {
+  const state = obj(read(store, 'kfz.state', null)), care = state && obj(state.set) && obj(state.set.care);
+  return care && (care.since || Object.keys(obj(care.done) || {}).length) ? care : null;
+}
+/** Tick or untick one of Kitchen's cleaning jobs for a date, as Kitchen's own "Done" button does. */
+export function markCareDone(store, id, date, on) {
+  if (!/^[a-z][a-z0-9-]{0,30}$/.test(String(id)) || !/^\d{4}-\d\d-\d\d$/.test(String(date))) return false;
+  const state = obj(read(store, 'kfz.state', null));
+  if (!state) return false;
+  const set = state.set = obj(state.set) || {}, care = set.care = obj(set.care) || {};
+  care.done = obj(care.done) || {};
+  if (on) care.done[id] = date; else delete care.done[id];
+  if (!care.since) care.since = date;
   try { store.setItem('kfz.state', JSON.stringify(state)); return true; } catch { return false; }
 }
 export function shoppingText(k) {
