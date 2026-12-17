@@ -29,8 +29,9 @@ final class Plan {
     private Plan() { }
 
     static final class Item {
-        String id = "", kind = "", title = "", say = "", mission = "", date = "";
-        long at;
+        String id = "", kind = "", title = "", say = "", mission = "", date = "", track = "";
+        long at, planned;
+        int mins;
         JSONArray steps;
         int snoozed;
 
@@ -52,7 +53,7 @@ final class Plan {
             JSONObject o = new JSONObject();
             try {
                 o.put("id", id).put("kind", kind).put("title", title).put("say", say).put("mission", mission)
-                    .put("date", date).put("at", at).put("snoozed", snoozed);
+                    .put("date", date).put("at", at).put("snoozed", snoozed).put("planned", planned).put("track", track).put("mins", mins);
                 if (steps != null) o.put("steps", steps);
             } catch (Exception ignored) { }
             return o;
@@ -69,6 +70,10 @@ final class Plan {
             it.at = o.optLong("at", 0L);
             it.steps = o.optJSONArray("steps");
             it.snoozed = o.optInt("snoozed", 0);
+            it.track = o.optString("track", "");
+            it.mins = o.optInt("mins", 0);
+            it.planned = o.optLong("planned", 0L);
+            if (it.planned <= 0) it.planned = it.at;
             if (it.date.isEmpty() && it.at > 0) {
                 Calendar k = Calendar.getInstance();
                 k.setTimeInMillis(it.at);
@@ -143,23 +148,42 @@ final class Plan {
                     it.mission = r.optString("mission", "");
                     it.date = date;
                     it.at = at;
+                    it.planned = at;
                     out.add(it);
                 }
             }
         }
-        addOnce(out, plan.optJSONArray("once"), from, to);
-        addOnce(out, Store.extra(c), from, to);
+        addOnce(c, out, plan.optJSONArray("once"), from, to);
+        addOnce(c, out, Store.extra(c), from, to);
         Collections.sort(out, (a, b) -> a.at != b.at ? Long.compare(a.at, b.at) : Integer.compare(a.priority(), b.priority()));
         return out;
     }
 
-    private static void addOnce(List<Item> out, JSONArray a, long from, long to) {
+    /** One-off moments; a day plan's blocks ("block:date:id") follow the late version applied for that date. */
+    private static void addOnce(Context c, List<Item> out, JSONArray a, long from, long to) {
         if (a == null) return;
+        java.util.Map<String, JSONObject> late = new java.util.HashMap<>();
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             long at = o.optLong("at", 0L);
-            if (at > from && at <= to) out.add(Item.fromJson(o));
+            String id = o.optString("id", "");
+            if (id.startsWith("block:")) {
+                String[] p = id.split(":");
+                if (p.length == 3) {
+                    JSONObject mv = late.get(p[1]);
+                    if (mv == null) { mv = Late.moves(c, p[1]); late.put(p[1], mv); }
+                    if (mv.has(p[2])) {
+                        if (mv.isNull(p[2])) continue;
+                        at = mv.optLong(p[2], at);
+                    }
+                }
+            }
+            if (at > from && at <= to) {
+                Item it = Item.fromJson(o);
+                it.at = at;
+                out.add(it);
+            }
         }
     }
 

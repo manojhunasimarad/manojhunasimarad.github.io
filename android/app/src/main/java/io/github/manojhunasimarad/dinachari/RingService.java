@@ -302,6 +302,7 @@ public class RingService extends Service {
             return;
         }
         event("wake", how);
+        String late = Late.wake(this, item.date, item.planned > 0 ? item.planned : item.at, now);
         if (Store.opts(this).optBoolean("check", true)) {
             Plan.Item ck = new Plan.Item();
             ck.id = "check:" + item.date;
@@ -313,7 +314,7 @@ public class RingService extends Service {
             Store.addExtra(this, ck.toJson());
             Scheduler.reschedule(this);
         }
-        briefing = morningText();
+        briefing = (late.isEmpty() ? "" : late + " ") + morningText();
         phase = "briefing";
         goForeground(Notifier.speaking(this, "Good morning", briefing));
         RingActivity.refresh();
@@ -408,9 +409,17 @@ public class RingService extends Service {
     /* ---------------------------------------------------------------- gentle reminders */
     private void gentle() {
         phase = "gentle";
-        Notifier.reminder(this, item);
+        // A study block arms the face-down timer; leaving (for the office, or from it) arms the ride log.
+        if ("study".equals(item.kind) && "focus".equals(item.mission)) FocusService.start(this, item.id, item.track, item.title.replace("Study: ", ""), item.mins > 0 ? item.mins : 45);
+        String rideDir = "leave".equals(item.kind) ? "office" : "ridehome".equals(item.kind) ? "home" : null;
+        boolean autoRide = rideDir != null && Store.opts(this).optBoolean("rideLog", true) && RideService.allowed(this) && RideService.background(this);
+        if (autoRide) RideService.arm(this, rideDir);
+        Notifier.reminder(this, item, rideDir != null && !autoRide && RideService.allowed(this) ? rideDir : null);
+        final Plan.Item first = item;
+        if (RideService.current != null && "ridehome".equals(item.kind)) { h.postDelayed(() -> nextIf(first), 500); return; }
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        boolean sound = am != null && am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && am.getMode() == AudioManager.MODE_NORMAL;
+        boolean riding = RideService.status().contains("\"recording\":true");
+        boolean sound = !riding && am != null && am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && am.getMode() == AudioManager.MODE_NORMAL;
         final Plan.Item mine = item;
         if (!sound || !voiceOn()) {
             if (sound) { melody = new Melody("chime", AudioAttributes.USAGE_ASSISTANT); melody.setVolume(0.6f); melody.play(); }

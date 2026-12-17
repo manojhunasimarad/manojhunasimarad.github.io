@@ -1,6 +1,8 @@
 package io.github.manojhunasimarad.dinachari;
 
 import android.Manifest;
+import android.location.Location;
+import android.location.LocationManager;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ClipData;
@@ -50,12 +52,13 @@ public class MainActivity extends Activity {
     static final String HOME = "https://manojhunasimarad.github.io/";
     static final String HOST = "manojhunasimarad.github.io";
     static final int LIGHT_BG = 0xFFEEF1F6, DARK_BG = 0xFF10131F, LIGHT_BAR = 0xFFFBFCFE, DARK_BAR = 0xFF171B2B;
-    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8;
+    private static final int PICK_FILE = 4021, ASK_NOTIF = 7, ASK_CAMERA = 8, ASK_LOCATION = 9, ASK_BG_LOCATION = 10;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private Voice voice;
     private boolean scanAfterPermission;
+    private String rideAfterPermission;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -142,6 +145,11 @@ public class MainActivity extends Activity {
             scanAfterPermission = false;
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) openScanner();
             else Toast.makeText(this, "The camera is needed to read the code", Toast.LENGTH_LONG).show();
+        }
+        if (requestCode == ASK_LOCATION && rideAfterPermission != null) {
+            String dir = rideAfterPermission;
+            rideAfterPermission = null;
+            if (RideService.allowed(this)) RideService.arm(this, dir);
         }
         tellPage();
     }
@@ -336,6 +344,10 @@ public class MainActivity extends Activity {
                 if (!n.isEmpty()) o.put("next", new JSONObject(n));
                 if (!g.isEmpty()) o.put("nextGentle", new JSONObject(g));
                 o.put("planAt", Store.prefs(MainActivity.this).getLong("planAt", 0L));
+                o.put("location", RideService.allowed(MainActivity.this));
+                o.put("bgLocation", RideService.background(MainActivity.this));
+                o.put("usage", Usage.allowed(MainActivity.this));
+                o.put("v2", true);
             } catch (Exception ignored) { }
             return o.toString();
         }
@@ -368,6 +380,20 @@ public class MainActivity extends Activity {
                         break;
                     case "battery":
                         i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+                        break;
+                    case "usage":
+                        i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                        break;
+                    case "location":
+                        requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, ASK_LOCATION);
+                        return;
+                    case "background":
+                        if (!RideService.allowed(MainActivity.this)) {
+                            requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, ASK_LOCATION);
+                            return;
+                        }
+                        if (Build.VERSION.SDK_INT >= 29) { requestPermissions(new String[] { Manifest.permission.ACCESS_BACKGROUND_LOCATION }, ASK_BG_LOCATION); return; }
+                        i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
                         break;
                     default:
                         i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
@@ -418,6 +444,93 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(MainActivity.this, RingActivity.class).putExtra("mode", "guide").putExtra("item", itemJson);
                 startActivity(i);
             });
+        }
+
+        /* ---------------- the face-down study timer */
+        @JavascriptInterface
+        public void focusStart(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                FocusService.start(MainActivity.this, o.optString("id", "web:" + System.currentTimeMillis()), o.optString("track", ""),
+                    o.optString("title", "Study"), o.optInt("mins", 45));
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void focusStop() {
+            try { startService(new Intent(MainActivity.this, FocusService.class).setAction(FocusService.STOP)); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public String focusStatus() { return FocusService.status(); }
+
+        /* ---------------- screen time */
+        @JavascriptInterface
+        public String usage(String from, String to) {
+            long f, t;
+            try { f = Long.parseLong(from); t = Long.parseLong(to); } catch (Exception e) { return "{}"; }
+            return Usage.json(MainActivity.this, f, t);
+        }
+
+        /* ---------------- the ride log */
+        @JavascriptInterface
+        public void rideStart(String dir) {
+            runOnUiThread(() -> {
+                String d = "home".equals(dir) ? "home" : "office";
+                if (RideService.allowed(MainActivity.this)) RideService.arm(MainActivity.this, d);
+                else { rideAfterPermission = d; requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, ASK_LOCATION); }
+            });
+        }
+
+        @JavascriptInterface
+        public void rideStop() {
+            try { startService(new Intent(MainActivity.this, RideService.class).setAction(RideService.STOP)); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public String rideStatus() { return RideService.status(); }
+
+        @JavascriptInterface
+        public String trips(String since) {
+            long s;
+            try { s = Long.parseLong(since); } catch (Exception e) { s = 0; }
+            return RideService.trips(MainActivity.this, s);
+        }
+
+        @JavascriptInterface
+        public boolean deleteTrip(String id) { return RideService.deleteTrip(MainActivity.this, id); }
+
+        @JavascriptInterface
+        public String places() {
+            JSONObject o = new JSONObject();
+            try {
+                for (String n : new String[] { "home", "office" }) {
+                    double[] p = RideService.place(MainActivity.this, n);
+                    if (p != null) o.put(n, new JSONObject().put("lat", p[0]).put("lon", p[1]));
+                }
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        /** "I'm at home / at the office now": saves this spot, so rides end there. */
+        @JavascriptInterface
+        @SuppressWarnings("MissingPermission")
+        public boolean setPlace(String name) {
+            if (!RideService.allowed(MainActivity.this) || !("home".equals(name) || "office".equals(name))) return false;
+            try {
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                Location best = null;
+                for (String p : new String[] { LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER }) {
+                    Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                if (best == null) return false;
+                Store.prefs(MainActivity.this).edit().remove("place:" + name).apply();
+                RideService.learnPlace(MainActivity.this, name, best.getLatitude(), best.getLongitude());
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface

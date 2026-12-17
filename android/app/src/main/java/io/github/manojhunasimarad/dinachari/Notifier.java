@@ -48,6 +48,22 @@ final class Notifier {
         return PendingIntent.getService(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static PendingIntent focusStop(Context c) {
+        Intent i = new Intent(c, FocusService.class).setAction(FocusService.STOP);
+        return PendingIntent.getService(c, 21, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static PendingIntent rideStop(Context c) {
+        Intent i = new Intent(c, RideService.class).setAction(RideService.STOP);
+        return PendingIntent.getService(c, 22, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** "Log the ride": a tap starts the ride log (allowed from a notification even without background location). */
+    static PendingIntent rideArm(Context c, String dir) {
+        Intent i = new Intent(c, RideService.class).setAction(RideService.ARM).putExtra("dir", dir);
+        return PendingIntent.getForegroundService(c, "home".equals(dir) ? 24 : 23, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     /** The quiet notification a foreground service must show from its first moment. */
     static Notification working(Context c) {
         return new Notification.Builder(c, STATUS)
@@ -90,23 +106,25 @@ final class Notifier {
     }
 
     /** A gentle reminder: heads-up, stays in the shade; a tap opens the steps (cleaning) or the words. */
-    static void reminder(Context c, Plan.Item it) {
+    static void reminder(Context c, Plan.Item it) { reminder(c, it, null); }
+
+    static void reminder(Context c, Plan.Item it, String rideDir) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
         StringBuilder text = new StringBuilder(it.say == null ? "" : it.say);
         JSONArray st = it.steps;
         if (st != null) for (int i = 0; i < st.length() && i < 8; i++) text.append("\n").append(i + 1).append(". ").append(st.optString(i));
         int code = 100 + Math.abs(it.id.hashCode() % 800);
-        Notification n = new Notification.Builder(c, REMINDERS)
+        Notification.Builder b = new Notification.Builder(c, REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle(it.title == null || it.title.isEmpty() ? "Dinachari" : it.title)
             .setContentText(it.say)
             .setStyle(new Notification.BigTextStyle().bigText(text.toString()))
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(ringScreen(c, "guide", it, code))
-            .setAutoCancel(true)
-            .build();
-        try { nm.notify(code, n); } catch (SecurityException ignored) { }
+            .setAutoCancel(true);
+        if (rideDir != null) b.addAction(new Notification.Action.Builder(null, "Log the ride", rideArm(c, rideDir)).build());
+        try { nm.notify(code, b.build()); } catch (SecurityException ignored) { }
     }
 
     /** A plain note, e.g. "Wake-up alarm missed" or a fallback when the alarm screen could not start. */
