@@ -207,6 +207,8 @@ export function planSettings(x) {
     <div class="fgrid"><label>Leave the office at (office days)<input type="time" name="officeLeave" value="${h(p.officeLeave)}"></label>
       <label>Ride home, minutes${x.homeCommuteLearned ? ` (your rides say ${x.homeCommute})` : ''}<input type="number" name="homeCommute" min="10" max="180" value="${p.homeCommute}"></label>
       <label>Weekend wake-up<input type="time" name="weekendWake" value="${h(p.weekendWake)}"></label>
+      <fieldset><legend>Mornings you cook with your friends</legend><span class="day-boxes">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" name="morningCook" value="${d}"${p.morningCook.includes(d) ? ' checked' : ''}><span>${C.DAY_NAMES[d].slice(0, 3)}</span></label>`).join('')}</span>
+        <span class="hint">Not on your fast day. Other mornings keep the long DSA block.</span></fieldset>
       <label>Free time each evening (min)<input type="number" name="free" min="15" max="120" value="${p.free}"></label></div>
     <div class="fgrid"><label>Holidays (dates, comma separated)<input name="holidays" value="${h(p.holidays.join(', '))}" placeholder="2026-12-25, 2027-01-01" spellcheck="false"></label>
       <label class="toggle"><input type="checkbox" name="rideAudio"${p.rideAudio ? ' checked' : ''}> A lecture or podcast on the ride (helmet speaker, never earphones)</label></div>

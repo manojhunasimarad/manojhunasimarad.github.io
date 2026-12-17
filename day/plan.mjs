@@ -17,7 +17,7 @@ const { toMin, fromMin } = C;
 
 export const DEFAULT_PLAN = Object.freeze({ on: true, intensity: 'push', officeLeave: '16:00', homeCommute: 80, weekendWake: '07:00', move: true, moveMins: 20,
   read: true, readMins: 25, free: 45, a2zBase: 0, a2zPerWeek: 20, blockMins: {}, blockOff: {},
-  morningCook: [1, 4],      // mornings you cook with your friend (Mon, Thu)
+  morningCook: [1, 4, 0],   // mornings you cook with your friends: office days and Sunday; work-from-home mornings stay for DSA
   lateEatOut: true,         // home late: study stays, no cooking, eat out
   holidays: ['2026-12-25'], // office holidays: planned like a weekend day
   rideAudio: true });       // a lecture or podcast on the ride (helmet speaker)
@@ -177,7 +177,8 @@ export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], of
       blk('fresh', 'fresh', 'Freshen up', 15, { min: 10, note: 'Water, brush, curtains open.' }),
       pl.move ? blk('move', 'move', 'Move', pl.moveMins + 10, { min: 0, prio: 3, note: moveNote(date, 'off') }) : null,
       blk('bath', 'care', 'Bath', 20, { min: 12, prio: 2, note: BODY.bath }),
-      blk('breakfast', 'meal', 'Breakfast', 25, { min: 15, prio: 2 }),
+      cookAm ? blk('breakfast', 'meal', 'Cook breakfast with your friends', 40, { min: 25, prio: 2, note: 'Slow and together: dosa, parathas, egg bhurji. Make extra for the lunch boxes.' })
+        : blk('breakfast', 'meal', 'Breakfast', 25, { min: 15, prio: 2 }),
       orderB,
       food.batch ? blk('batch', 'cook', 'Batch cook', food.batch.mins, { min: 60, prio: 1, say: food.batch.say, steps: food.batch.steps }) : null,
       study('study-1', tr[0], we3[0] + Math.min(catchUp, 60), { min: 60, max: we3[0] + 60, prio: 1, grow: 2, catchUp: Math.min(catchUp, 60) }),
@@ -210,7 +211,8 @@ export function dayPlan({ date, st, wakeAt = null, homeAt = null, skips = [], of
       pl.move ? blk('move', 'move', 'Move', pl.moveMins + (office ? 0 : 10), { min: 0, prio: 3, note: moveNote(date, kind) }) : null,
       cookAm ? blk('cook-am', 'cook', 'Cook with your friend: breakfast and the lunch box', 30, { min: 25, prio: 1, note: 'Something quick and fresh: eggs, poha, upma or parathas; the lunch box can come from the batch.' }) : null,
       blk('bath', 'care', 'Bath', 20, { min: 12, prio: 2, note: BODY.bath }),
-      blk('breakfast', 'meal', fast ? 'Fast day: pack fruit and water' : cookAm ? (office ? 'Breakfast, then pack the box' : 'Breakfast') : office ? 'Breakfast and pack lunch' : 'Breakfast', fast || cookAm ? 10 : 20, { min: 10, prio: 2 }),
+      blk('breakfast', 'meal', fast ? 'Fast day: pack fruit and water' : cookAm ? (office ? 'Breakfast, then pack the box' : 'Breakfast') : office ? 'Breakfast and pack lunch' : 'Breakfast', fast || cookAm ? 10 : 20,
+        { min: 10, prio: 2, note: fast || cookAm ? undefined : 'No cooking this morning: overnight oats made last night (oats, milk or curd, peanut butter, honey, nuts), or a batch box.' }),
       office ? blk('leave', 'leave', 'Ready to leave', 10, { min: 5, prio: 1, note: BODY.leave }) : null
     ];
     let res = fit(keep(morning), W, mEnd);

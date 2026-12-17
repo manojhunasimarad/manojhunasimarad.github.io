@@ -213,3 +213,15 @@ test('holidays are planned like a weekend day; exercise builds up step by step',
   assert.match(at(dayPlan({ date: '2026-12-23', st: st() }), 'move').note, /outside/);
   assert.ok(!jobsOn('2026-12-22').length, 'no cleaning on the Tuesday fast');
 });
+
+test('cooking with your friends: office mornings and Sunday; work-from-home mornings keep the long DSA block', () => {
+  assert.ok(at(dayPlan({ date: '2026-12-21', st: st() }), 'cook-am'), 'Monday: together');
+  const wed = dayPlan({ date: '2026-12-23', st: st() });
+  assert.ok(!at(wed, 'cook-am'), 'Wednesday: no cooking'); assert.match(at(wed, 'breakfast').note, /overnight oats/);
+  assert.ok(at(wed, 'study-am').mins >= at(dayPlan({ date: '2026-12-21', st: st() }), 'study-am').mins);
+  assert.equal(at(dayPlan({ date: '2026-12-27', st: st() }), 'breakfast').title, 'Cook breakfast with your friends');
+  assert.equal(at(dayPlan({ date: '2026-12-26', st: st() }), 'breakfast').title, 'Breakfast');
+  const every = st({ plan: { morningCook: [0, 1, 2, 3, 4, 5, 6] } });
+  assert.ok(at(dayPlan({ date: '2026-12-23', st: every }), 'cook-am'), 'your own choice is kept');
+  assert.ok(!at(dayPlan({ date: '2026-12-22', st: every }), 'cook-am'), 'never on the fast day');
+});
