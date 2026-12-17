@@ -17,12 +17,12 @@ test('settings: phone defaults and limits', () => {
 });
 
 test('cleaning: one job a day, office days light, monthly jobs one Sunday each', () => {
-  // Tue 15 Dec 2026: bathroom (Wednesday is the batch cook); Mon: tidy; Fri: floors; Sat: laundry; Sun: dust (+ a monthly job)
-  assert.deepEqual(jobsOn('2026-12-15').map(x => x.job.id), ['bathroom']);
+  // Tue 15 Dec 2026: nothing (office and the fast); Mon, Wed, Thu: tidy; Fri: floors; Sat: bathroom and laundry; Sun: dust (+ a monthly job)
+  assert.deepEqual(jobsOn('2026-12-15').map(x => x.job.id), []);
   assert.deepEqual(jobsOn('2026-12-16').map(x => x.job.id), ['tidy']);
   assert.deepEqual(jobsOn('2026-12-14').map(x => x.job.id), ['tidy']);
   assert.deepEqual(jobsOn('2026-12-18').map(x => x.job.id), ['floors']);
-  assert.deepEqual(jobsOn('2026-12-19').map(x => x.job.id), ['laundry']);
+  assert.deepEqual(jobsOn('2026-12-19').map(x => x.job.id), ['bathroom', 'laundry']);
   const sundays = ['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10'].map(d => jobsOn(d).map(x => x.job.id));
   for (const s of sundays) { assert.equal(s[0], 'dust'); assert.equal(s.length, 2); }
   assert.equal(new Set(sundays.map(s => s[1])).size, 4, 'each monthly job gets its own Sunday');
@@ -33,16 +33,16 @@ test('cleaning: one job a day, office days light, monthly jobs one Sunday each',
   assert.equal(jobsOn('2027-01-17', recs).some(x => x.job.id === 'fans'), true);
   assert.deepEqual(lastDone([{ d: '2026-12-01', j: 'a' }, { d: '2026-12-09', j: 'a' }]), { a: '2026-12-09' });
   // turned off in Settings
-  assert.deepEqual(jobsOn('2026-12-15', [], { bathroom: true }), []);
+  assert.deepEqual(jobsOn('2026-12-19', [], { bathroom: true }).map(x => x.job.id), ['laundry']);
   for (const j of HOME_JOBS) assert.ok(j.steps.length >= 3 && j.mins > 0, j.id + ' says how');
 });
 
 test('cleaning words: what is said, and the steps to read out', () => {
-  const w = cleanWords(jobsOn('2026-12-15'), [{ id: 'mixer', t: 'Mixer jars: blade base and lid gasket', how: 'Pull the gasket.' }]);
+  const w = cleanWords(jobsOn('2026-12-19', [], { laundry: true }), [{ id: 'mixer', t: 'Mixer jars: blade base and lid gasket', how: 'Pull the gasket.' }]);
   assert.match(w.say, /about 25 minutes: bathroom and toilet and mixer jars/);
   assert.ok(w.steps.some(s => /never mix a bleach cleaner with an acid/.test(s)), 'the safety step is there');
   assert.equal(w.steps.at(-1), 'Mixer jars: blade base and lid gasket: Pull the gasket.');
-  assert.equal(cleanWords(jobsOn('2026-12-15', [{ d: '2026-12-15', j: 'bathroom' }])), null, 'all done: nothing to say');
+  assert.equal(cleanWords(jobsOn('2026-12-19', [{ d: '2026-12-19', j: 'bathroom' }, { d: '2026-12-19', j: 'laundry' }])), null, 'all done: nothing to say');
   assert.equal(joinAnd(['a', 'b', 'c']), 'a, b and c');
 });
 
@@ -144,4 +144,12 @@ test('link a phone: the laptop’s code carries the sign-in; old or foreign code
   assert.throws(() => S.readLink('https://example.com', now), /not a Dinachari link/);
   assert.throws(() => S.readLink('DINACHARI-LINK:1:%%%', now), /could not be read/);
   assert.throws(() => S.linkCode({ token: '' }), /Sign in/);
+});
+
+test('a weekday holiday wakes at the weekend time and says so', async () => {
+  const { dayPlan } = await import('../plan.mjs');
+  const s = st(), input = { date: '2026-12-25', st: s };
+  const plan = buildPlan({ now: T('2026-12-24T22:00'), today: '2026-12-25', st: s, dayPlans: [{ plan: dayPlan(input) }] });
+  assert.deepEqual(plan.days['2026-12-25'].wake, { time: '07:00' });
+  assert.match(plan.days['2026-12-25'].brief, /^A holiday: no office today\./);
 });

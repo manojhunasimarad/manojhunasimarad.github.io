@@ -20,7 +20,7 @@ export const TRACKS = Object.freeze({
   dsa: { id: 'dsa', name: 'DSA: Striver A2Z', short: 'DSA',
     how: 'One problem at a time. 10 minutes on paper before any code. Stuck at 25 minutes: watch the explanation, close it, then write it yourself.' },
   revise: { id: 'revise', name: 'DSA revision', short: 'DSA revision',
-    how: 'Re-solve the problems that are due, from a blank file, without looking. Rate each one honestly: that decides when it comes back.' },
+    how: 'Re-solve the problems that are due, from a blank file, without looking. Rate each one honestly: that decides when it comes back. Nothing due yet (the first days): re-solve this week’s problems from memory, then start a new one.' },
   job: { id: 'job', name: 'GenAI Data Scientist job', short: 'GenAI job',
     how: 'Today’s step in LLM From Zero, or ML and statistics, SQL or GenAI system design. Use O’Reilly or Udemy with the phone face down.' },
   paper: { id: 'paper', name: 'Federated learning paper', short: 'FL paper',

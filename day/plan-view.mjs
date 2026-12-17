@@ -208,6 +208,8 @@ export function planSettings(x) {
       <label>Ride home, minutes${x.homeCommuteLearned ? ` (your rides say ${x.homeCommute})` : ''}<input type="number" name="homeCommute" min="10" max="180" value="${p.homeCommute}"></label>
       <label>Weekend wake-up<input type="time" name="weekendWake" value="${h(p.weekendWake)}"></label>
       <label>Free time each evening (min)<input type="number" name="free" min="15" max="120" value="${p.free}"></label></div>
+    <div class="fgrid"><label>Holidays (dates, comma separated)<input name="holidays" value="${h(p.holidays.join(', '))}" placeholder="2026-12-25, 2027-01-01" spellcheck="false"></label>
+      <label class="toggle"><input type="checkbox" name="rideAudio"${p.rideAudio ? ' checked' : ''}> A lecture or podcast on the ride (helmet speaker, never earphones)</label></div>
     <div class="fgrid"><label class="toggle"><input type="checkbox" name="move"${p.move ? ' checked' : ''}> Morning workout</label><label>Minutes<input type="number" name="moveMins" min="5" max="60" value="${p.moveMins}"></label>
       <label class="toggle"><input type="checkbox" name="read"${p.read ? ' checked' : ''}> Read a book before bed</label><label>Minutes<input type="number" name="readMins" min="10" max="60" value="${p.readMins}"></label></div>
     <fieldset><legend>Striver A2Z</legend><div class="fgrid"><label>Already solved before Dinachari<input type="number" name="a2zBase" min="0" max="${A2Z_TOTAL}" value="${p.a2zBase}"></label><label>Problems a week<input type="number" name="a2zPerWeek" min="3" max="70" value="${p.a2zPerWeek}"></label></div></fieldset>

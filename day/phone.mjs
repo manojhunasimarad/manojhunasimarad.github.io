@@ -62,13 +62,14 @@ export function buildPlan(input) {
 
   /* ---------- each day's words, for a week */
   for (let i = 0; i < 7; i++) {
-    const d = C.addDays(today, i), next = C.addDays(d, 1), day = {}, kind = C.dayKind(r, d);
+    const d = C.addDays(today, i), next = C.addDays(d, 1), day = {}, dpK = planned[d] && planned[d].plan.kind, kind = dpK && dpK !== 'rest' ? dpK : C.dayKind(r, d);
+    const holiday = normPlan(st.plan).holidays.includes(d);
     const cleanList = jobsOn(d, input.cleanRecs || [], p.cleanOff), kjobs = i < 2 ? kitchenJobs(d) : [];
     const clean = cleanWords(cleanList, kjobs);
 
     // the morning briefing
     const parts = [];
-    parts.push(kind === 'office' ? `Office day: leave by ${fromMin(leaveMinute(r))}.` : kind === 'home' ? `Work from home, from ${r.workStart}.` : 'A day off.');
+    parts.push(holiday ? 'A holiday: no office today.' : kind === 'office' ? `Office day: leave by ${fromMin(leaveMinute(r))}.` : kind === 'home' ? `Work from home, from ${r.workStart}.` : 'A day off.');
     if (st.fastDays.includes(C.weekday(d))) parts.push('Fast day: you eat in the evening.');
     const three = top3Of(d).filter(t => !t.done).map(t => t.t);
     if (three.length) parts.push(`${three.length === 1 ? 'Your one thing' : `Your ${three.length} things`} for today: ${joinAnd(three)}.`);
@@ -121,6 +122,7 @@ export function buildPlan(input) {
       if (dp2.lateHome && dp2.lateHome.length) day.lateHome = dp2.lateHome;
       if (dp2.plan.kind === 'rest') for (const id of ['leave', 'mealprep', 'review', 'trade', 'ridehome']) day[id] = { skip: true };
       if (dp2.plan.sleepIn) { day.wake = { time: fromMin(dp2.plan.wake0) }; day['wake-we'] = { time: fromMin(dp2.plan.wake0) }; }
+      else if (holiday && dp2.plan.wake0 !== toMin(r.wake)) day.wake = { time: fromMin(dp2.plan.wake0) };   // a weekday holiday: the weekend wake-up
     }
     days[d] = day;
   }

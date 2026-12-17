@@ -814,7 +814,8 @@ const pageForms = {
     const plan = PL.normPlan({ ...st.plan, on: !!fd.get('on'), intensity: fd.get('intensity'), chosen: fd.get('intensity') !== (st.plan && st.plan.intensity || 'push') || !!(st.plan && st.plan.chosen),
       officeLeave: fd.get('officeLeave'), homeCommute: num(fd.get('homeCommute')), weekendWake: fd.get('weekendWake'), free: num(fd.get('free')),
       move: !!fd.get('move'), moveMins: num(fd.get('moveMins')), read: !!fd.get('read'), readMins: num(fd.get('readMins')),
-      a2zBase: num(fd.get('a2zBase')), a2zPerWeek: num(fd.get('a2zPerWeek')) });
+      a2zBase: num(fd.get('a2zBase')), a2zPerWeek: num(fd.get('a2zPerWeek')),
+      holidays: String(fd.get('holidays') || '').split(/[\s,]+/).filter(Boolean), rideAudio: !!fd.get('rideAudio') });
     const batch = [0, 1].map(i => fd.has('batchDay' + i) ? { day: num(fd.get('batchDay' + i)), at: fd.get('batchAt' + i) || '', mins: num(fd.get('batchMins' + i)) } : null).filter(Boolean);
     const food = CA.normFood({ batch, orderBig: { day: num(fd.get('bigDay')), at: fd.get('bigAt') }, orderTop: { day: num(fd.get('topDay')), at: fd.get('topAt') } });
     C.patch(S, 'settings', { ...st, plan, food }); save(); toast('Saved. Today is re-planned.'); refresh();

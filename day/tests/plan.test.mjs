@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as C from '../core.mjs';
 import { dayPlan, fit, lateWords, lateVariants, weekLedger, blockReminders, nowNext, normPlan } from '../plan.mjs';
 import { a2z, paperPlan, tracksFor, A2Z_TOTAL } from '../goals.mjs';
-import { foodFor, supplies, routineDue, normFood } from '../care.mjs';
+import { foodFor, supplies, routineDue, normFood, weekMeals, weekOrder, batchMinutes } from '../care.mjs';
+import { jobsOn } from '../clean.mjs';
 import { firstReview, review, due, daysUntil } from '../revise.mjs';
 
 const st = (extra = {}) => C.normSettings(extra);
@@ -31,7 +32,9 @@ test('office day: the morning fits before leaving, the evening between getting h
   assert.equal(at(p, 'study-pm').ideal, 45, 'after the office, a lighter evening'); assert.ok(at(p, 'free').mins >= 45);
   assert.equal(hm(at(dayPlan({ date: '2026-12-17', st: st(), homeCommute: 50 }), 'fresh-pm').start), '16:50', 'a learned ride time is used');
   assert.equal(at(p, 'study-am').track, 'dsa'); assert.equal(at(p, 'study-pm').track, 'job'); assert.equal(at(p, 'study-night').track, 'revise');
-  assert.ok(p.studyTotal >= 150, 'about 2.5 to 3 hours of study'); assert.match(at(p, 'bath').note, /lotion/); assert.match(at(p, 'leave').note, /Sunscreen/);
+  assert.ok(p.studyTotal >= 120 && p.studyTotal <= 160, 'about 2 to 2.5 hours on an office day');
+  assert.equal(at(p, 'fresh-pm').title, 'Tea and rest'); assert.equal(at(p, 'fresh-pm').mins, 30);
+  assert.match(at(p, 'ride-home').note, /helmet speaker/); assert.match(at(p, 'move').note, /squats/); assert.match(at(p, 'bath').note, /lotion/); assert.match(at(p, 'leave').note, /Sunscreen/);
   // live blocks never overlap
   const live = p.blocks.filter(b => b.mins > 0);
   for (let i = 1; i < live.length; i++) assert.ok(live[i].start >= live[i - 1].end, live[i].id + ' starts after ' + live[i - 1].id);
@@ -56,7 +59,8 @@ test('late: the workout goes first, study shrinks last, and what is lost moves t
   // home late: the evening shrinks, free time first
   const h = dayPlan({ date: '2026-12-17', st: st(), homeAt: 18 * 60 + 30 });
   assert.ok(at(h, 'free').mins < at(base, 'free').mins); assert.equal(hm(h.blocks.at(-1).end), '22:30');
-  assert.match(lateWords(base, h, 70, 'home'), /^You’re home 70 minutes late/);
+  assert.equal(lateWords(base, h, 70, 'home'), '', 'only free time shrank: nothing to announce');
+  assert.match(lateWords(base, dayPlan({ date: '2026-12-17', st: st(), homeAt: 20 * 60 }), 160, 'home'), /^You’re home 160 minutes late/);
 });
 
 test('phone: reminders for blocks, and late versions that move or drop them', () => {
@@ -96,7 +100,7 @@ test('skips, a day off, and the weekend catch-up', () => {
 
 test('now and next, and the week’s study owed', () => {
   const p = dayPlan({ date: '2026-12-17', st: st() });
-  const nn = nowNext(p, 17 * 60 + 45);
+  const nn = nowNext(p, 18 * 60 + 5);
   assert.equal(nn.now.id, 'study-pm'); assert.equal(nn.next.id, 'cook');
   const plans = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'].map(d => dayPlan({ date: d, st: st() }));
   const led = weekLedger({ today: '2026-12-17', minute: 12 * 60, plans, done: [{ d: '2026-12-15', track: 'dsa', mins: 50 }, { d: '2026-12-10', track: 'dsa', mins: 500 }] });
@@ -109,8 +113,10 @@ test('now and next, and the week’s study owed', () => {
 });
 
 test('food: batch days, orders, supplies and the weekend jobs', () => {
-  assert.equal(foodFor('2026-12-20').batch.mins, 120); assert.match(foodFor('2026-12-20').batch.say, /Sun to Tue/);
-  assert.match(foodFor('2026-12-16').batch.say, /Wed to Sat/); assert.equal(foodFor('2026-12-16').batch.at, null);
+  assert.equal(foodFor('2026-12-20', {}, [2]).batch.mins, batchMinutes(6, 1)); assert.match(foodFor('2026-12-20', {}, [2]).batch.say, /6 meals for Sun to Wed/);
+  assert.match(foodFor('2026-12-16', {}, [2]).batch.say, /7 meals for Wed to Sat/);
+  assert.equal(foodFor('2026-12-20', { batch: [{ day: 0, at: '10:00', mins: 120 }] }).batch.mins, 120, 'minutes you set win');
+  assert.ok(foodFor('2026-12-20', { people: 6 }, [2]).batch.mins > foodFor('2026-12-20', {}, [2]).batch.mins, 'more people, longer batch'); assert.equal(foodFor('2026-12-16').batch.at, null);
   assert.equal(foodFor('2026-12-19').order.kind, 'big'); assert.equal(foodFor('2026-12-15').order.kind, 'top'); assert.equal(foodFor('2026-12-17').order, null);
   assert.deepEqual(normFood({ orderTop: { off: true } }).orderTop, { off: true });
   const sup = supplies([{ item: 'toothpaste', d: '2026-11-01' }, { item: 'soap', d: '2026-11-01' }, { item: 'soap', d: '2026-11-21' }], '2026-12-17');
@@ -161,4 +167,49 @@ test('questions: the plan asks when your days disagree with it, and an answer ch
   assert.equal(normPlan(C.normSettings(applyAnswer(s, m.options[0].patch)).plan).blockMins['study-am'], 25);
   assert.equal(doubts({ today, st: s, over: 30 })[0].id, 'over');
   assert.deepEqual(doubts({ today, st: s, wakes: wakes.slice(0, 2), misses: misses.slice(0, 2), over: 5 }), [], 'twice is not a pattern');
+});
+
+test('meal mix: veg, egg and non-veg meals spread over the week, and the order in grams', () => {
+  const wm = weekMeals({ mix: { veg: 5, egg: 4, nonveg: 4 } }, [2]);
+  assert.equal(wm.length, 13, '14 meals less Tuesday lunch');
+  assert.ok(!wm.some(m => m.day === 2 && m.meal === 'lunch'));
+  assert.deepEqual(['veg', 'egg', 'nonveg'].map(k => wm.filter(m => m.kind === k).length), [5, 4, 4]);
+  for (let i = 2; i < wm.length; i++) assert.ok(!(wm[i].kind === wm[i - 1].kind && wm[i].kind === wm[i - 2].kind), 'never three of a kind in a row');
+  const few = weekMeals({ mix: { veg: 2, egg: 2, nonveg: 2 } }, [2]);
+  assert.equal(few.filter(m => m.kind === 'out').length, 7, 'meals not in the mix are eaten out');
+  const o = weekOrder({ mix: { veg: 0, egg: 4, nonveg: 4 } }, [2]);
+  assert.equal(o.rows.find(r => r.t === 'Eggs').q, '12'); assert.equal(o.rows.find(r => r.t.startsWith('Chicken')).q, '600 g');
+  assert.equal(weekOrder({ people: 2, mix: { veg: 0, egg: 0, nonveg: 4 } }, [2]).rows.find(r => r.t.startsWith('Chicken')).q, '1.2 kg');
+});
+
+test('mornings you cook, and eating out when home late', () => {
+  const thu = dayPlan({ date: '2026-12-17', st: st() });
+  assert.ok(at(thu, 'cook-am') && at(thu, 'cook-am').mins >= 25, 'Thursday: cook with your friend');
+  assert.ok(!at(dayPlan({ date: '2026-12-22', st: st() }), 'cook-am'), 'not on the fast day');
+  const late90 = dayPlan({ date: '2026-12-17', st: st(), wakeAt: 7 * 60 + 30 });
+  assert.ok(!at(late90, 'cook-am'), 'too late to cook as well');
+  assert.match(lateWords(thu, late90, 90), /no cooking this morning/);
+  const none = dayPlan({ date: '2026-12-17', st: st({ plan: { morningCook: [] } }) });
+  assert.ok(!at(none, 'cook-am'));
+  const mon = dayPlan({ date: '2026-12-21', st: st() }), monLate = dayPlan({ date: '2026-12-21', st: st(), homeAt: 19 * 60 + 10 });
+  assert.ok(at(dayPlan({ date: '2026-12-21', st: st(), homeAt: 18 * 60 + 5 }), 'cook'), 'home 45 minutes late, study still fits: cook as usual');
+  assert.ok(!at(monLate, 'cook') && at(monLate, 'dinner').eatOut, 'home 110 minutes late: eat out, keep the study');
+  assert.ok(monLate.blocks.filter(b => b.kind === 'study').every(b => b.mins >= b.ideal), 'and every study block keeps its full length');
+  assert.ok(monLate.studyTotal > dayPlan({ date: '2026-12-21', st: st({ plan: { lateEatOut: false } }), homeAt: 19 * 60 + 10 }).studyTotal);
+  assert.match(lateWords(mon, monLate, 110, 'home'), /No cooking tonight, so your study stays/);
+  const a15 = dayPlan({ date: '2026-12-21', st: st(), homeAt: 17 * 60 + 35 });
+  assert.ok(at(a15, 'cook'), '15 minutes late still fits: cook as usual');
+  const off = dayPlan({ date: '2026-12-21', st: st({ plan: { lateEatOut: false } }), homeAt: 19 * 60 + 10 });
+  assert.ok(at(off, 'cook'), 'turned off: cook and study less');
+});
+
+test('holidays are planned like a weekend day; exercise builds up step by step', () => {
+  const xmas = dayPlan({ date: '2026-12-25', st: st() });
+  assert.equal(xmas.kind, 'off'); assert.ok(!at(xmas, 'work'), 'no work on Christmas');
+  assert.equal(xmas.blocks.filter(b => b.kind === 'study' && b.mins > 0).length, 2, 'a festival keeps two study blocks');
+  assert.equal(hm(at(xmas, 'fresh').start), '07:00', 'the weekend wake-up');
+  assert.equal(dayPlan({ date: '2026-12-25', st: st({ plan: { holidays: [] } }) }).kind, 'home', 'without the holiday: a work-from-home Friday');
+  assert.match(at(dayPlan({ date: '2026-12-26', st: st() }), 'move').note, /swimming pool/);
+  assert.match(at(dayPlan({ date: '2026-12-23', st: st() }), 'move').note, /outside/);
+  assert.ok(!jobsOn('2026-12-22').length, 'no cleaning on the Tuesday fast');
 });
