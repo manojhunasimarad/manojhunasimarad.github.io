@@ -220,7 +220,7 @@ export function lateWords(base, alt, minutes, where = 'up') {
   const by = Object.fromEntries(alt.blocks.map(b => [b.id, b])), changes = [];
   const since = where === 'up' ? alt.wake : alt.home;
   for (const b of base.blocks) {
-    if (b.fixedTime || b.dropped || b.skipped || b.start < (where === 'up' ? base.wake : base.home)) continue;
+    if (b.fixedTime || b.dropped || b.skipped || b.kind === 'free' || b.start < (where === 'up' ? base.wake : base.home)) continue;   // less free time is not news
     if (where === 'up' && base.home != null && b.start >= base.home) continue;     // the morning only
     const a = by[b.id];
     if (!a || a.dropped || a.mins === 0) changes.push(`no ${b.kind === 'study' ? b.title + ' block' : b.title.toLowerCase()}`);
