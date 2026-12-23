@@ -685,7 +685,7 @@ async function boot() {
       if (!response.ok) throw new Error(`Could not load ${name}.json`);
       return response.json();
     }));
-    course = responses[0];
+    const course = responses[0];
     studio = responses[1];
     graph = responses[2];
     questions = responses[3].questions;
