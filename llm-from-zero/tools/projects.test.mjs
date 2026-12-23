@@ -54,11 +54,12 @@ test('Every goal prunes like the ETL page: knowing the prerequisites leaves only
 });
 
 test('Pages are routed, linked, served, precached and synced', async () => {
-  const [app, index, studio, serve, server, config, sync] = await Promise.all(['app.js', 'index.html', 'studio.html', 'tools/serve.mjs', 'py/server.py', 'config.js', 'cloud-sync.mjs'].map(read));
+  const [app, index, studio, daily, serve, server, config, sync] = await Promise.all(['app.js', 'index.html', 'studio.html', 'daily.mjs', 'tools/serve.mjs', 'py/server.py', 'config.js', 'cloud-sync.mjs'].map(read));
   assert(app.includes('[/^\\/project\\/([\\w-]+)(?:\\?(.*))?$/, projectPage, "projects"]'));
   assert(app.includes('[/^\\/projects$/, projectsHome, "projects"]'));
   assert(index.includes('site-nav.mjs') && (await read('site-nav.mjs')).includes("to: 'p:#/projects'"));   // the shared header links it
-  assert(studio.includes('index.html#/projects'));
+  for (const route of ['index.html#/projects', 'index.html#/etl?goal=whole', 'index.html#/practice/python', 'studio-legacy.html#setup']) assert(daily.includes(route), route);
+  assert(studio.includes('daily.mjs') && studio.includes('./daily.css'));
   for (const f of ['etl-check.mjs', 'theme.js', 'cloud-sync.mjs', 'sync-ui.mjs', 'offline.mjs']) { assert(serve.includes(`'${f}'`), f); assert(server.includes(`"${f}"`), f); }
   assert(config.includes('"content/projects.json"'));
   assert(sync.includes('lfz-proj-${p.id}-v1') && sync.includes('lfz-proj-${p.id}-check-v1'));

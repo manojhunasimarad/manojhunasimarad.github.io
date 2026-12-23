@@ -31,7 +31,7 @@ export function createApp({root=rootDefault,ollamaFetch=fetch}={}) {
       }
       if(!['GET','HEAD'].includes(req.method))return reply(405,{error:'Read-only files'});
       let rel;try{rel=decodeURIComponent(url.pathname).replace(/^\//,'')||'studio.html';}catch{return reply(400,{error:'Invalid path'});}
-      if(rel.includes('\\')||rel.split('/').some(x=>x==='..'||x.startsWith('.'))||!rootFiles.has(rel)&&! /^(content|vendor|icons|py|audio)\//.test(rel))return reply(404,{error:'Not found'});
+      if(rel.includes('\\')||rel.split('/').some(x=>x==='..'||x.startsWith('.'))||!rootFiles.has(rel)&&! /^(content|vendor|icons|py|audio|skills)\//.test(rel))return reply(404,{error:'Not found'});
       // Only deployed Python source is public; never serve py/data, work files or caches.
       if(rel.startsWith('py/')&&!/^py\/(?:[a-z]+\.py|sqlite3\/__init__\.py)$/.test(rel))return reply(404,{error:'Not found'});
       const full=path.resolve(root,rel);if(!full.startsWith(path.resolve(root)+path.sep))return reply(404,{error:'Not found'});

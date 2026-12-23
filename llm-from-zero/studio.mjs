@@ -1,8 +1,6 @@
 import {plain, segments, chunkDocuments, retrieve, ragMessages, mergeProgress} from './studio-core.mjs';
 import {createLearning} from './learning-ui.mjs';
 import {createQuiz} from './quiz-ui.mjs';
-import {autoSync, mountSyncPanel} from './sync-ui.mjs';
-import {localParts} from './cloud-sync.mjs';
 import {mountOffline} from './offline.mjs';
 import {renderClock} from './clock.mjs';
 import {renderGuide} from './etl-guide.mjs';
@@ -60,8 +58,8 @@ $('#rate').onchange=()=>{save('lfz-studio-rate',Number($('#rate').value));if(pla
 $('#voice').onchange=()=>{save('lfz-studio-voice',$('#voice').value);if(playing){halt();speak();}};
 if(player) player.addEventListener('voiceschanged',voices); voices();
 window.addEventListener('pagehide',halt);
-function docFor(x) { return {id:x.id,title:x.title,text:x.text||plain(x.html),url:`studio.html#lesson/${x.id}`}; }
-function corpus() { return [...items.map(docFor), ...(learning?.documents()||[]), ...data.concepts.filter(c=>progress[c.id]?.note).map(c=>({id:'note-'+c.id,title:'Your note: '+c.title,text:progress[c.id].note,url:'studio.html#notebook'})), ...imports]; }
+function docFor(x) { return {id:x.id,title:x.title,text:x.text||plain(x.html),url:`studio-legacy.html#lesson/${x.id}`}; }
+function corpus() { return [...items.map(docFor), ...(learning?.documents()||[]), ...data.concepts.filter(c=>progress[c.id]?.note).map(c=>({id:'note-'+c.id,title:'Your note: '+c.title,text:progress[c.id].note,url:'studio-legacy.html#notebook'})), ...imports]; }
 function routeTo(hash) { location.hash=hash; }
 function bindActions() {
   document.querySelectorAll('[data-listen]').forEach(b=>b.onclick=()=>choose(b.dataset.listen));
@@ -195,7 +193,6 @@ async function start() {
     learning=await createLearning({notice,download,items,listen:choose});
     quiz=await createQuiz({learning,notice});
     window.addEventListener('hashchange',render);render();
-    autoSync(() => localParts(), {notify: notice});
     if('serviceWorker' in navigator && (location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))) {
       const reg=await navigator.serviceWorker.register('sw.js').catch(()=>null);
       if(!reg){$('#offline').textContent='Offline install unavailable on this server';return;}

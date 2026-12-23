@@ -134,12 +134,17 @@ test('a broken gist file is replaced, a wrong token is explained', async () => {
   await assert.rejects(gistClient('github_pat_wrongwrongwrongwrongwrong', gh.fetchImpl).read(id), /refused the token/);
 });
 
-test('every page loads the theme script before its styles', async () => {
-  for (const page of ['studio.html', 'index.html']) {
+test('every page loads its theme and styles before application scripts', async () => {
+  for (const page of ['index.html']) {
     const html = await fs.readFile(new URL(page, root), 'utf8');
     assert.ok(html.indexOf('theme.js') > 0 && html.indexOf('theme.js') < html.indexOf('.css"'), page);
     assert.match(html, /site-nav\.mjs/, page);   // the shared header draws the theme button
   }
+  const studio = await fs.readFile(new URL('studio.html', root), 'utf8');
+  assert.ok(studio.indexOf('daily.css') > 0 && studio.indexOf('daily.css') < studio.indexOf('daily.mjs'));
+  const daily = await fs.readFile(new URL('daily.mjs', root), 'utf8');
+  assert.match(daily, /id="theme-toggle"/);
+  assert.match(daily, /document\.documentElement\.dataset\.theme = theme/);
   assert.match(await fs.readFile(new URL('site-nav.mjs', root), 'utf8'), /data-theme-toggle/);
   const css = await fs.readFile(new URL('site.css', root), 'utf8');
   assert.match(css, /:root\[data-theme="dark"\] \{\s*--bg:/);

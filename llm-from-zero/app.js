@@ -1450,7 +1450,7 @@ async function projectPage(pid, query) {
         <p class="muted small">${n.checkpoint ? "Solve the checkpoint, or every exercise, and this topic counts as known: you tested out of it." : "Solve every exercise and this topic counts as known."}</p>` : `<p class="muted small">No exercise here runs in the browser. Mark it known once you have done the outcome below.</p>`}
       <p><strong>Outcome:</strong> ${esc(n.outcome)}</p>
       <div class="row-flex">${why.has(selected) && reason !== "marked known" ? "" : `<button type="button" class="btn${marked.has(selected) ? "" : " primary"}" id="etl-mark">${marked.has(selected) ? "I still need this" : "I know this, skip it"}</button>`}
-        <a class="btn" href="${spec.base}/check?t=${esc(selected)}">Quick check</a><a class="btn quiet" href="studio.html#topic/${esc(selected)}">Explain it in the learning desk ↗</a><a class="btn quiet" href="${esc(n.source)}" target="_blank" rel="noopener">Reference ↗</a></div>
+        <a class="btn" href="${spec.base}/check?t=${esc(selected)}">Quick check</a><a class="btn quiet" href="studio-legacy.html#topic/${esc(selected)}">Explain it in the learning desk ↗</a><a class="btn quiet" href="${esc(n.source)}" target="_blank" rel="noopener">Reference ↗</a></div>
     </div></section>`;
 
     }
@@ -1471,12 +1471,12 @@ async function projectPage(pid, query) {
       ${marked.size ? `<p><button type="button" class="btn" id="etl-reset">Forget the ${marked.size} topic${marked.size > 1 ? "s" : ""} I marked known</button></p>` : ""}
     </div></section>`;
 
-    // ETL steps: how many of the step guide's boxes you ticked, and a link to the guide (studio.html#etl/sN)
+    // ETL steps: how many of the step guide's boxes you ticked, and a link to the guide (studio-legacy.html#etl/sN)
     const ticks = (lsGet("lfz-etl-guide-v1", {}) || {}).ticks || {};
     const guideCount = n => { const ids = Object.keys(ticks).filter(k => k.startsWith("s" + n + ":") && ticks[k] && ticks[k].on); return ids.length; };
     const stepCards = steps.map(st => `<li><span class="num">${st.n}</span><span class="grow"><strong>${esc(st.title)}</strong><br><span class="muted small">${esc(st.builds)} Done when: ${st.done.map(esc).join("; ")}.</span>`
       + (pid === "etl" ? `<br><span class="small guide-ticks">${guideCount(st.n) ? `✓ ${guideCount(st.n)} box${guideCount(st.n) > 1 ? "es" : ""} ticked in the step guide` : "Nothing ticked in the step guide yet"}</span>` : "") + `</span>`
-      + (pid === "etl" ? `<a class="btn${String(st.n) === goal ? " primary" : ""}" href="studio.html#etl/s${st.n}">Step guide</a>` : "")
+      + (pid === "etl" ? `<a class="btn${String(st.n) === goal ? " primary" : ""}" href="studio-legacy.html#etl/s${st.n}">Step guide</a>` : "")
       + `<a class="btn${pid !== "etl" && String(st.n) === goal ? " primary" : pid === "etl" ? " quiet" : ""}" href="${spec.base}?goal=${st.n}">What it needs</a><a class="btn quiet" href="${esc(note(st))}"${internal(st) ? ">Lesson" : ' target="_blank" rel="noopener">Note ↗'}</a>${codeLink(st)}</li>`).join("");
 
     view.innerHTML = `
@@ -1493,7 +1493,7 @@ async function projectPage(pid, query) {
         <section class="panel"><div class="head"><h2>Study in this order</h2><span class="num">${p.study.size} topics · ${p.hours} h</span></div>
           ${list ? `<ol class="rows etl-order">${list}</ol>` : `<div class="body"><p class="muted">Nothing left for this goal.</p></div>`}</section></div>
       ${skipped}
-      <section class="panel"><div class="head"><h2>The ${({ 10: "ten", 11: "eleven" })[steps.length] || steps.length} steps</h2>${pid === "etl" ? `<a class="small" href="studio.html#etl">Step guide: commands and ticks →</a>` : ""}<a class="small" href="#/learn">Lessons under Learn</a></div><ol class="rows etl-steps">${stepCards}</ol></section>
+      <section class="panel"><div class="head"><h2>The ${({ 10: "ten", 11: "eleven" })[steps.length] || steps.length} steps</h2>${pid === "etl" ? `<a class="small" href="studio-legacy.html#etl">Step guide: commands and ticks →</a>` : ""}<a class="small" href="#/learn">Lessons under Learn</a></div><ol class="rows etl-steps">${stepCards}</ol></section>
       <details class="panel etl-how"><summary>How the plan is worked out</summary><div class="body stack">
         <p>The learning map is a directed acyclic graph: an edge runs from a prerequisite to the topic that needs it. For a goal, the page walks the edges <em>backwards</em> from the goal's topics. Anything the walk does not reach is not needed. The walk stops at a topic you know, because knowing it covers what it needs; those prerequisites are skipped unless another path still needs them. A topic counts as known when you mark it, when you recorded it as demonstrated in the learning desk, or when you solved its checkpoint (or all of its exercises).</p>
         <p>The topics left are sorted topologically (Kahn's algorithm: repeatedly take a topic whose prerequisites are all done), and drawn one row per layer, each topic one row below its deepest prerequisite. The <strong>longest chain</strong> is the prerequisite path with the most study hours, found in one pass over that order: it is the part of the plan that cannot be shortened by reordering.</p>
@@ -1848,7 +1848,7 @@ function devicesPanel(d) {
         <label class="btn" for="sync-file">Add progress from a file</label><input type="file" id="sync-file" accept=".json,application/json" class="visually-hidden">
       </div>
       <p class="muted small" id="sync-msg"></p>
-      <div class="box"><h3>Sync automatically</h3><div id="cloud-sync" class="stack"></div></div>
+      <div class="box"><h3>Automatic account sync disabled</h3><p class="muted small">This build does not send progress to an external account. Use local files or the daily companion’s Copy Sync Link.</p></div>
       <div class="box"><h3>Use it offline</h3><div id="offline-panel" class="stack"></div></div>
       <div class="row-flex">
         <button class="btn" id="qr-show">Show as QR codes</button>
@@ -1868,14 +1868,7 @@ function devicesPanel(d) {
     </div></section>`;
 }
 
-const syncParts = async () => {
-  const cs = await import("./cloud-sync.mjs");
-  return [...await cs.localParts(), cs.practicePart(api)];
-};
-
 function devicesWire() {
-  import("./sync-ui.mjs").then(ui => ui.mountSyncPanel($("#cloud-sync"), syncParts, { notify: toast, practice: true }))
-    .catch(e => { $("#cloud-sync").textContent = "Sync could not load: " + e.message; });
   import("./offline.mjs").then(o => o.mountOffline($("#offline-panel"))).catch(() => {});
   $("#qr-show").addEventListener("click", () => qrShow());
   $("#qr-scan").addEventListener("click", () => qrScan());
@@ -2778,4 +2771,3 @@ focusDraw();
 setInterval(focusTick, 1000);
 if (Focus.s) Focus.load().catch(() => {});
 route();
-import("./sync-ui.mjs").then(ui => ui.autoSync(syncParts, { notify: toast })).catch(() => {});

@@ -99,9 +99,10 @@ test('the helper exchanges codes only for the site, keeps the secret server-side
   } finally { globalThis.fetch = realFetch; }
 });
 
-test('the auth page and module are precached and served', async () => {
+test('the legacy auth page cannot initiate external sign-in', async () => {
   const root = new URL('../', import.meta.url);
-  const [config, serve, server, html] = await Promise.all(['config.js', 'tools/serve.mjs', 'py/server.py', 'auth.html'].map(p => fs.readFile(new URL(p, root), 'utf8')));
-  for (const f of ['auth.mjs', 'auth.html']) { assert(config.includes(`"${f}"`), f); assert(serve.includes(`'${f}'`), f); assert(server.includes(`"${f}"`), f); }
-  assert(html.indexOf('const search = location.search') < html.indexOf('history.replaceState'), 'read the code before clearing the address bar');
+  const html = await fs.readFile(new URL('auth.html', root), 'utf8');
+  assert.match(html, /Account sync is disabled/);
+  assert.match(html, /href="\.\/studio\.html#build"/);
+  assert.doesNotMatch(html, /auth\.mjs|location\.search|github\.com|fetch\(/i);
 });
