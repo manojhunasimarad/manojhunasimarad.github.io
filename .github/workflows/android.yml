@@ -61,7 +61,7 @@ jobs:
           cp "$APK" Dinachari.apk
           sha256sum Dinachari.apk | tee Dinachari.apk.sha256
           echo "::notice::APK built: $(du -h Dinachari.apk | cut -f1), versionCode ${{ github.run_number }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Dinachari-apk
           path: |
