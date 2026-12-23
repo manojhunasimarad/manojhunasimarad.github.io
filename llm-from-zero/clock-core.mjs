@@ -137,6 +137,49 @@ export function weekIcs(week, { now = new Date(), base = '', resolve = l => l } 
   return lines.map(fold).join('\r\n') + '\r\n';
 }
 
+/* ---------------------------------------------------------------- one learning day for the whole site */
+// Audit B11: Dinachari's day ran 04:00 → 04:00 but the learning pages used midnight, so a Learn round
+// finished at 01:30 counted 25 minutes in one app and no Learn step in the other. Every app now uses the
+// same rule, Dinachari's (and Anki's default): a study day starts at 04:00 local time, so work done after
+// midnight belongs to the evening before. Stored day strings (logged sessions, recall due dates) are kept
+// as they were written; only moments (timestamps) are bucketed with this rule.
+export const STUDY_DAY_STARTS_HOUR = 4;
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function studyDay(t = Date.now()) {
+  const d = new Date(t);
+  if (d.getHours() < STUDY_DAY_STARTS_HOUR) d.setDate(d.getDate() - 1);
+  return ymdOf(d);
+}
+/** The moment the study day containing t began (04:00 local). */
+export function studyDayStart(t = Date.now()) {
+  const d = new Date(t);
+  if (d.getHours() < STUDY_DAY_STARTS_HOUR) d.setDate(d.getDate() - 1);
+  d.setHours(STUDY_DAY_STARTS_HOUR, 0, 0, 0);
+  return d.getTime();
+}
+
+/* ---------------------------------------------------------------- one time budget → one plan */
+// The single source for "how long will this take": work minutes, breaks, rounds, the real total and the
+// words on the button. Today, a topic page and the coach all call this, so a 20-minute choice can never
+// start two 25-minute rounds again. The total always includes breaks and never exceeds the budget.
+//   up to 30 min → one round, no break
+//   longer       → rounds of about 25–30 min with the leftover time as breaks (40 → 17 + 6 + 17)
+export const BUDGETS = [10, 20, 40, 60];
+export function budgetPlan(minutes, kind = 'learn') {
+  const total = Math.max(5, Math.min(180, Math.round(Number(minutes) || 20)));
+  if (kind === 'recall') { const w = Math.min(15, total); return describePlan([w, 0, 1]); }
+  if (total <= 30) return describePlan([total, 0, 1]);
+  const rounds = Math.ceil(total / 30), work = Math.floor((total - 5 * (rounds - 1)) / rounds);
+  const rest = Math.floor((total - work * rounds) / (rounds - 1));
+  return describePlan([work, rest, rounds]);
+}
+// Any [work, rest, rounds] → the numbers and words to show. Breaks sit between rounds only.
+export function describePlan([work, rest, rounds]) {
+  const n = Math.max(1, rounds | 0), r = n > 1 ? rest : 0, workTotal = work * n, total = workTotal + r * (n - 1);
+  const label = n > 1 ? `${n} × ${work} min with ${r}-min break${n > 2 ? 's' : ''} · ${total} min total` : `${work} min`;
+  return { plan: [work, r, n], work, rest: r, rounds: n, workTotal, total, label };
+}
+
 /* ---------------------------------------------------------------- timer state machine */
 // state: {kind, title, link, phase: 'work'|'break', round, rounds, work, rest (seconds), start (ms)}
 export function startTimer(kind, { title = '', link = '', now = Date.now(), plan } = {}) {

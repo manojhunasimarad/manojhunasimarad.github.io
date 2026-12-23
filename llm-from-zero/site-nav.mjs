@@ -8,38 +8,40 @@ import { mountCoach, logRound, prefillLog } from './coach.mjs';
 import { mountRail } from './rail.mjs';
 
 // Targets: "s:" is the learning desk (opens instantly, no Python), "p:" the practice app.
+// Visible tabs were cut from 27 to 14 (audit D02): duplicates are merged, and pages that are now reached from
+// another page are "hidden" tabs. A hidden tab keeps its match rules, so every old link still lands in the
+// right section, and its "parent" is the visible tab that lights up.
 export const SECTIONS = [
   { id: 'today', name: 'Today', key: 't', icon: 'sun', tabs: [
-    { name: 'Plan for today', to: 's:#today', match: ['s:today'] },
+    { name: 'Today', to: 's:#today', match: ['s:today'] },
     { name: 'Study clock', to: 's:#clock', match: ['s:clock'] },
-    { name: 'Practice picks', to: 'p:#/', match: ['p:/'] },
-    { name: 'Focus log', to: 'p:#/focus', match: ['p:/focus'] }] },
+    { name: 'Practice picks', to: 'p:#/', match: ['p:/'], hidden: true, parent: 'Today' },
+    { name: 'Focus log', to: 'p:#/focus', match: ['p:/focus'], hidden: true, parent: 'Study clock' }] },
   { id: 'learn', name: 'Learn', key: 'l', icon: 'book', tabs: [
-    { name: 'Learn & listen', to: 's:#library', match: ['s:library', 's:lesson/'] },
-    { name: 'Lessons with exercises', to: 'p:#/learn', match: ['p:/learn', 'p:/lesson/'] },
+    { name: 'Lessons', to: 's:#library', match: ['s:library', 's:lesson/'] },
+    { name: 'Lessons with exercises', to: 'p:#/learn', match: ['p:/learn', 'p:/lesson/'], hidden: true, parent: 'Lessons' },
     { name: 'Books & papers', to: 'p:#/read', match: ['p:/read', 'p:/paper/', 'p:/ask'] },
     { name: 'Reading lists', to: 'p:#/lists/build', match: ['p:/lists/'] },
     { name: 'Ask your sources', to: 's:#lab', match: ['s:lab'] }] },
   { id: 'practice', name: 'Practice', key: 'p', icon: 'code', tabs: [
-    { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/'] },
+    { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/', 's:cpp/'] },
+    { name: 'Projects', to: 's:#projects', match: ['s:projects'] },
+    { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'], hidden: true, parent: 'Projects' },
+    { name: 'ETL project', to: 'p:#/etl?goal=whole', match: ['p:/etl'] },
+    { name: 'ETL step guide', to: 's:#etl', match: ['s:etl', 's:etl/'], hidden: true, parent: 'ETL project' },
+    { name: 'Check what you know', to: 'p:#/etl/check', match: ['p:/etl/check'], hidden: true, parent: 'ETL project' },
     { name: 'Mock interview', to: 'p:#/mock', match: ['p:/mock'] }] },
   { id: 'review', name: 'Review', key: 'r', icon: 'loop', tabs: [
     { name: 'Recall cards', to: 'p:#/recall', match: ['p:/recall'] },
     { name: 'Quiz', to: 'p:#/quiz', match: ['p:/quiz', 'p:/quiz/'] },
-    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'] }] },
-  { id: 'projects', name: 'Projects', key: 'j', icon: 'box', tabs: [
-    { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'] },
-    { name: 'ETL step guide', to: 's:#etl', match: ['s:etl', 's:etl/'] },
-    { name: 'ETL project', to: 'p:#/etl?goal=whole', match: ['p:/etl'] },
-    { name: 'Check what you know', to: 'p:#/etl/check', match: ['p:/etl/check'] },
-    { name: 'Your projects', to: 's:#projects', match: ['s:projects'] },
-    { name: 'Reuse notebook', to: 's:#notebook', match: ['s:notebook'] }] },
+    { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'], hidden: true, parent: 'Quiz' }] },
   { id: 'progress', name: 'Progress', key: 'g', icon: 'chart', tabs: [
     { name: 'Progress & reviews', to: 's:#progress', match: ['s:progress'] },
-    { name: 'Know yourself', to: 's:#me', match: ['s:me'] },
     { name: 'Learning map', to: 's:#roadmap', match: ['s:roadmap', 's:topic/'] },
-    { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'] },
-    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'] }] },
+    { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'], hidden: true, parent: 'Learning map' },
+    { name: 'Format experiment', to: 's:#me', match: ['s:me'], hidden: true, parent: 'Progress & reviews' },
+    { name: 'Certificates', to: 'p:#/certs', match: ['p:/certs'], hidden: true, parent: 'Progress & reviews' },
+    { name: 'Notebook', to: 's:#notebook', match: ['s:notebook'] }] },
   { id: 'settings', name: 'Settings', key: 's', icon: 'gear', hidden: true, tabs: [
     { name: 'Setup, sync & offline', to: 's:#setup', match: ['s:setup'] },
     { name: 'Practice settings', to: 'p:#/settings', match: ['p:/settings'] }] }
@@ -93,7 +95,8 @@ function mount() {
   const header = document.getElementById('site-header');
   if (!header) return;
   const keep = [...header.querySelectorAll('[data-keep]')];   // the practice app's focus timer lives here
-  const sectionLink = (s, cls) => `<a class="${cls}" data-sec="${s.id}" href="${esc(href(s.tabs[0].to, page))}">${icon(s.icon)}<span>${esc(s.name)}</span></a>`;
+  // The visible label doubles as the accessible name; on narrow headers CSS hides it visually only (audit B05).
+  const sectionLink = (s, cls) => `<a class="${cls}" data-sec="${s.id}" href="${esc(href(s.tabs[0].to, page))}">${icon(s.icon)}<span class="sh-label">${esc(s.name)}</span></a>`;
   const main = SECTIONS.filter(s => !s.hidden);
   header.innerHTML = `<div class="sh-top">
       <a class="sh-brand" href="${esc(href('s:#today', page))}" aria-label="LLM From Zero, home"><span class="sh-mark" aria-hidden="true">L/Z</span><span class="sh-name">LLM From Zero</span></a>
@@ -101,7 +104,7 @@ function mount() {
       <div class="sh-tools"><button type="button" class="sh-now" id="sh-now" aria-label="What should I do now?">${icon('compass')}<span>What now?</span></button><span class="sh-keep"></span><a class="sh-timer" id="sh-timer" href="${esc(href('s:#clock', page))}" hidden></a>
         <button type="button" class="sh-search" id="sh-search" aria-label="Search the site (Ctrl+K)">${icon('search')}<span class="sh-search-label">Search</span><kbd>Ctrl K</kbd></button>
         <button type="button" class="theme-toggle sh-icon-btn" data-theme-toggle>◐</button>
-        <a class="sh-icon-btn" data-sec="settings" href="${esc(href('s:#setup', page))}" aria-label="Settings, sync and offline">${icon('gear')}</a></div>
+        <a class="sh-icon-btn" data-sec="settings" href="${esc(href('s:#setup', page))}" aria-label="Settings, sync and offline">${icon('gear')}</a><a class="sh-apps" href="../apps.html">All apps</a></div>
     </div><nav class="sh-tabs" id="sh-tabs" aria-label="In this section"></nav>`;
   const slot = header.querySelector('.sh-keep'); keep.forEach(k => slot.append(k));
   header.classList.add('site-header');
@@ -117,14 +120,18 @@ function mount() {
     const sec = hit ? SECTIONS.find(s => s.id === hit.section) : null;
     document.querySelectorAll('[data-sec]').forEach(a => { if (sec && a.dataset.sec === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const tabs = document.getElementById('sh-tabs');
-    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.map(t => `<a href="${esc(href(t.to, page))}"${hit.tab.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}${t.to[0] === 'p' && page === 'studio' ? '<span class="sh-py" title="Opens the practice app (runs Python in the browser)">Py</span>' : ''}</a>`).join('') : '';
+    const shown = hit && hit.tab.hidden ? sec.tabs.find(t => t.name === hit.tab.parent) : hit?.tab;
+    tabs.innerHTML = sec ? `<span class="sh-crumb">${esc(sec.name)}</span>` + sec.tabs.filter(t => !t.hidden).map(t => `<a href="${esc(href(t.to, page))}"${shown && shown.to === t.to ? ' aria-current="page"' : ''}>${esc(t.name)}</a>`).join('') : '';
     const cur = tabs.querySelector('[aria-current]'); if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = cur.offsetLeft - 24;
     if (place !== lastPlace) { lastPlace = place; setTimeout(() => remember(place, hit), 900); }
+    langBar(page, place);
   }
   // Deep pages (a lesson, an exercise, a topic, a paper) are remembered for "Continue" in search and on the Study clock.
   function remember(place, hit) {
     if (place !== where(page, location.hash) || !/^(s:(lesson|topic)\/|p:\/(ex|lesson|paper|review)\/|p:\/etl\?)/.test(place)) return;
     const h1 = document.querySelector('main h1, #view h1, #screen h1'), label = (h1 && h1.textContent.trim()) || place;
+    // Never remember an error or loading screen as the place to continue from.
+    if (document.querySelector('#boot h1') || /could not (start|load)|^loading\b|not found/i.test(label)) return;
     const to = place.startsWith('s:') ? 's:#' + place.slice(2) : 'p:#' + place.slice(2);
     const list = read(RECENT_KEY, []).filter(r => r.to !== to);
     list.unshift({ to, label: label.slice(0, 90), section: hit ? hit.tab.name : '', at: Date.now() });
@@ -132,6 +139,8 @@ function mount() {
   }
   window.addEventListener('hashchange', update);
   update();
+  routeAnnouncer();
+  fileButtons();
   // The practice app's own code marks its old menu; nothing else here needs it.
   palette(page);
   timer(page);
@@ -142,23 +151,101 @@ function mount() {
   if (window.ResizeObserver) new ResizeObserver(setH).observe(header); setH();
 }
 
+/* ------------------------------------------------------------------ the chosen language, on exercise pages */
+// The practice app runs Python. When the learner chose C++, its exercise pages say whether a C++ version
+// exists and link to it, or say why the exercise is Python only (audit Phase 4: never an empty promise).
+let cppIndex = null;
+function langBar(page, place) {
+  let bar = document.getElementById('sh-langbar');
+  const m = /^p:\/ex\/([\w-]+)/.exec(place);
+  const lang = (() => { try { return JSON.parse(localStorage.getItem('lfz-lang-v1')); } catch { return null; } })();
+  if (!m || page !== 'practice' || lang !== 'cpp') { if (bar) bar.hidden = true; return; }
+  const id = m[1];
+  (cppIndex ? Promise.resolve(cppIndex) : fetch('content/cpp.json').then(r => r.ok ? r.json() : null).then(d => (cppIndex = d)).catch(() => null)).then(d => {
+    if (!d || where(page, location.hash) !== place) return;
+    if (!bar) { bar = document.createElement('p'); bar.id = 'sh-langbar'; bar.className = 'sh-langbar'; bar.setAttribute('role', 'note'); document.getElementById('site-header').after(bar); }
+    const has = !!d.exercises[id], why = d.coverage.exercises[id]?.reason;
+    bar.innerHTML = has ? `You chose C++. <a href="${esc(href('s:#cpp/' + id, page))}">Open the C++ version of this exercise</a> · the Python version below runs here in the browser.`
+      : `You chose C++. This exercise is Python only${why ? ': ' + esc(why) : '.'}`;
+    bar.hidden = false;
+  });
+}
+
+/* ------------------------------------------------------------------ file pickers you can reach by keyboard */
+// Import buttons are <label class="button">Text<input type="file" hidden></label>: a hidden input is not in
+// the tab order, so keyboard users could not open them. Each such label becomes a focusable button that
+// opens the picker with Enter or Space. Found again whenever a view is redrawn.
+function fileButtons() {
+  const fix = root => root.querySelectorAll && root.querySelectorAll('label:has(> input[type="file"][hidden])').forEach(l => {
+    if (l.dataset.fileButton) return;
+    l.dataset.fileButton = '1'; l.tabIndex = 0; l.setAttribute('role', 'button');
+  });
+  fix(document);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) fix(n.parentElement || n); }))).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('keydown', e => {
+    const l = e.target.closest && e.target.closest('label[data-file-button]');
+    if (!l || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); l.querySelector('input[type="file"]')?.click();
+  });
+}
+
+/* ------------------------------------------------------------------ route changes, announced */
+// Both pages render routes into one container. After each in-page navigation: name the page in the tab
+// title, announce it politely, and move focus to the main region when focus would otherwise be lost
+// (left on the body or on the nav link that was just used). Studio already focuses #main; the practice
+// app did not, and neither set the title.
+function routeAnnouncer() {
+  // Skip link that never touches the hash (the practice app's router would treat #view as a route).
+  document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('a[data-skip], a.skip'); if (!k) return; e.preventDefault(); const r = document.getElementById('main') || document.getElementById('view'); if (r) { r.focus(); r.scrollIntoView(); } });
+  const live = document.createElement('div');
+  live.id = 'sh-announce'; live.className = 'visually-hidden'; live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true');
+  document.body.append(live);
+  const region = () => document.getElementById('main') || document.getElementById('view');
+  const heading = () => (document.querySelector('#screen h1, #view h1, main h1')?.textContent || '').trim().replace(/\s+/g, ' ');
+  let last = heading(), timer = 0;
+  const name = h => h ? h.slice(0, 80) + ' · LLM From Zero' : 'LLM From Zero';
+  if (last) document.title = name(last);
+  window.addEventListener('hashchange', () => {
+    clearInterval(timer);
+    const before = last, started = Date.now();
+    timer = setInterval(() => {
+      const h = heading(), waited = Date.now() - started;
+      if (!h || (h === before && waited < 700)) { if (waited > 4000) clearInterval(timer); return; }
+      clearInterval(timer); last = h;
+      document.title = name(h); live.textContent = '';
+      setTimeout(() => { live.textContent = h; }, 50);
+      const a = document.activeElement, r = region();
+      if (r && (!a || a === document.body || !a.isConnected || a.closest('#site-header, .sh-bottom'))) r.focus({ preventScroll: true });
+    }, 100);
+  });
+}
+
 /* ------------------------------------------------------------------ search (Ctrl+K) */
+// A native modal <dialog> (audit B06): showModal() makes the rest of the page inert, keeps Tab inside the
+// dialog and gives Escape for free; we add a visible label and Close button and put focus back on the
+// control that opened it.
 let openPalette = () => {};
+export const SHORTCUTS_KEY = 'lfz-shortcuts';
+export const shortcutsOn = () => read(SHORTCUTS_KEY, true) !== false;
 function palette(page) {
-  const dlg = document.createElement('div');
-  dlg.className = 'sh-palette'; dlg.hidden = true; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Search');
-  dlg.innerHTML = `<div class="sh-pal-box"><div class="sh-pal-in">${icon('search')}<input id="sh-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search lessons, topics and pages…" aria-controls="sh-res"><kbd>Esc</kbd></div>
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sh-palette'; dlg.setAttribute('aria-labelledby', 'sh-pal-title');
+  const keysHelp = () => shortcutsOn()
+    ? `<span><kbd>g</kbd> then <kbd>t</kbd> <kbd>l</kbd> <kbd>p</kbd> <kbd>r</kbd> <kbd>j</kbd> <kbd>g</kbd> jumps to a section</span><button type="button" class="sh-pal-keys" data-keys="off">Turn off single-key shortcuts</button>`
+    : `<span>Single-key shortcuts are off. Ctrl+K still opens search.</span><button type="button" class="sh-pal-keys" data-keys="on">Turn them on</button>`;
+  dlg.innerHTML = `<div class="sh-pal-box"><h2 id="sh-pal-title" class="visually-hidden">Search the site</h2>
+    <div class="sh-pal-in">${icon('search')}<label for="sh-q" class="visually-hidden">Search lessons, topics and pages</label><input id="sh-q" type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search lessons, topics and pages…" aria-controls="sh-res"><button type="button" class="sh-pal-close" aria-label="Close search">Close <kbd aria-hidden="true">Esc</kbd></button></div>
     <ul id="sh-res" role="listbox" aria-label="Results"></ul>
-    <p class="sh-pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>g</kbd> then <kbd>t</kbd> <kbd>l</kbd> <kbd>p</kbd> <kbd>r</kbd> <kbd>j</kbd> <kbd>g</kbd> jumps to a section</span></p></div>`;
+    <p class="sh-pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span class="sh-pal-keyhelp">${keysHelp()}</span></p></div>`;
   document.body.append(dlg);
   const q = dlg.querySelector('#sh-q'), res = dlg.querySelector('#sh-res');
   let items = null, shown = [], sel = 0, opener = null;
   const commands = [
     { label: 'What should I do now?', kind: 'Guide', run: () => window.lfzCoach?.open(1) },
-    { label: 'Daily start: where am I?', kind: 'Guide', run: () => window.lfzCoach?.open(0) },
-    { label: 'Take the tour of the site again', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
-    { label: 'ETL step guide: continue', kind: 'Projects', run: () => { location.href = href('s:#etl', page); } },
-    { label: 'Start a 25-minute Learn session', kind: 'Study clock', run: () => go('s:#clock', 'learn') },
+    { label: 'Continue where I left off', kind: 'Guide', run: () => { const r = read(RECENT_KEY, [])[0]; location.href = href(r ? r.to : 's:#today', page); } },
+    { label: 'Show the start choices again (goal and language)', kind: 'Guide', run: () => { location.href = href('s:#today?start', page); } },
+    { label: 'Take the guided tour of the site', kind: 'Guide', run: () => window.lfzCoach?.tour(0) },
+    { label: 'Start a Learn session with a timer', kind: 'Study clock', run: () => go('s:#clock', 'learn') },
     { label: 'Start a Use session (exercise or project)', kind: 'Study clock', run: () => go('s:#clock', 'use') },
     { label: 'Start a 15-minute Recall session', kind: 'Study clock', run: () => go('s:#clock', 'recall') },
     { label: 'Switch light / dark', kind: 'Setting', run: () => document.querySelector('[data-theme-toggle]')?.click() }
@@ -171,7 +258,7 @@ function palette(page) {
       const [course, studio, graph, ex] = await Promise.all(['content/lessons.json', 'content/studio.json', 'content/learning-graph.json', 'content/exercises.json'].map(p => fetch(p).then(r => r.ok ? r.json() : null).catch(() => null)));
       if (graph) for (const n of graph.nodes || []) items.push({ label: n.title, kind: 'Topic', to: 's:#topic/' + n.id });
       if (studio) for (const e of studio.episodes || []) items.push({ label: e.title, kind: 'Audio briefing', to: 's:#lesson/' + e.id });
-      if (course) for (const l of course.lessons || []) items.push({ label: l.title, kind: 'Lesson', to: 's:#lesson/' + l.id, alt: 'p:#/lesson/' + l.id });
+      if (course) for (const l of course.lessons || []) items.push({ label: l.title, kind: 'Lesson', to: 's:#lesson/' + l.id });
       if (ex) for (const e of ex.exercises || []) items.push({ label: e.title, kind: 'Exercise', to: 'p:#/ex/' + e.id });
     } catch {}
     return items;
@@ -187,36 +274,61 @@ function palette(page) {
     const all = await load(), text = q.value.trim();
     if (!text) {
       const recent = read(RECENT_KEY, []).map(r => ({ label: r.label, kind: 'Continue · ' + (r.section || ''), to: r.to }));
-      shown = [...recent, ...commands, ...ALL_TABS.filter(t => t.section !== 'settings').map(t => ({ label: t.name, kind: t.sectionName, to: t.to }))].slice(0, 14);
+      shown = [...recent, ...commands, ...ALL_TABS.filter(t => t.section !== 'settings' && !t.hidden).map(t => ({ label: t.name, kind: t.sectionName, to: t.to }))].slice(0, 14);
     } else shown = [...commands, ...all].map(x => ({ x, s: score(x.label + ' ' + x.kind, text) })).filter(o => o.s >= 0).sort((a, b) => b.s - a.s).slice(0, 14).map(o => o.x);
     sel = Math.min(sel, Math.max(0, shown.length - 1));
-    res.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="sh-o${i}" aria-selected="${i === sel}" data-i="${i}"><span class="sh-o-label">${esc(x.label)}</span><span class="sh-o-kind">${esc(x.kind)}${x.alt ? ' · <a href="' + esc(href(x.alt, page)) + '" data-alt>with exercises</a>' : ''}</span></li>`).join('')
-      : '<li class="sh-none">Nothing matches. Try one word, such as "spark", "attention" or "sql".</li>';
-    q.setAttribute('aria-activedescendant', shown.length ? 'sh-o' + sel : '');
+    res.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="sh-o${i}" aria-selected="${i === sel}" data-i="${i}"><span class="sh-o-label">${esc(x.label)}</span><span class="sh-o-kind">${esc(x.kind)}</span></li>`).join('')
+      : '<li class="sh-none" role="option" aria-disabled="true">Nothing matches. Try one word, such as "spark", "attention" or "sql".</li>';
+    if (shown.length) q.setAttribute('aria-activedescendant', 'sh-o' + sel); else q.removeAttribute('aria-activedescendant');
   }
   function choose(i) { const x = shown[i]; if (!x) return; close(); if (x.run) x.run(); else location.href = href(x.to, page); }
-  function close() { dlg.hidden = true; document.body.classList.remove('sh-modal'); if (opener) opener.focus(); }
-  openPalette = () => { opener = document.activeElement; dlg.hidden = false; document.body.classList.add('sh-modal'); q.value = ''; sel = 0; draw(); q.focus(); };
+  function close() { if (dlg.open) dlg.close(); }
+  dlg.addEventListener('close', () => { document.body.classList.remove('sh-modal'); const o = opener; opener = null; if (o && o.isConnected && typeof o.focus === 'function') o.focus(); });
+  openPalette = () => {
+    if (dlg.open) return;
+    opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.getElementById('sh-search');
+    document.body.classList.add('sh-modal'); q.value = ''; sel = 0; draw();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    q.focus();
+  };
   q.addEventListener('input', () => { sel = 0; draw(); });
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw(); document.getElementById('sh-o' + sel)?.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
   });
-  res.addEventListener('click', e => { if (e.target.closest('[data-alt]')) { close(); return; } const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i); });
-  dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
-  dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+  res.addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i); });
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) close();   // a click on the dimmed backdrop
+    if (e.target.closest('.sh-pal-close')) close();
+    const k = e.target.closest('[data-keys]');
+    if (k) { write(SHORTCUTS_KEY, k.dataset.keys === 'on'); dlg.querySelector('.sh-pal-keyhelp').innerHTML = keysHelp(); dlg.querySelector('[data-keys]').focus(); }
+  });
+  // Browsers without showModal(): keep Escape working from anywhere.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) { e.preventDefault(); close(); } });
   document.getElementById('sh-search').addEventListener('click', () => openPalette());
 }
 
+// Keyboard sequences, kept pure for tests. "g" starts a sequence; the next key picks a section, and
+// "g" again means Progress (audit B08: a second g used to restart the sequence instead).
+export function sequenceStep(pending, key, now, windowMs = 1200) {
+  if (pending != null && now - pending < windowMs) {
+    const s = SECTIONS.find(x => x.key === key && !x.hidden);
+    return { pending: null, go: s ? s.id : null };
+  }
+  return key === 'g' ? { pending: now, go: null } : { pending: null, go: null };
+}
 function shortcuts(page) {
-  let g = 0;
+  let g = null;
   document.addEventListener('keydown', e => {
     const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable], .cm-editor, .CodeMirror');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector('.sh-palette')?.hidden) return;
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog.sh-palette')?.open) return;
+    // Single-character shortcuts can be switched off (WCAG 2.1.4), from the search dialog's footer.
+    if (!shortcutsOn()) { g = null; return; }
     if (e.key === '/') { e.preventDefault(); openPalette(); return; }
-    if (e.key === 'g') { g = Date.now(); return; }
-    if (Date.now() - g < 1200) { const s = SECTIONS.find(x => x.key === e.key && !x.hidden); g = 0; if (s) location.href = href(s.tabs[0].to, page); }
+    const step = sequenceStep(g, e.key, Date.now());
+    g = step.pending;
+    if (step.go) { const s = SECTIONS.find(x => x.id === step.go); location.href = href(s.tabs[0].to, page); }
   });
 }
 

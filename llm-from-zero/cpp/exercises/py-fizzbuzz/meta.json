@@ -1,0 +1,13 @@
+{
+ "title": "FizzBuzz",
+ "signature": "std::vector<std::string> fizzbuzz(int n)",
+ "hints": [
+  "Loop from 1 to n and push one string per number onto a std::vector<std::string>.",
+  "Check \"divisible by both\" first (i % 15 == 0); otherwise 15 would stop at \"Fizz\".",
+  "std::to_string(i) turns the number into text."
+ ],
+ "differences": [
+  "Python's str(i) is std::to_string(i) in C++.",
+  "A Python list grows with append; a std::vector grows with push_back."
+ ]
+}

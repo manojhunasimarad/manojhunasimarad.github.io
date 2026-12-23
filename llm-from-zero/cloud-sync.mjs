@@ -25,6 +25,7 @@ import {mergeProgress} from './studio-core.mjs';
 import {emptyState, mergeLearning} from './learning-engine.mjs';
 import {GUIDE_KEY, SOLVED_KEY, emptyGuide, emptySolved, mergeGuide, mergeSolved} from './journey-core.mjs';
 import {SELF_KEY, emptySelf, mergeSelf} from './self-core.mjs';
+import {readPrefs, mergePrefs, LANG_KEY, START_KEY, CPP_KEY} from './start.mjs';
 
 export const SYNC_KEY = 'lfz-sync-v1';
 export const DESCRIPTION = 'LLM From Zero: learning progress sync (manojhunasimarad.github.io)';
@@ -195,6 +196,10 @@ export async function localParts({storage = globalThis.localStorage, base = '', 
      read: () => readJson(storage, SELF_KEY, null) || emptySelf(),
      merge: (l, r) => mergeSelf(l, r),
      write: m => put(SELF_KEY, m)},
+    {file: 'lfz-learner.json', label: 'language and start choice, C++ drafts and local results',
+     read: () => readPrefs(k => storage.getItem(k)),
+     merge: (l, r) => mergePrefs(l, r),
+     write: m => { if (m.lang) put(LANG_KEY, m.lang); if (m.start) put(START_KEY, m.start); put(CPP_KEY, m.cpp); }},
     // each resume project keeps its plan and its check like the ETL project, under its own keys
     ...projects.projects.flatMap(p => [
       {file: `lfz-proj-${p.id}.json`, label: `${p.name} known topics`,

@@ -227,10 +227,13 @@ window.LFZ_WEB = true;
   }, err => {
     const box = document.getElementById("boot");
     if (!box) return;
-    box.innerHTML = `<h1>The app could not start</h1>
-      <p>${navigator.onLine ? "Python could not be loaded in this browser." : "This device is offline, and the app has not been opened here with a connection before. The first visit needs a connection to download Python (about 12 MB); after that it works offline."}</p>
-      <p class="muted small"></p><p><button class="btn primary" onclick="location.reload()">Try again</button> <a class="btn" href="studio.html">Open Learn & Listen</a></p>`;
-    box.querySelector(".muted").textContent = err.message;
+    box.innerHTML = `<h1>Code runner isn't ready</h1>
+      <p>${navigator.onLine ? "Python couldn't load in this browser right now. Your lessons and progress are safe." : "You're offline, and Python hasn't been downloaded on this device yet. Connect once (about 12 MB) and it works offline after that."}</p>
+      <p><a class="btn primary" href="studio.html">Keep reading lessons</a> <button class="btn" onclick="location.reload()">Try again</button></p>
+      <details><summary class="muted small">Technical details</summary><p class="muted small"></p></details>`;
+    box.querySelector("details p").textContent = err.message;
+    // Retry by itself as soon as the connection comes back.
+    window.addEventListener("online", () => location.reload(), { once: true });
   });
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {

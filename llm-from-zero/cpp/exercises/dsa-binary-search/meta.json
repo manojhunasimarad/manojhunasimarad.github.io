@@ -1,0 +1,13 @@
+{
+ "title": "Binary search",
+ "signature": "int binary_search(const std::vector<int>& nums, int target)",
+ "hints": [
+  "Keep a range lo..hi that could still hold the target. Look at the middle and throw away the half that cannot.",
+  "Use int for lo and hi, not size_t: hi = size - 1 must be able to become -1 when the vector is empty.",
+  "Write mid = lo + (hi - lo) / 2. It equals (lo + hi) / 2 but cannot overflow when lo and hi are both large."
+ ],
+ "differences": [
+  "(lo + hi) / 2 can overflow an int for very large vectors; lo + (hi - lo) / 2 cannot. Python integers never overflow.",
+  "With size_t indexes, hi = nums.size() - 1 on an empty vector wraps to a huge number instead of -1."
+ ]
+}

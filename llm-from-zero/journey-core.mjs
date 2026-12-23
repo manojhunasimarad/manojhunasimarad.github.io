@@ -1,3 +1,4 @@
+import { studyDay } from './clock-core.mjs';
 // The rules behind the progress bar, the ETL step guide's tick boxes and today's checklist.
 // Pure functions: no DOM, no storage, no network, so tools/journey.test.mjs can check them in Node.
 //
@@ -67,7 +68,7 @@ export function lockedBy(progress, id) {
 
 /** Boxes ticked on a given day (for today's "Use" step). */
 export function ticksOn(state, day) {
-  return Object.values(state?.ticks || {}).filter(t => t.on && dayKey(new Date(t.at)) === day).length;
+  return Object.values(state?.ticks || {}).filter(t => t.on && studyDay(t.at) === day).length;
 }
 
 /* ------------------------------------------------------------------ solved exercises, mirrored from the practice app */
@@ -121,7 +122,7 @@ export const STEPS = [
   { id: 'plan', label: 'Plan', title: 'Pick today\'s one thing', how: 'Open the daily start (the progress bar or "What now?") and read your next step.' },
   { id: 'learn', label: 'Learn', title: 'Read or listen', how: 'One Learn round, or 10 minutes on a lesson, topic or guide page.' },
   { id: 'use', label: 'Use', title: 'Build or practise', how: 'One Use round, a solved exercise, a ticked guide box, or 10 minutes on an exercise.' },
-  { id: 'recall', label: 'Recall', title: 'Recall from memory', how: 'A Recall round, a recall review, a quiz, or 3 minutes on recall cards. Best about 50 minutes before sleep.' },
+  { id: 'recall', label: 'Recall', title: 'Recall from memory', how: 'A Recall round, a recall review, a quiz, or 3 minutes on recall cards.' },
   { id: 'log', label: 'Log', title: 'Write one line', how: 'Log the session on Today: what you did and where you pick up next time.' }
 ];
 export const emptyToday = day => ({ day, plan: 0, secs: { learn: 0, use: 0, recall: 0 }, manual: {} });
@@ -146,11 +147,11 @@ export function todaySteps({ day, clockLog = [], learning = null, solved = null,
   const t = today || emptyToday(day);
   // timer rounds by kind; a Listen round counts as learning and a Test round as recall
   const alias = { learn: ['learn', 'listen'], use: ['use'], recall: ['recall', 'review'] };
-  const rounds = k => clockLog.filter(r => r && alias[k].includes(r.kind) && dayKey(new Date(r.at)) === day).length;
-  const solvedToday = Object.values(solved?.ids || {}).filter(at => dayKey(new Date(at)) === day).length;
+  const rounds = k => clockLog.filter(r => r && alias[k].includes(r.kind) && studyDay(r.at) === day).length;
+  const solvedToday = Object.values(solved?.ids || {}).filter(at => studyDay(at) === day).length;
   const ticked = ticksOn(guide, day);
   const reviewed = Object.values(learning?.topics || {}).filter(x => x && x.reviewed === day).length;
-  const quizzes = Object.values(learning?.quizAttempts || {}).filter(q => q && dayKey(new Date(q.updated)) === day).length;
+  const quizzes = Object.values(learning?.quizAttempts || {}).filter(q => q && studyDay(q.updated) === day).length;
   const logged = Object.values(learning?.sessions || {}).filter(s => s && s.day === day).length;
   const reasons = {
     plan: t.plan ? 'You opened the daily start' : '',

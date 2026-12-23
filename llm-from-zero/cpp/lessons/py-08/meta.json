@@ -1,0 +1,27 @@
+{
+ "outcome": "Make a grid as a vector of vectors, turn counts into probabilities, and draw repeatable random numbers.",
+ "intro": "<p>A grid is a <code>std::vector</code> of rows, each a <code>std::vector</code>. <code>grid[r][c]</code> is row r, column c.</p><p>For random numbers, C++ separates the <b>generator</b> (<code>std::mt19937</code>, which produces raw numbers) from how you use them. A generator seeded with a fixed number gives the same sequence on every run, which makes experiments repeatable.</p>",
+ "examples": [
+  {
+   "file": "1-grid.cpp",
+   "title": "A grid of counts, then probabilities",
+   "explain": "Each row is divided by its own total. static_cast<double> keeps the fraction; dividing two ints would not."
+  },
+  {
+   "file": "2-random.cpp",
+   "title": "Repeatable random draws",
+   "explain": "About 70% of the draws land on position 0. Change the seed and the counts change a little; keep it and they never change."
+  }
+ ],
+ "differences": [
+  "[[0] * 3 for _ in range(2)] becomes std::vector<std::vector<int>>(2, std::vector<int>(3, 0)).",
+  "random.seed(42) and random.random() become std::mt19937 gen(42) and gen() scaled to between 0 and 1. The same seed gives the same sequence, but not the same numbers as Python's random module.",
+  "The ready-made distributions in <random> (uniform_int_distribution and others) may differ between compilers, so code that must match everywhere uses the generator's raw numbers, as here."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "What does this print?",
+  "explain": "Two generators with the same seed produce the same sequence, draw by draw. That is what makes a seeded experiment repeatable."
+ }
+}

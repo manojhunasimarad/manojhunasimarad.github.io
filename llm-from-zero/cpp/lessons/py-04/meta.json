@@ -1,0 +1,28 @@
+{
+ "outcome": "Keep many values in a std::vector, remove duplicates with a std::set, and sort with your own rule.",
+ "intro": "<p>A <code>std::vector</code> is C++'s list: values of one type, in order, numbered from 0. <code>push_back</code> adds to the end and <code>size()</code> says how many there are.</p><p>A <code>std::set</code> keeps each value once, always sorted. <code>std::sort</code> from <code>&lt;algorithm&gt;</code> sorts a vector in place; give it a comparison to sort by your own rule.</p>",
+ "examples": [
+  {
+   "file": "1-vectors.cpp",
+   "title": "Vectors: add, read, loop",
+   "explain": "v[i] reads position i, back() reads the last one, and for (int s : scores) visits each value in order."
+  },
+  {
+   "file": "2-sets-sort.cpp",
+   "title": "Sets, and sorting by your own rule",
+   "explain": "The comparison answers one question: should a come before b? Here shorter words come first, and words of equal length go alphabetically."
+  }
+ ],
+ "differences": [
+  "v.push_back(x) is list.append(x), and v.size() is len(v).",
+  "A vector holds one type only: a std::vector<int> cannot hold text.",
+  "sorted() makes a new list; std::sort changes the vector itself. Copy it first if you still need the original order.",
+  "v[i] does not check the index; v.at(i) does and stops the program if i is out of range."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "What does this print?",
+  "explain": "b = a copies the whole vector in C++, so adding to b leaves a alone. In Python, b = a makes both names share one list, so both would have 4 items."
+ }
+}

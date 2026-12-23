@@ -1,0 +1,12 @@
+{
+ "title": "Even or odd",
+ "signature": "bool is_even(int n)",
+ "hints": [
+  "A number is even when dividing by 2 leaves no remainder. % gives the remainder.",
+  "Compare the remainder with 0, not with 1: in C++ -3 % 2 is -1, so \"n % 2 == 1\" says -3 is not odd."
+ ],
+ "differences": [
+  "C++ % keeps the sign of the left number: -3 % 2 is -1. Python's % keeps the sign of the right number: -3 % 2 is 1. Testing \"== 0\" works in both languages.",
+  "C++ prints a bool as 1 or 0 unless you ask for true/false; Python prints True or False."
+ ]
+}

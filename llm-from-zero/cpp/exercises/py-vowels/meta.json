@@ -1,0 +1,13 @@
+{
+ "title": "Count the vowels",
+ "signature": "int count_vowels(const std::string& s)",
+ "hints": [
+  "Loop over the characters with for (char ch : s) and count the ones that are vowels.",
+  "Make each character lower case first with std::tolower so A and a both count.",
+  "Pass std::tolower an unsigned char: std::tolower(static_cast<unsigned char>(ch)). A plain char can be negative, which std::tolower does not allow."
+ ],
+ "differences": [
+  "Python's \"ch in 'aeiou'\" becomes a few == comparisons, or std::string(\"aeiou\").find(c) != std::string::npos.",
+  "std::tolower comes from <cctype> and needs a non-negative value, hence the cast to unsigned char."
+ ]
+}

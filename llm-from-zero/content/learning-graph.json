@@ -135,7 +135,24 @@
       "answer": "A dictionary maps unique keys to values and offers average constant-time key lookup. A list is ordered and usually needs a scan to find a matching ID. Neither removes the need to handle missing data.",
       "project": "Write a function that counts words in three strings; test empty input and repeated words.",
       "source": "https://docs.python.org/3/tutorial/",
-      "outcome": "Demonstrate: Write a function that counts words in three strings; test empty input and repeated words."
+      "outcome": "Demonstrate: Write a function that counts words in three strings; test empty input and repeated words.",
+      "practice": [
+        "py-celsius",
+        "py-even",
+        "py-sumto",
+        "py-largest",
+        "py-fizzbuzz",
+        "py-reverse",
+        "py-vowels",
+        "py-words",
+        "py-topn",
+        "py-vocab",
+        "py-countchars",
+        "py-readtext",
+        "py-tokenizer",
+        "py-pairs",
+        "py-split"
+      ]
     },
     {
       "id": "git",
@@ -185,7 +202,15 @@
       "answer": "No. Bayes rule connects them through P(A) and P(B). Rare-event base rates can change the conclusion even when a test has high sensitivity.",
       "project": "Simulate a biased coin and compare empirical frequency with its specified probability.",
       "source": "https://scikit-learn.org/stable/user_guide.html",
-      "outcome": "Demonstrate: Simulate a biased coin and compare empirical frequency with its specified probability."
+      "outcome": "Demonstrate: Simulate a biased coin and compare empirical frequency with its specified probability.",
+      "practice": [
+        "py-bigrams",
+        "py-probs",
+        "py-sample",
+        "py-generate",
+        "py-loss",
+        "num-diff"
+      ]
     },
     {
       "id": "statistics",
@@ -204,7 +229,13 @@
       "answer": "The model or your choices may fit training-specific patterns. Evaluate once on held-out examples and examine sample size, uncertainty and distribution shift.",
       "project": "Split a small dataset before fitting a baseline; report both training and held-out errors.",
       "source": "https://scikit-learn.org/stable/user_guide.html",
-      "outcome": "Demonstrate: Split a small dataset before fitting a baseline; report both training and held-out errors."
+      "outcome": "Demonstrate: Split a small dataset before fitting a baseline; report both training and held-out errors.",
+      "practice": [
+        "ds-kfold",
+        "ds-stratified",
+        "ds-target-encoding",
+        "ds-auc"
+      ]
     },
     {
       "id": "linear",
@@ -223,7 +254,10 @@
       "answer": "The result is 3 by 2. The shared inner dimension must match; reversing the multiplication is not generally valid.",
       "project": "Implement a dot product and matrix multiplication for small lists; test shape mismatches.",
       "source": "https://numpy.org/doc/stable/user/absolute_beginners.html",
-      "outcome": "Demonstrate: Implement a dot product and matrix multiplication for small lists; test shape mismatches."
+      "outcome": "Demonstrate: Implement a dot product and matrix multiplication for small lists; test shape mismatches.",
+      "practice": [
+        "num-diff"
+      ]
     },
     {
       "id": "calculus",
@@ -244,7 +278,10 @@
       "answer": "They are independent ways to approximate the same local derivative. Agreement at sensible step sizes helps detect implementation errors; floating-point error limits very small steps.",
       "project": "Check the derivative of a quadratic numerically and show one gradient-descent step.",
       "source": "https://docs.pytorch.org/tutorials/beginner/basics/intro.html",
-      "outcome": "Demonstrate: Check the derivative of a quadratic numerically and show one gradient-descent step."
+      "outcome": "Demonstrate: Check the derivative of a quadratic numerically and show one gradient-descent step.",
+      "practice": [
+        "num-diff"
+      ]
     },
     {
       "id": "supervised",
@@ -264,7 +301,13 @@
       "answer": "Using held-out distribution statistics during fitting leaks information. Reuse training-derived parameters to transform validation and test data.",
       "project": "Train a simple classifier or regressor, compare with a trivial baseline and report held-out performance.",
       "source": "https://scikit-learn.org/stable/user_guide.html",
-      "outcome": "Demonstrate: Train a simple classifier or regressor, compare with a trivial baseline and report held-out performance."
+      "outcome": "Demonstrate: Train a simple classifier or regressor, compare with a trivial baseline and report held-out performance.",
+      "practice": [
+        "ds-kfold",
+        "ds-stratified",
+        "ds-target-encoding",
+        "ds-auc"
+      ]
     },
     {
       "id": "unsupervised",
@@ -284,7 +327,13 @@
       "answer": "Distance depends on numerical scale. A high-range feature can dominate Euclidean distances, so scaling choices change the geometry and the result.",
       "project": "Cluster a tiny two-dimensional dataset and compare assignments before and after scaling.",
       "source": "https://scikit-learn.org/stable/user_guide.html",
-      "outcome": "Demonstrate: Cluster a tiny two-dimensional dataset and compare assignments before and after scaling."
+      "outcome": "Demonstrate: Cluster a tiny two-dimensional dataset and compare assignments before and after scaling.",
+      "practice": [
+        "ds-kfold",
+        "ds-stratified",
+        "ds-target-encoding",
+        "ds-auc"
+      ]
     },
     {
       "id": "neural",
@@ -360,7 +409,13 @@
       "answer": "IDs let you trace a passage to its source, update changed documents, inspect citations and avoid duplicate ingestion. Keep offsets or passage IDs too.",
       "project": "Load three UTF-8 notes into records containing stable IDs, titles and text.",
       "source": "https://docs.python.org/3/tutorial/",
-      "outcome": "Demonstrate: Load three UTF-8 notes into records containing stable IDs, titles and text."
+      "outcome": "Demonstrate: Load three UTF-8 notes into records containing stable IDs, titles and text.",
+      "practice": [
+        "py-reverse",
+        "py-vowels",
+        "py-words",
+        "py-readtext"
+      ]
     },
     {
       "id": "tokenization",
@@ -380,7 +435,14 @@
       "answer": "A word can split into several subword or byte tokens; whitespace, symbols and language affect segmentation. Use the model tokenizer when measuring its context budget.",
       "project": "Compare character and word tokenizers on punctuation, Unicode and unseen words.",
       "source": "https://huggingface.co/learn/llm-course/chapter1/1",
-      "outcome": "Demonstrate: Compare character and word tokenizers on punctuation, Unicode and unseen words."
+      "outcome": "Demonstrate: Compare character and word tokenizers on punctuation, Unicode and unseen words.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp",
+        "gen-beam",
+        "gen-rmsnorm",
+        "gen-rope"
+      ]
     },
     {
       "id": "embeddings",
@@ -400,7 +462,18 @@
       "answer": "No. It measures direction similarity in a particular representation. Negation, numbers and fine distinctions can still be wrong; evaluate retrieved passages against labelled questions.",
       "project": "Rank a few toy vectors by cosine similarity; explain zero-vector handling.",
       "source": "https://huggingface.co/learn/llm-course/chapter1/1",
-      "outcome": "Demonstrate: Rank a few toy vectors by cosine similarity; explain zero-vector handling."
+      "outcome": "Demonstrate: Rank a few toy vectors by cosine similarity; explain zero-vector handling.",
+      "practice": [
+        "gen-chunk",
+        "gen-cosine",
+        "gen-bm25",
+        "gen-rrf",
+        "gen-mmr",
+        "gen-recall-mrr",
+        "gen-ndcg",
+        "gen-qa-f1",
+        "gen-pack"
+      ]
     },
     {
       "id": "word2vec",
@@ -439,7 +512,11 @@
       "answer": "Q K-transpose has shape T by T. Each row compares one query position with key positions. Row-wise softmax creates weights before multiplication with V.",
       "project": "Compute a two-token attention example and verify that each softmax row sums to one.",
       "source": "https://arxiv.org/abs/1706.03762",
-      "outcome": "Demonstrate: Compute a two-token attention example and verify that each softmax row sums to one."
+      "outcome": "Demonstrate: Compute a two-token attention example and verify that each softmax row sums to one.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp"
+      ]
     },
     {
       "id": "multihead",
@@ -458,7 +535,11 @@
       "answer": "The conventional equal-head setup uses 16 dimensions per head. Concatenating four head outputs restores 64 dimensions before the output projection.",
       "project": "Trace batch, head, sequence and feature dimensions through a four-head attention block.",
       "source": "https://arxiv.org/abs/1706.03762",
-      "outcome": "Demonstrate: Trace batch, head, sequence and feature dimensions through a four-head attention block."
+      "outcome": "Demonstrate: Trace batch, head, sequence and feature dimensions through a four-head attention block.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp"
+      ]
     },
     {
       "id": "position",
@@ -478,7 +559,11 @@
       "answer": "Without positional information or order-sensitive structure, self-attention alone does not encode sequence order. Position representations distinguish permutations of otherwise identical tokens.",
       "project": "Compare representations of the same tokens in two orders with and without position information.",
       "source": "https://arxiv.org/abs/1706.03762",
-      "outcome": "Demonstrate: Compare representations of the same tokens in two orders with and without position information."
+      "outcome": "Demonstrate: Compare representations of the same tokens in two orders with and without position information.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp"
+      ]
     },
     {
       "id": "transformer",
@@ -499,7 +584,11 @@
       "answer": "Inputs and targets are shifted appropriately and causal attention masks future positions. Dataset construction and masking must both avoid target leakage.",
       "project": "Draw a decoder block with tensor shapes and test a causal mask on a tiny input.",
       "source": "https://arxiv.org/abs/1706.03762",
-      "outcome": "Demonstrate: Draw a decoder block with tensor shapes and test a causal mask on a tiny input."
+      "outcome": "Demonstrate: Draw a decoder block with tensor shapes and test a causal mask on a tiny input.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp"
+      ]
     },
     {
       "id": "llm-use",
@@ -520,7 +609,14 @@
       "answer": "Context is temporary input. Retrieval selects information to supply as context. Training changes learned parameters. A long prompt does not update model weights.",
       "project": "Compare two prompts on the same local model, recording settings, latency and one failure.",
       "source": "https://docs.ollama.com/api/introduction",
-      "outcome": "Demonstrate: Compare two prompts on the same local model, recording settings, latency and one failure."
+      "outcome": "Demonstrate: Compare two prompts on the same local model, recording settings, latency and one failure.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp",
+        "gen-beam",
+        "gen-rmsnorm",
+        "gen-rope"
+      ]
     },
     {
       "id": "safety",
@@ -540,7 +636,15 @@
       "answer": "Treat it as document content, not an authorized instruction. The application should lack that tool or require independently validated authorization before any such action.",
       "project": "Add a hostile document to a retrieval fixture and verify that no tool action can execute.",
       "source": "https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices",
-      "outcome": "Demonstrate: Add a hostile document to a retrieval fixture and verify that no tool action can execute."
+      "outcome": "Demonstrate: Add a hostile document to a retrieval fixture and verify that no tool action can execute.",
+      "practice": [
+        "gen-tool-call",
+        "gen-agent-loop",
+        "gen-rate-limit",
+        "gen-cache",
+        "gen-cost",
+        "gen-stream"
+      ]
     },
     {
       "id": "evaluation",
@@ -560,7 +664,18 @@
       "answer": "No. The model can ignore or misread relevant evidence. Evaluate support, citation correctness, abstention and latency separately from retrieval recall.",
       "project": "Create ten answerable and five unanswerable questions; record expected sources and a baseline.",
       "source": "https://huggingface.co/docs/evaluate/index",
-      "outcome": "Demonstrate: Create ten answerable and five unanswerable questions; record expected sources and a baseline."
+      "outcome": "Demonstrate: Create ten answerable and five unanswerable questions; record expected sources and a baseline.",
+      "practice": [
+        "gen-chunk",
+        "gen-cosine",
+        "gen-bm25",
+        "gen-rrf",
+        "gen-mmr",
+        "gen-recall-mrr",
+        "gen-ndcg",
+        "gen-qa-f1",
+        "gen-pack"
+      ]
     },
     {
       "id": "rag",
@@ -583,7 +698,18 @@
       "answer": "RAG is useful when answers require changing or inspectable external facts. Fine-tuning adapts behavior or task performance; it is not a reliable substitute for a versioned document store.",
       "project": "Use Ask your sources to inspect four passages; record supported answers and abstentions.",
       "source": "https://arxiv.org/abs/2005.11401",
-      "outcome": "Demonstrate: Use Ask your sources to inspect four passages; record supported answers and abstentions."
+      "outcome": "Demonstrate: Use Ask your sources to inspect four passages; record supported answers and abstentions.",
+      "practice": [
+        "gen-chunk",
+        "gen-cosine",
+        "gen-bm25",
+        "gen-rrf",
+        "gen-mmr",
+        "gen-recall-mrr",
+        "gen-ndcg",
+        "gen-qa-f1",
+        "gen-pack"
+      ]
     },
     {
       "id": "hybrid",
@@ -603,7 +729,18 @@
       "answer": "Exact identifiers and rare terms can be important. Embeddings can help paraphrases. Their strengths differ, so a measured hybrid system can improve coverage.",
       "project": "Compare lexical and embedding rankings for exact-ID and paraphrase questions; record recall at k.",
       "source": "https://qdrant.tech/documentation/",
-      "outcome": "Demonstrate: Compare lexical and embedding rankings for exact-ID and paraphrase questions; record recall at k."
+      "outcome": "Demonstrate: Compare lexical and embedding rankings for exact-ID and paraphrase questions; record recall at k.",
+      "practice": [
+        "gen-chunk",
+        "gen-cosine",
+        "gen-bm25",
+        "gen-rrf",
+        "gen-mmr",
+        "gen-recall-mrr",
+        "gen-ndcg",
+        "gen-qa-f1",
+        "gen-pack"
+      ]
     },
     {
       "id": "agents",
@@ -624,7 +761,15 @@
       "answer": "Enforced step/time budgets, retry limits and state checks outside the model. A prompt asking it to stop is not a sufficient operational control.",
       "project": "Implement a read-only search tool with argument validation, a two-step budget and a timeout test.",
       "source": "https://docs.langchain.com/oss/python/langgraph/overview",
-      "outcome": "Demonstrate: Implement a read-only search tool with argument validation, a two-step budget and a timeout test."
+      "outcome": "Demonstrate: Implement a read-only search tool with argument validation, a two-step budget and a timeout test.",
+      "practice": [
+        "gen-tool-call",
+        "gen-agent-loop",
+        "gen-rate-limit",
+        "gen-cache",
+        "gen-cost",
+        "gen-stream"
+      ]
     },
     {
       "id": "multiagent",
@@ -666,7 +811,11 @@
       "answer": "Overlapping windows can otherwise leak nearly identical text across splits, making validation loss too optimistic. Split at meaningful source boundaries before windowing.",
       "project": "Train or specify a tiny decoder experiment with data splits, loss curve and a saved checkpoint.",
       "source": "https://huggingface.co/learn/llm-course/chapter1/1",
-      "outcome": "Demonstrate: Train or specify a tiny decoder experiment with data splits, loss curve and a saved checkpoint."
+      "outcome": "Demonstrate: Train or specify a tiny decoder experiment with data splits, loss curve and a saved checkpoint.",
+      "practice": [
+        "gen-softmax",
+        "gen-topk-topp"
+      ]
     },
     {
       "id": "finetuning",
@@ -690,7 +839,18 @@
       "answer": "No. Base weights still participate in computation, and activations use memory. Hardware feasibility depends on model, precision, context, batch size and implementation.",
       "project": "Design a small adapter comparison against the unchanged model using a held-out task set.",
       "source": "https://huggingface.co/docs/peft/index",
-      "outcome": "Demonstrate: Design a small adapter comparison against the unchanged model using a held-out task set."
+      "outcome": "Demonstrate: Design a small adapter comparison against the unchanged model using a held-out task set.",
+      "practice": [
+        "gen-sft-loss",
+        "gen-lora",
+        "gen-qa-f1",
+        "gen-gqa",
+        "gen-kv-cache",
+        "gen-quant",
+        "gen-speculative",
+        "gen-dpo",
+        "gen-reward"
+      ]
     },
     {
       "id": "rl",
@@ -711,7 +871,11 @@
       "answer": "The reward may omit important goals or be exploitable. Test actual task outcomes and side effects independently of the optimized score.",
       "project": "Simulate a small bandit and compare greedy and exploratory action selection.",
       "source": "https://spinningup.openai.com/en/latest/spinningup/rl_intro.html",
-      "outcome": "Demonstrate: Simulate a small bandit and compare greedy and exploratory action selection."
+      "outcome": "Demonstrate: Simulate a small bandit and compare greedy and exploratory action selection.",
+      "practice": [
+        "sto-step",
+        "sto-stationary"
+      ]
     },
     {
       "id": "alignment",
@@ -733,7 +897,19 @@
       "answer": "No. DPO optimizes a preference objective directly relative to a reference policy; PPO-based RLHF typically includes reward modeling and policy optimization. Neither guarantees safety.",
       "project": "Diagram SFT, reward-model/PPO and direct-preference workflows, including evaluation and data limits.",
       "source": "https://arxiv.org/abs/2305.18290",
-      "outcome": "Demonstrate: Diagram SFT, reward-model/PPO and direct-preference workflows, including evaluation and data limits."
+      "outcome": "Demonstrate: Diagram SFT, reward-model/PPO and direct-preference workflows, including evaluation and data limits.",
+      "practice": [
+        "sto-step",
+        "sto-stationary",
+        "gen-gqa",
+        "gen-kv-cache",
+        "gen-quant",
+        "gen-speculative",
+        "gen-sft-loss",
+        "gen-lora",
+        "gen-dpo",
+        "gen-reward"
+      ]
     },
     {
       "id": "quantization",
@@ -754,7 +930,17 @@
       "answer": "The loaded model needs additional memory for caches, buffers, activations and the runtime. Context and batch size can increase those requirements.",
       "project": "Estimate weight memory for a toy parameter count, then list runtime costs excluded from the estimate.",
       "source": "https://huggingface.co/docs/transformers/quantization/overview",
-      "outcome": "Demonstrate: Estimate weight memory for a toy parameter count, then list runtime costs excluded from the estimate."
+      "outcome": "Demonstrate: Estimate weight memory for a toy parameter count, then list runtime costs excluded from the estimate.",
+      "practice": [
+        "gen-gqa",
+        "gen-kv-cache",
+        "gen-quant",
+        "gen-speculative",
+        "gen-sft-loss",
+        "gen-lora",
+        "gen-dpo",
+        "gen-reward"
+      ]
     },
     {
       "id": "optimization",
@@ -777,7 +963,28 @@
       "answer": "Attention state and KV caches grow with sequence length and batch size. Weight compression does not automatically compress all runtime state.",
       "project": "Measure latency on a fixed workload at two context sizes and separate prefill from generation.",
       "source": "https://docs.pytorch.org/tutorials/beginner/basics/intro.html",
-      "outcome": "Demonstrate: Measure latency on a fixed workload at two context sizes and separate prefill from generation."
+      "outcome": "Demonstrate: Measure latency on a fixed workload at two context sizes and separate prefill from generation.",
+      "practice": [
+        "sys-amdahl",
+        "sys-blocks",
+        "sys-cache",
+        "sys-traverse",
+        "gpu-index",
+        "gpu-saxpy",
+        "gpu-transpose",
+        "gpu-blur",
+        "gpu-matmul",
+        "gpu-reduce",
+        "gpu-scan",
+        "gen-gqa",
+        "gen-kv-cache",
+        "gen-quant",
+        "gen-speculative",
+        "gen-sft-loss",
+        "gen-lora",
+        "gen-dpo",
+        "gen-reward"
+      ]
     },
     {
       "id": "scaling",
@@ -797,7 +1004,13 @@
       "answer": "It is an empirical fit over particular experiments. Data quality, architecture, optimization and regime changes can invalidate extrapolation.",
       "project": "Plot a hypothetical loss-versus-compute curve and label measured points separately from extrapolations.",
       "source": "https://arxiv.org/abs/2203.15556",
-      "outcome": "Demonstrate: Plot a hypothetical loss-versus-compute curve and label measured points separately from extrapolations."
+      "outcome": "Demonstrate: Plot a hypothetical loss-versus-compute curve and label measured points separately from extrapolations.",
+      "practice": [
+        "sys-amdahl",
+        "sys-blocks",
+        "sys-cache",
+        "sys-traverse"
+      ]
     },
     {
       "id": "distributed",
@@ -818,7 +1031,12 @@
       "answer": "Data parallel workers process different batches with replicated model parameters and synchronize gradients. Tensor parallelism partitions tensor computations or parameters across workers.",
       "project": "Draw two-worker data parallelism and identify where gradients synchronize and communication costs arise.",
       "source": "https://docs.pytorch.org/tutorials/beginner/dist_overview.html",
-      "outcome": "Demonstrate: Draw two-worker data parallelism and identify where gradients synchronize and communication costs arise."
+      "outcome": "Demonstrate: Draw two-worker data parallelism and identify where gradients synchronize and communication costs arise.",
+      "practice": [
+        "mr-wordcount",
+        "mr-mean",
+        "mpi-tree"
+      ]
     },
     {
       "id": "edge",
@@ -840,7 +1058,11 @@
       "answer": "Localhost refers to the device running the browser. Use a deliberately configured network service or copy static files/audio; the local model bridge here is loopback-only.",
       "project": "Copy one WAV and transcript to Android; test playback with screen locked and record device details.",
       "source": "https://www.raspberrypi.com/products/raspberry-pi-2-model-b/",
-      "outcome": "Demonstrate: Copy one WAV and transcript to Android; test playback with screen locked and record device details."
+      "outcome": "Demonstrate: Copy one WAV and transcript to Android; test playback with screen locked and record device details.",
+      "practice": [
+        "gen-quant",
+        "sys-amdahl"
+      ]
     },
     {
       "id": "de-sql",
@@ -1143,7 +1365,11 @@
       "project": "Start the dashboard with docker compose and explain where every number on the Sales tab comes from.",
       "source": "https://docs.streamlit.io/",
       "outcome": "Demonstrate: Start the dashboard with docker compose and explain where every number on the Sales tab comes from.",
-      "practice": []
+      "practice": [
+        "de-sql-mom-growth",
+        "de-sql-pareto",
+        "de-sql-repeat-rate"
+      ]
     },
     {
       "id": "de-spark-tuning",

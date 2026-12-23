@@ -1,0 +1,61 @@
+plugins {
+    id "com.android.application"
+}
+
+// Signing: the same key on every build, so a new APK installs over the old one and keeps your data.
+// If the repository has the ANDROID_KEYSTORE_B64 secret, CI writes it to android/release.jks and that key is
+// used instead (a private key; switching to it means uninstalling once).
+def releaseKey = rootProject.file("release.jks")
+def repoKey = rootProject.file("dinachari-signing.jks")
+def buildNumber = (System.getenv("VERSION_CODE") ?: "1") as int
+
+android {
+    namespace "io.github.manojhunasimarad.dinachari"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.github.manojhunasimarad.dinachari"
+        minSdk 26
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1." + buildNumber
+    }
+
+    signingConfigs {
+        release {
+            if (releaseKey.exists()) {
+                storeFile releaseKey
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS") ?: "dinachari"
+                keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+            } else {
+                storeFile repoKey
+                storePassword "dinachari-android"
+                keyAlias "dinachari"
+                keyPassword "dinachari-android"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    // Barcode and QR decoding for the wake-up task (pure Java, no Google services).
+    implementation "com.google.zxing:core:3.5.3"
+}

@@ -1,0 +1,27 @@
+{
+ "outcome": "Store and look up values by key with std::map, count things, and check whether a key exists.",
+ "intro": "<p>A <code>std::map</code> stores pairs of key and value, like a Python dict, and keeps the keys sorted. <code>m[key]</code> reads or writes a value. Careful: if the key is missing, <code>m[key]</code> adds it with a default value (0 for numbers).</p><p>To ask whether a key is there without adding it, use <code>m.count(key)</code> (1 or 0) or <code>m.find(key)</code>.</p>",
+ "examples": [
+  {
+   "file": "1-count-words.cpp",
+   "title": "Count words with a map",
+   "explain": "Because a missing key starts at 0, counts[w] += 1 is the whole counting step. The map prints in key order."
+  },
+  {
+   "file": "2-look-up.cpp",
+   "title": "Look up without adding",
+   "explain": "count and find only look. The [] on the last lines adds meena, which is easy to do by accident."
+  }
+ ],
+ "differences": [
+  "m[key] adds a missing key with value 0; Python's d[key] raises KeyError. Use m.count(key) or m.find(key) to look without adding.",
+  "std::map keeps its keys sorted. std::unordered_map is the faster, unordered one, closer to a Python dict.",
+  "Looping gives key and value together: for (const auto& [key, value] : m)."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "What does this print?",
+  "explain": "m['a'] += 1 adds 'a' with 0 and then adds 1. Reading m['c'] also adds 'c' (with 0), so there are 3 keys. A map is sorted, so the first key is 'a'."
+ }
+}

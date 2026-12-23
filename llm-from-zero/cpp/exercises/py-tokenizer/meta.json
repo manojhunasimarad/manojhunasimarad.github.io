@@ -1,0 +1,14 @@
+{
+ "title": "A character tokenizer",
+ "signature": "class CharTokenizer",
+ "hints": [
+  "In the constructor, build chars from a std::set (unique and sorted), set vocab_size to chars.size(), then fill stoi and itos in one loop over the positions.",
+  "encode: start an empty vector; for each character look it up with stoi.find(ch). If find returns stoi.end(), the character is unknown: return std::nullopt.",
+  "decode: start an empty string and add itos.at(id) for each id."
+ ],
+ "differences": [
+  "Python raises ValueError for an unknown character. Here encode returns std::optional: either the ids or nothing (std::nullopt), and the caller checks. (C++ has exceptions too, but this in-browser compiler cannot use them.)",
+  "self.chars becomes a member variable; the constructor has the class's name and no return type.",
+  "stoi.at(ch) fails loudly for a missing key; stoi[ch] would quietly add it with value 0."
+ ]
+}

@@ -1,0 +1,985 @@
+{
+ "version": 1,
+ "updated": "2026-12-02",
+ "policy": "Preferred reference pool from the owner's subscriptions (121 handles, transcribed from screenshots). A handle being listed is not a review. Only resources with status 'selected' appear in lessons, at most two per lesson and language. Opening a resource never counts as progress.",
+ "statuses": {
+  "selected": "reviewed and shown in a lesson",
+  "candidate": "identity or content partly checked; not shown",
+  "unavailable": "could not be reached; not proof it was removed",
+  "superseded": "replaced by a better fit",
+  "pool": "listed by the owner; not reviewed yet"
+ },
+ "inventory": [
+  {
+   "name": "Two Minute Papers",
+   "handle": "@TwoMinutePapers",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Latent Space",
+   "handle": "@LatentSpacePod",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "DataTalksClub",
+   "handle": "@DataTalksClub",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Andy Stapleton",
+   "handle": "@DrAndyStapleton",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Matthew Berman",
+   "handle": "@matthew_berman",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "NVIDIA Developer",
+   "handle": "@NVIDIADeveloper",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Hamel Husain",
+   "handle": "@hamelhusain7140",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Lex Fridman",
+   "handle": "@lexfridman",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Dwarkesh Patel",
+   "handle": "@DwarkeshPatel",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Welch Labs",
+   "handle": "@WelchLabs",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Computerphile",
+   "handle": "@Computerphile",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "The PrimeTime",
+   "handle": "@ThePrimeTimeagen",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "ByteMonk",
+   "handle": "@ByteMonk",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "ArjanCodes",
+   "handle": "@ArjanCodes",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Discover AI",
+   "handle": "@code4AI",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Kola Olayinka",
+   "handle": "@aichef247",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Dr Amina Yonis",
+   "handle": "@DrAminaYonis",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "IBM Technology",
+   "handle": "@IBMTechnology",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "GeeksforGeeks",
+   "handle": "@GeeksforGeeksVideos",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Alexander Jung",
+   "handle": "@alexjung111",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "NeetCode",
+   "handle": "@NeetCode",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Fireship",
+   "handle": "@Fireship",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Microsoft Research",
+   "handle": "@MicrosoftResearch",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Hugging Face",
+   "handle": "@HuggingFace",
+   "status": "candidate",
+   "reviewed": true
+  },
+  {
+   "name": "freeCodeCamp.org",
+   "handle": "@freecodecamp",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Google for Developers",
+   "handle": "@GoogleDevelopers",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "TileStats",
+   "handle": "@tilestats",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "3Blue1Brown",
+   "handle": "@3blue1brown",
+   "status": "selected",
+   "reviewed": true
+  },
+  {
+   "name": "FloatHeadPhysics",
+   "handle": "@Mahesh_Shenoy",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Programming Live with Larry",
+   "handle": "@Algorithmist",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Murtaza's Workshop - Rob...",
+   "handle": "@murtazasworkshop",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Vizuara",
+   "handle": "@vizuara",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Luis Serrano Academy",
+   "handle": "@SerranoAcademy",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Gaurav Sen",
+   "handle": "@gkcs",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Stanford Online",
+   "handle": "@stanfordonline",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Developers Digest",
+   "handle": "@DevelopersDigest",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "take U forward",
+   "handle": "@takeUforward",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Visual Studio Code",
+   "handle": "@code",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Siraj Raval",
+   "handle": "@SirajRaval",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Sam Witteveen",
+   "handle": "@samwitteveenai",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "NVIDIA",
+   "handle": "@NVIDIA",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Luke Ditria",
+   "handle": "@LukeDitria",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Zerodha Varsity",
+   "handle": "@varsitybyzerodha",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Google Cloud Tech",
+   "handle": "@googlecloudtech",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Google",
+   "handle": "@Google",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "DigiKey",
+   "handle": "@digikey",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "CampusX",
+   "handle": "@campusx-official",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Harvard University",
+   "handle": "@harvard",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Andrej Karpathy",
+   "handle": "@AndrejKarpathy",
+   "status": "selected",
+   "reviewed": true
+  },
+  {
+   "name": "DeepLearningAI",
+   "handle": "@Deeplearningai",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "stoney codes",
+   "handle": "@stoneycodes",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Patrick J",
+   "handle": "@patrickjmt",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Intel Devs",
+   "handle": "@IntelDevs",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "hackerdashery",
+   "handle": "@hackerdashery",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "The Full Stack",
+   "handle": "@The_Full_Stack",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "AI Jason",
+   "handle": "@AIJasonZ",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "AI Explained",
+   "handle": "@aiexplained-official",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Amichai Mantinband",
+   "handle": "@amantinband",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Hussein Nasser",
+   "handle": "@hnasr",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Michael Bronstein",
+   "handle": "@MichaelBronsteinGDL",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Andrew Hu",
+   "handle": "@andrewhu7214",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "ByteByteGo",
+   "handle": "@ByteByteGo",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "ThePrimeagen",
+   "handle": "@ThePrimeagen",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "跟李沐学AI",
+   "handle": "@mu_li",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Aleksa Gordić - The AI Epip...",
+   "handle": "@TheAIEpiphany",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Consensus",
+   "handle": "@ConsensusApp",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Joseph Redmon",
+   "handle": "@pjreddie",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "William Lin (tmwilliamlin168)",
+   "handle": "@tmwilliamlin168",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Jason Liu",
+   "handle": "@jxnlco",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Machine Learning Street T...",
+   "handle": "@MachineLearningStreetTalk",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "TensorFlow",
+   "handle": "@TensorFlow",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Jeff Heaton",
+   "handle": "@HeatonResearch",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Radu Mariescu-Istodor",
+   "handle": "@Radu",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Jeremy Howard",
+   "handle": "@howardjeremyp",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Alexander Amini",
+   "handle": "@AAmini",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Pradip Nichite",
+   "handle": "@FutureSmartAI",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "1littlecoder",
+   "handle": "@1littlecoder",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Nicholas Renotte",
+   "handle": "@NicholasRenotte",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "PyImageSearch",
+   "handle": "@PyImageSearch",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Professor Bryce",
+   "handle": "@csprof",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Rickard Brüel Gabrielsson",
+   "handle": "@Red_Blue_Green",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Ashish Pratap Singh",
+   "handle": "@ashishps_1",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "AlgoMasterIO",
+   "handle": "@algomaster-io",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "caltech",
+   "handle": "@caltech",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Stanley Chan",
+   "handle": "@stanleychan2757",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Cracking Concepts by Kira...",
+   "handle": "@crackingconcepts",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Blitz Kim",
+   "handle": "@blitzkim4319",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "CodeEmporium",
+   "handle": "@CodeEmporium",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "AI Coffee Break with Letitia",
+   "handle": "@AICoffeeBreak",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Dave Ebbelaar",
+   "handle": "@daveebbelaar",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Yannic Kilcher",
+   "handle": "@YannicKilcher",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Aladdin Persson",
+   "handle": "@AladdinPersson",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Umar Jamil",
+   "handle": "@umarjamilai",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Kilian Weinberger",
+   "handle": "@kilianweinberger698",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Arxiv Insights",
+   "handle": "@ArxivInsights",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Data Science Courses",
+   "handle": "@DataScienceCoursesUW",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Anthropic",
+   "handle": "@anthropic-ai",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Sebastian Raschka",
+   "handle": "@SebastianRaschka",
+   "status": "candidate",
+   "reviewed": true
+  },
+  {
+   "name": "Nick Chapsas",
+   "handle": "@nickchapsas",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Vasilios Syrakis",
+   "handle": "@vsyrakis",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "StatQuest with Josh Starm...",
+   "handle": "@statquest",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "sciwrite stanford",
+   "handle": "@sciwritestanford1636",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Chris Rycroft",
+   "handle": "@chrisrycroft2010",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "MIT OpenCourseWare",
+   "handle": "@mitocw",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "BrainOmega",
+   "handle": "@BrainOmega",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "sentdex",
+   "handle": "@sentdex",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Samson Zhang",
+   "handle": "@SamsonZhangTheSalmon",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Corey Schafer",
+   "handle": "@coreyms",
+   "status": "candidate",
+   "reviewed": true
+  },
+  {
+   "name": "Greg Hogg",
+   "handle": "@GregHogg",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Edge Impulse",
+   "handle": "@EdgeImpulse",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Visually Explained",
+   "handle": "@VisuallyExplained",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Meta Open Source",
+   "handle": "@FacebookOpenSource",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Anthony D. Mays",
+   "handle": "@AnthonyDMays",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Google TechTalks",
+   "handle": "@GoogleTechTalks",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Steve Brunton",
+   "handle": "@Eigensteve",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Daniel Bourke",
+   "handle": "@mrdbourke",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Python Tutorials for Digital ...",
+   "handle": "@python-programming",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Understanding Machine Le...",
+   "handle": "@understandingmachinelearni6331",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Siddhardhan",
+   "handle": "@Siddhardhan",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "San Diego Machine Learning",
+   "handle": "@SanDiegoMachineLearning",
+   "status": "pool",
+   "reviewed": false
+  },
+  {
+   "name": "Data Science Analytics",
+   "handle": "@datascienceanalytics1826",
+   "status": "pool",
+   "reviewed": false
+  }
+ ],
+ "resources": [
+  {
+   "id": "py-numbers-official",
+   "status": "selected",
+   "lessons": [
+    "py-01"
+   ],
+   "forLang": "python",
+   "objective": "Arithmetic operators, / versus //, and assigning to variables in Python",
+   "creator": "Python Software Foundation (Python documentation)",
+   "handle": null,
+   "inPool": false,
+   "title": "3. An Informal Introduction to Python, section 3.1.1 Numbers",
+   "url": "https://docs.python.org/3/tutorial/introduction.html#numbers",
+   "kind": "text",
+   "level": "beginner",
+   "prerequisites": "None",
+   "spoken": "English (text)",
+   "code": "Python",
+   "why": "The official tutorial's numbers section: +, -, *, /, //, %, ** and = with short examples, and why / always gives a float.",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the page",
+    "examined": "Page title, section anchor #numbers, and that the section covers each operator, '/ always returns a float', assignment with =, and the NameError for an undefined name."
+   },
+   "caveats": "The page shows Python 3.15 documentation; the behaviour in this section is the same in the Python 3.12 that runs in this site.",
+   "poolNote": "No resource from the preferred channels could be verified for this objective in this session; see candidate corey-ints-floats."
+  },
+  {
+   "id": "cpp-arith-learncpp",
+   "status": "selected",
+   "lessons": [
+    "py-01"
+   ],
+   "forLang": "cpp",
+   "objective": "Integer versus floating-point division and the remainder operator in C++",
+   "creator": "Learn C++ (learncpp.com)",
+   "handle": null,
+   "inPool": false,
+   "title": "6.2 — Arithmetic operators",
+   "url": "https://www.learncpp.com/cpp-tutorial/arithmetic-operators/",
+   "kind": "text",
+   "level": "beginner",
+   "prerequisites": "Variables and std::cout (lesson 1 of this course covers both)",
+   "spoken": "English (text)",
+   "code": "C++",
+   "why": "Shows why 7 / 4 is 1 in C++, how to get 1.75 with a double or static_cast, and that dividing an int by 0 is undefined behaviour.",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the page",
+    "examined": "Title; the -7 / 4 = -1 example; floating-point division when either operand is floating point; static_cast to double; integer divide by zero is undefined behaviour; the compound assignment operators. The page shows an update on February 14, 2025."
+   },
+   "caveats": "Refers to earlier learncpp lessons (static_cast in 4.12) that this course does not require.",
+   "poolNote": "No C++ beginner resource from the preferred channels could be verified in this session; reported as a coverage gap."
+  },
+  {
+   "id": "3b1b-gradient-descent",
+   "status": "selected",
+   "lessons": [
+    "s1-01"
+   ],
+   "forLang": "any",
+   "objective": "Gradient descent as walking downhill on a cost function; the learning rate",
+   "creator": "3Blue1Brown",
+   "handle": "@3blue1brown",
+   "inPool": true,
+   "title": "Gradient descent, how neural networks learn (Chapter 2)",
+   "url": "https://www.3blue1brown.com/lessons/gradient-descent",
+   "kind": "text with animations",
+   "level": "beginner to intermediate",
+   "prerequisites": "Chapter 1 of the same series ('But what is a Neural Network?') helps; no calculus beyond the idea of a slope",
+   "spoken": "English (text)",
+   "code": "None",
+   "why": "A picture-first explanation: the cost as a landscape, the negative gradient as the downhill direction, and why too large a step overshoots.",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the lesson page",
+    "examined": "Full written lesson on the page; topics in order: recap, learning as minimising a function, the cost function, averaging over examples, stepping downhill and step size, the gradient as steepest increase, the negative gradient as a vector of nudges; the learning rate eta and overshooting."
+   },
+   "caveats": "The page's 'Next lesson' link goes to 'Analyzing our neural network', not to backpropagation."
+  },
+  {
+   "id": "karpathy-micrograd-backprop",
+   "status": "selected",
+   "lessons": [
+    "s2-01"
+   ],
+   "forLang": "any",
+   "objective": "Backpropagation through an expression graph, one node at a time, building a Value class",
+   "creator": "Andrej Karpathy",
+   "handle": "@AndrejKarpathy",
+   "inPool": true,
+   "title": "The spelled-out intro to neural networks and backpropagation: building micrograd",
+   "url": "https://www.youtube.com/watch?v=VMj-3S1tku0&t=1149s",
+   "kind": "video segment",
+   "segment": {
+    "start": "19:09",
+    "last": "1:22:28",
+    "what": "from the chapter where the Value object is started, through manual backpropagation, the backward function for each operation, and the chapter on the bug when one node is used twice",
+    "note": "Chapter start times from the author's description; where the last chapter ends was not checked."
+   },
+   "duration": "2 h 25 min (whole video)",
+   "level": "intermediate",
+   "prerequisites": "Python you can read and write; derivatives at high-school level (the author's stated prerequisites)",
+   "spoken": "English",
+   "code": "Python (plain; one later segment compares with PyTorch)",
+   "why": "Builds the same Value class and backward() this lesson asks you to write, slowly, with a graph drawn for every step.",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the video page and the author's course page; read the repository README",
+    "examined": "Exact title, channel and upload date (16 Aug 2022) on YouTube; the chapter timestamps in the author's description; prerequisites and duration on karpathy.ai/zero-to-hero.html; the micrograd README (MIT licence, ~100-line engine, example values)."
+   },
+   "caveats": "Captions were not checked. The lesson's reading list already links the micrograd repository (bk_zth_micrograd); this adds the matching video segment, not a duplicate."
+  },
+  {
+   "id": "karpathy-gpt-attention",
+   "status": "selected",
+   "lessons": [
+    "s4-01"
+   ],
+   "forLang": "any",
+   "objective": "Self-attention, multi-head attention and the transformer block, built step by step with tensor shapes",
+   "creator": "Andrej Karpathy",
+   "handle": "@AndrejKarpathy",
+   "inPool": true,
+   "title": "Let's build GPT: from scratch, in code, spelled out.",
+   "url": "https://www.youtube.com/watch?v=kCc8FmEb1nY&t=2533s",
+   "kind": "video segment",
+   "segment": {
+    "start": "42:13",
+    "last": "1:32:51",
+    "what": "from averaging past context, through the matrix-multiply trick, self-attention, scaling by sqrt(head_size), multi-head attention, feed-forward and residual connections, to the layernorm chapter",
+    "note": "Chapter start times from the author's description; where the last chapter ends was not checked."
+   },
+   "duration": "1 h 56 min (whole video)",
+   "level": "advanced",
+   "prerequisites": "Python and PyTorch basics; the author recommends watching his earlier makemore videos first",
+   "spoken": "English",
+   "code": "Python with PyTorch",
+   "why": "Derives attention as weighted averaging in four small versions, which is the clearest route to the shapes in this lesson's check.",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the video page and the author's course page",
+    "examined": "Exact title, channel and upload date (17 Jan 2023); every chapter timestamp in the author's description; duration and recommendation on karpathy.ai/zero-to-hero.html."
+   },
+   "caveats": "Captions were not checked. PyTorch APIs in the video are basic (nn.Linear, softmax, masked_fill) and still current; nanoGPT (already in the reading list as bk_zth_gpt) is the maintained code."
+  },
+  {
+   "id": "corey-ints-floats",
+   "status": "candidate",
+   "lessons": [
+    "py-01"
+   ],
+   "forLang": "python",
+   "creator": "Corey Schafer",
+   "handle": "@coreyms",
+   "inPool": true,
+   "title": "Python Tutorial for Beginners 3: Integers and Floats - Working with Numeric Data",
+   "url": "https://www.youtube.com/watch?v=khKv-8q7YmY",
+   "kind": "video",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the video page",
+    "examined": "Title, channel (handle @coreyms from the description) and upload date (17 May 2017). The description says it covers arithmetic and comparisons. The author's code repository (MIT) lists a Python-Ints folder, but its contents could not be fetched (blocked for automated access)."
+   },
+   "why": "Likely a good spoken alternative for lesson 1.",
+   "blocker": "Content not reviewed: no transcript or code could be examined in this session. Duration was only seen on a third-party site, so it is not recorded."
+  },
+  {
+   "id": "corey-conditionals",
+   "status": "candidate",
+   "lessons": [
+    "py-02"
+   ],
+   "forLang": "python",
+   "creator": "Corey Schafer",
+   "handle": "@coreyms",
+   "inPool": true,
+   "title": "Python Tutorial for Beginners 6: Conditionals and Booleans - If, Else, and Elif Statements",
+   "url": null,
+   "kind": "video",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Searched",
+    "examined": "The exact title appears on the author's Patreon post (18 May 2017)."
+   },
+   "blocker": "The YouTube URL could not be verified, so it is not published."
+  },
+  {
+   "id": "3b1b-neural-networks",
+   "status": "candidate",
+   "lessons": [],
+   "forLang": "any",
+   "creator": "3Blue1Brown",
+   "handle": "@3blue1brown",
+   "inPool": true,
+   "title": "But what is a Neural Network? (Chapter 1)",
+   "url": "https://www.3blue1brown.com/lessons/neural-networks/",
+   "kind": "text with animations",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the lesson page",
+    "examined": "Full written lesson; topics: digit recognition, layers, weights and biases, sigmoid, 13,002 parameters, matrix notation."
+   },
+   "blocker": "Reviewed, but no current lesson's objective is 'what a neural network is'; it is the prerequisite of 3b1b-gradient-descent."
+  },
+  {
+   "id": "raschka-ch03-attention",
+   "status": "candidate",
+   "lessons": [
+    "s4-01"
+   ],
+   "forLang": "any",
+   "creator": "Sebastian Raschka",
+   "handle": "@SebastianRaschka",
+   "inPool": true,
+   "title": "LLMs-from-scratch, Chapter 3: Coding Attention Mechanisms (main notebook)",
+   "url": "https://github.com/rasbt/LLMs-from-scratch/blob/main/ch03/01_main-chapter-code/ch03.ipynb",
+   "kind": "notebook",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Fetched the repository README",
+    "examined": "Chapter list, notebook path, stated prerequisites (strong Python; PyTorch basics, with Appendix A as an introduction). The notebook itself could not be fetched."
+   },
+   "blocker": "Already in the lesson's reading list as bk_llms_ch03; not repeated in the optional section."
+  },
+  {
+   "id": "hf-llm-course",
+   "status": "candidate",
+   "lessons": [],
+   "forLang": "any",
+   "creator": "Hugging Face",
+   "handle": "@HuggingFace",
+   "inPool": true,
+   "title": "LLM Course",
+   "url": "https://huggingface.co/learn/llm-course/chapter1/1",
+   "kind": "course",
+   "verified": {
+    "on": "2026-12-02",
+    "method": "Not fetched in this session",
+    "examined": "Nothing yet."
+   },
+   "blocker": "Expects good Python and an introductory deep-learning course first; a fit for the later RAG and fine-tuning lessons once reviewed."
+  }
+ ]
+}

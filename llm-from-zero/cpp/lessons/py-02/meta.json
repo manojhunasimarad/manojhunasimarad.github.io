@@ -1,0 +1,27 @@
+{
+ "outcome": "Make decisions with if / else if / else and repeat work with for and while loops.",
+ "intro": "<p>A <b>condition</b> is an expression that is true or false, written in round brackets after <code>if</code> or <code>while</code>. The code to run goes inside curly braces <code>{ }</code>. C++ uses the braces, not the indentation, to decide what belongs to the if or the loop; indent anyway so people can read it.</p><p>A <b>for</b> loop has three parts: where to start, when to keep going, and what to do after each pass.</p>",
+ "examples": [
+  {
+   "file": "1-if.cpp",
+   "title": "Choosing with if",
+   "explain": "Python's elif is else if in C++."
+  },
+  {
+   "file": "2-loops.cpp",
+   "title": "Counting with for, repeating with while",
+   "explain": "for (int i = 1; i < 5; ++i) is Python's for i in range(1, 5). ++i adds one to i. The while loop runs until its condition is false: 20, 10, 5, 16, 8, 4, 2, 1 is seven steps."
+  }
+ ],
+ "differences": [
+  "Python uses indentation to group lines; C++ uses { } (indentation is only for readers).",
+  "Python's elif is else if; and / or / not are &&, || and ! in C++.",
+  "range(a, b) has no direct C++ twin: write the start, the condition and the step in the for loop."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "How many lines does this print, and what are they?",
+  "explain": "The loop stops before i reaches 3, like range(3) in Python."
+ }
+}

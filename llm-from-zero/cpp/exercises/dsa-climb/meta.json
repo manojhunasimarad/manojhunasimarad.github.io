@@ -1,0 +1,13 @@
+{
+ "title": "Ways to climb stairs",
+ "signature": "long long count_ways(int n)",
+ "hints": [
+  "The last move to step n is either 1 step (from n-1) or 2 steps (from n-2), so ways(n) = ways(n-1) + ways(n-2).",
+  "Keep only the last two counts in two variables instead of a whole table.",
+  "C++ has no a, b = b, a + b: use a temporary variable for the new value."
+ ],
+ "differences": [
+  "Python's a, b = b, a + b swaps in one line; C++ needs a temporary (or std::tie).",
+  "The counts grow like Fibonacci numbers. A long long holds them up to n = 91; Python would keep going with bigger integers."
+ ]
+}

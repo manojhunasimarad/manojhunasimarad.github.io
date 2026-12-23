@@ -1,5 +1,6 @@
 // The progress bar, the ETL guide's tick boxes and today's checklist (journey-core.mjs).
 import test from 'node:test';
+import { studyDay } from '../clock-core.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {
@@ -59,7 +60,7 @@ test('guide progress counts per section and finds the first section with open bo
   assert.equal(p1.sections.find(s => s.id === 'setup').done, p1.sections.find(s => s.id === 'setup').total);
   assert.equal(p1.next.id, 'latest');
   assert(p1.pct > 0 && p1.pct < 100);
-  assert.equal(ticksOn(st, dayKey(new Date(5000))), p1.done);
+  assert.equal(ticksOn(st, studyDay(5000)), p1.done);
 });
 
 test('solved exercises are mirrored once and merge to the first time seen', () => {

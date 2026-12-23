@@ -1,0 +1,5 @@
+In-browser C++ compiler used by LLM From Zero ("Run" for C++ lessons and exercises).
+From https://github.com/binji/wasm-clang (commit 648c4a89997a351eef75cdaec3ef5b89d4937dec, 2023-12-07):
+clang 8.0.1 and wasm-ld built for WebAssembly, a WASI sysroot with libc++, and memfs.
+The binaries are gzip-compressed here (*.gz) and decompressed in the browser; shared.js is unmodified.
+Licences: LICENSE (Apache 2.0, wasm-clang) and LICENSE.llvm (Apache 2.0 with LLVM exceptions).

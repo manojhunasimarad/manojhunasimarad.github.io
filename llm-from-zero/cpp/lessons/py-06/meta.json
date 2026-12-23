@@ -1,0 +1,27 @@
+{
+ "outcome": "Write a text file, read it back line by line, and read a whole file into one string.",
+ "intro": "<p>Files use streams, the same idea as <code>std::cout</code>. <code>std::ofstream</code> writes a file and <code>std::ifstream</code> reads one; both come from <code>&lt;fstream&gt;</code>. A stream closes its file by itself when its variable goes out of scope.</p><p><code>std::getline(in, line)</code> reads one line at a time and is false when no lines are left.</p><p>These examples need a real file system, so run them on your own computer: the C++ runner in this browser cannot read files back. Their output is shown under each one.</p>",
+ "examples": [
+  {
+   "file": "1-lines.cpp",
+   "title": "Write a file, then read it line by line",
+   "explain": "The inner braces end the ofstream's life, which closes the file before it is read."
+  },
+  {
+   "file": "2-whole-file.cpp",
+   "title": "Read a whole file into one string",
+   "explain": "rdbuf() hands over the whole file at once. size() counts bytes, newlines included."
+  }
+ ],
+ "differences": [
+  "with open(path) as f: becomes a stream variable inside { }; the file closes when the block ends.",
+  "for line in f: becomes while (std::getline(in, line)). getline drops the newline; Python keeps it.",
+  "if (!in) checks that the file opened. Python raises FileNotFoundError instead."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "How many lines are in a.txt at the end?",
+  "explain": "Opening a file for writing empties it first, like Python's 'w' mode, so the second write replaces x and y with z."
+ }
+}

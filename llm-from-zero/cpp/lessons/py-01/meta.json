@@ -1,0 +1,32 @@
+{
+ "outcome": "Store values in variables, do arithmetic with whole and decimal numbers, and write a function that returns a result.",
+ "intro": "<p>A <b>variable</b> is a named box for a value. In C++ every variable has a <b>type</b> that you write when you create it: <code>int</code> for whole numbers, <code>double</code> for numbers with a decimal point, <code>std::string</code> for text and <code>bool</code> for true or false. The type decides what the value can be and how arithmetic behaves.</p><p>A C++ program starts in <code>main</code>. <code>std::cout &lt;&lt;</code> prints values; <code>\"\\n\"</code> ends the line.</p>",
+ "examples": [
+  {
+   "file": "1-values.cpp",
+   "title": "Values and their types",
+   "explain": "By default a bool prints as 1 or 0; std::boolalpha makes it print true or false."
+  },
+  {
+   "file": "2-arithmetic.cpp",
+   "title": "Arithmetic, and the one surprise: whole-number division",
+   "explain": "When both sides of / are int, C++ throws the fraction away. Make one side a double (2.0) to keep it. % is the remainder."
+  },
+  {
+   "file": "3-function.cpp",
+   "title": "A function returns its result",
+   "explain": "The first int says what the function returns; the two in brackets are its inputs. return hands the result back. A function declared to return int must return one: forgetting is a bug the compiler warns about with -Wall."
+  }
+ ],
+ "differences": [
+  "Python works out types for you; C++ needs them written (int, double, std::string, bool).",
+  "7 / 2 is 3 in C++ and 3.5 in Python. Python's // is C++'s / on two ints, except for negatives: Python rounds down (-7 // 2 is -4), C++ rounds toward zero (-7 / 2 is -3).",
+  "An int has a fixed size (usually up to 2,147,483,647). Python integers never overflow."
+ ],
+ "predict": {
+  "file": "predict.cpp",
+  "title": "Predict before you run",
+  "question": "What do these three lines print? Decide first, then compile and run them.",
+  "explain": "Python prints 3.0 for 9 / 3, because Python's / always gives a decimal. C++ prints 3: both sides are int."
+ }
+}

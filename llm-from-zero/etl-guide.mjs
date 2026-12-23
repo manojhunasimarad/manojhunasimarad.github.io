@@ -15,19 +15,21 @@ const read = (k, d) => { try { const v = localStorage.getItem(k); return v == nu
 let guide = null, titles = null, proofs = null;
 // Speedrun lock (on unless turned off with the word SKIP), on this device only.
 const LOCK_KEY = 'lfz-etl-lock-v1';
-const lockOn = () => read(LOCK_KEY, true) !== false;
+// Free browsing is the default (audit D07); the strict lock is an optional guided mode. One-time migration:
+// someone who already has ETL progress keeps the lock they had.
+(() => { try { if (localStorage.getItem(LOCK_KEY) == null && (localStorage.getItem('lfz-etl-proof-v1') || localStorage.getItem(GUIDE_KEY))) localStorage.setItem(LOCK_KEY, 'true'); } catch {} })();
+const lockOn = () => read(LOCK_KEY, false) === true;
 const SEEN_KEY = 'lfz-etl-map-seen-v1';
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 /** The video-or-reading result from the Know yourself page, or a button to take the test. */
 function formatTest() {
   const p = profile(selfState());
-  if (!p.complete) return `<p class="eg-ftbox"><a class="button primary" href="#me">Take the 25-minute test on the Know yourself page →</a><br><small class="muted">It times each lesson, runs the 2-minute recall and scores it for you.</small></p>`;
-  const L = p.latest, call = p.winner === 'tie' ? 'No clear winner' : p.winner === 'video' ? 'Video is faster for you' : 'Reading is faster for you';
-  return `<p class="eg-ftbox"><b>Your result: ${call}.</b> Latest test: video ${L.video.rate} · reading ${L.reading.rate} correct points per 10 minutes. <a href="#me">Your profile →</a></p>`;
+  if (!p.complete) return `<p class="eg-ftbox"><a class="button" href="#me">Optional: the video-or-reading experiment →</a><br><small class="muted">Use whichever format you prefer; recalling afterwards matters more.</small></p>`;
+  const L = p.latest;
+  return `<p class="eg-ftbox">Your last format experiment: video ${L.video.rate} · reading ${L.reading.rate} correct points per 10 minutes, for those lessons on that day. <a href="#me">Details →</a></p>`;
 }
 function loopLine() {
-  const v = profile(selfState()).winner;
-  const how = v === 'video' ? 'watch (your test: video wins)' : v === 'reading' ? 'read (your test: reading wins)' : 'watch or read';
+  const how = 'watch or read, whichever you prefer';
   return `<p class="eg-loop"><b>Speedrun loop</b> <span>1 Read “What you learn”</span> <span>2 ${how}, max 45 min</span> <span>3 Run it</span> <span>4 Check yourself, closed book</span> <span>5 Prove it: paste your run, push to GitHub, tick the rest — the next step opens</span></p>`;
 }
 const load = async () => {
@@ -160,8 +162,8 @@ function nowCard(g, p, state) {
 const soonItem = x => `<li><a href="#etl/${esc(x.id)}">🔒 <b>${esc(x.kind === 'step' ? 'Step ' + x.n : x.short)}</b> ${esc(x.title)}</a></li>`;
 function repoControl() {
   const r = repoSetting();
-  return `<details class="eg-lockctl eg-repoctl"><summary>⎇ Proofs read github.com/${esc(r.owner)}/${esc(r.repo)}</summary>
-    <p>Change it only if your copy of the project lives somewhere else (it must be public). <input type="text" data-repo value="${esc(r.owner + '/' + r.repo)}" aria-label="Your repository, owner/name" autocomplete="off" spellcheck="false"> <button type="button" data-repo-save>Save</button> <span data-repo-out aria-live="polite"></span></p></details>`;
+  return `<details class="eg-lockctl eg-repoctl"${r.chosen ? '' : ' open'}><summary>${r.sample ? 'Your repository: not set. Checks show the course author\'s sample repository' : `Proofs read your repository github.com/${esc(r.owner)}/${esc(r.repo)}`}</summary>
+    <p>${r.sample ? 'Checks against the sample show what a finished step looks like; they never count as your work. ' : ''}Enter <b>your</b> public repository to check your own work, or keep your work private and use the paste checks only. <label class="visually-hidden" for="eg-repo-in">Your repository, owner/name</label><input id="eg-repo-in" type="text" data-repo value="${r.sample ? '' : esc(r.owner + '/' + r.repo)}" placeholder="your-name/ETL" autocomplete="off" spellcheck="false"> <button type="button" data-repo-save>Save</button> <span data-repo-out aria-live="polite"></span></p></details>`;
 }
 
 export async function renderGuide(screen, hash) {
@@ -232,8 +234,8 @@ function celebrate(g, s) {
 
 function lockControl() {
   return lockOn()
-    ? `<details class="eg-lockctl"><summary>🔒 Speedrun lock is on: each step opens when the one before is done and proven</summary><p>To turn it off, type <b>SKIP</b> and press the button. Then every step opens and nothing stops you skipping. Proof boxes still need proof.</p><p><input type="text" data-lock-word aria-label="Type SKIP to turn the lock off" autocomplete="off"> <button type="button" data-lock-off>Turn the lock off</button></p></details>`
-    : `<details class="eg-lockctl" open><summary>🔓 Speedrun lock is off</summary><p><button type="button" class="primary" data-lock-on>Turn the lock back on</button></p></details>`;
+    ? `<details class="eg-lockctl"><summary>Guided mode is on: each step opens when the one before is done and proven</summary><p>Turn it off to open every step. Proof boxes still need proof.</p><p><button type="button" data-lock-off>Turn guided mode off</button></p></details>`
+    : `<details class="eg-lockctl"><summary>Every step is open. Want a strict order?</summary><p>Guided mode opens each step only when the one before is done and proven.</p><p><button type="button" data-lock-on>Turn guided mode on</button></p></details>`;
 }
 
 const list = (items, cls) => `<ul class="eg-pf-list ${cls || ''}">${items.map(i => `<li class="${i.ok ? 'ok' : 'no'}">${i.ok ? '✓' : '✗'} ${esc(i.say)}</li>`).join('')}</ul>`;
@@ -245,15 +247,13 @@ function fill(screen) {
     const c = e.target.closest('[data-copy]');
     if (c) { const code = c.closest('figure').querySelector('code').textContent; navigator.clipboard?.writeText(code).then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy'; }, 1500); }, () => { c.textContent = 'Select and copy'; }); return; }
     if (e.target.closest('[data-lock-off]')) {
-      const w = screen.querySelector('[data-lock-word]');
-      if ((w?.value || '').trim().toUpperCase() !== 'SKIP') { w?.focus(); if (w) w.placeholder = 'type SKIP'; return; }
       save(LOCK_KEY, false); renderGuide(screen, location.hash.slice(1)); return;
     }
     if (e.target.closest('[data-lock-on]')) { save(LOCK_KEY, true); renderGuide(screen, location.hash.slice(1)); return; }
     if (e.target.closest('[data-repo-save]')) {
       const v = screen.querySelector('[data-repo]'), out = screen.querySelector('[data-repo-out]');
       const r = saveRepo(v?.value);
-      if (out) out.textContent = r ? `Saved: proofs now read ${r.owner}/${r.repo}.` : 'Write it as owner/name, for example manojhunasimarad/ETL.';
+      if (out) out.textContent = r ? `Saved: proofs now read ${r.owner}/${r.repo}.` : 'Write it as owner/name, for example your-name/ETL.';
       if (r) setTimeout(() => renderGuide(screen, location.hash.slice(1)), 900);
       return;
     }
@@ -288,6 +288,7 @@ async function onGithub(screen, btn) {
   btn.disabled = true; const label = btn.textContent; btn.textContent = 'Checking GitHub…'; out.innerHTML = '';
   try {
     const res = await runGithubChecks(spec.github, proofs.files || {}, { sha: rec0.items[id]?.sha });
+    if (res.repo.sample) { out.innerHTML = `<p class="eg-pf-lead">This read the <b>sample</b> repository (the course author's), commit ${esc(res.sha.slice(0, 7))}. It shows what a finished step looks like and is <b>not</b> recorded as your proof. Set your own repository above to check your work.</p>${list(res.results.map(r => ({ ok: r.ok, say: r.say })))}`; return; }
     if (!res.ok) { out.innerHTML = `<p class="eg-pf-lead">Not yet, on <a href="https://github.com/${esc(res.repo.owner)}/${esc(res.repo.repo)}/tree/${esc(res.sha)}" target="_blank" rel="noopener">${esc(res.sha.slice(0, 7))} ↗</a>:</p>${list(res.results.map(r => ({ ok: r.ok, say: r.say })))}`; return; }
     const rec = recordPass(proofRec(), id, 'github', { at_sha: res.sha.slice(0, 12) });
     save(PROOF_KEY, rec);

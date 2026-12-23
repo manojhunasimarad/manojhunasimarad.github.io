@@ -1,0 +1,12 @@
+{
+ "title": "Train and validation split",
+ "signature": "std::pair<std::vector<int>, std::vector<int>> split_data(const std::vector<int>& ids, double train_fraction)",
+ "hints": [
+  "Work out the cut: std::size_t n = static_cast<std::size_t>(ids.size() * train_fraction); (the cast drops the fraction, like int() in Python).",
+  "Build both parts from iterators: std::vector<int> train(ids.begin(), ids.begin() + n); and the validation part from ids.begin() + n to ids.end()."
+ ],
+ "differences": [
+  "Python slices (ids[:n], ids[n:]) become vectors built from two iterators: where to start and where to stop.",
+  "A function returns two things as a std::pair, much like Python returns a tuple."
+ ]
+}

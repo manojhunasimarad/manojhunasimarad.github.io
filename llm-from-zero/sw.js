@@ -5,30 +5,43 @@ importScripts("config.js");
 const C = self.LFZ_CONFIG;
 const SHELL = "lfz-shell-" + C.build;
 const RUNTIME = "lfz-python-" + C.pyodideVersion;
+// The C++ compiler (vendor/clang, about 19 MB) is saved the first time C++ runs and kept across app updates.
+const CPP_RUNTIME = "lfz-cpp-clang8-1";
 const scope = new URL(self.registration.scope);
 const pyodideBase = new URL(C.pyodideUrl, scope).href;
 
-// Python's core files are saved only when a user explicitly asks for full offline setup.
-// Opening the daily companion does not download the runtime.
+// Python is NOT downloaded at install (audit B07): reading the lessons never needs it. Its files are saved
+// the first time the practice app asks for them (see fromCache below), or by "Download everything".
+// Returns the list of files that could not be saved instead of hiding them.
 async function warmPython() {
-  const cache = await caches.open(RUNTIME);
+  const cache = await caches.open(RUNTIME), failed = [];
   await Promise.all(C.pyodideCore.map(async name => {
     const url = pyodideBase + name;
     if (await cache.match(url)) return;
-    const res = await fetch(url, { mode: "cors", signal: AbortSignal.timeout(15000) });
-    if (res.ok) await cache.put(url, res);
+    const res = await fetchRetry(url, { mode: "cors" });
+    if (res && res.ok) await cache.put(url, res); else failed.push({ file: name, status: res ? res.status : "network error" });
   }));
+  return failed;
 }
+// One retry for a missing file: transient network errors are common on phones.
+async function fetchRetry(url, opts = {}, tries = 2) {
+  for (let i = 0; i < tries; i++) {
+    try { const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(30000) }); if (r.ok || i === tries - 1) return r; }
+    catch (e) { if (i === tries - 1) return null; }
+  }
+  return null;
+}
+// Every file the learning desk (studio.html) loads: reading offline is ready only when all are cached.
+// tools/offline.test.mjs fails if studio.html starts loading a file that is not on this list.
+const READING = ["auth.mjs", "clock-core.mjs", "clock.mjs", "cloud-sync.mjs", "coach-core.mjs", "coach.mjs", "code-run.mjs", "cpp-ui.mjs", "lesson-extras.mjs", "content/lesson-guide.json", "content/resources.json", "content/cpp.json", "content/etl-guide.json", "content/etl-proofs.json", "content/learning-graph.json", "content/lessons.json", "content/quiz.json", "content/studio.json", "etl-core.mjs", "etl-guide.mjs", "etl-map.mjs", "etl-proof-core.mjs", "etl-proof.mjs", "explain.js", "journey-core.mjs", "learning-engine.mjs", "learning-ui.mjs", "learning.css", "lesson-steps.mjs", "offline.mjs", "quiz-core.mjs", "quiz-ui.mjs", "rail.mjs", "self-core.mjs", "self.mjs", "site-nav.mjs", "site.css", "start.mjs", "studio-core.mjs", "studio.css", "studio.html", "studio.mjs", "studio.webmanifest", "style.css", "sync-ui.mjs", "theme.js", "tour.mjs"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(Promise.all([
-    caches.open(SHELL).then(c => c.addAll(C.precache)),
-  ]).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(C.precache)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k.startsWith("lfz-") && k !== SHELL && k !== RUNTIME).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith("lfz-") && k !== SHELL && k !== RUNTIME && k !== CPP_RUNTIME).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -49,6 +62,7 @@ self.addEventListener("fetch", e => {
   if (/^\/(studio-api|api)\//.test(url.pathname)) return;
   if (url.href.startsWith(pyodideBase)) { e.respondWith(fromCache(RUNTIME, req)); return; }
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (url.pathname.startsWith(scope.pathname + "vendor/clang/")) { e.respondWith(fromCache(CPP_RUNTIME, req)); return; }
   if (req.mode === "navigate") {
     // Hash routes need no SPA rewrite. Preserve studio.html and audio/index.html
     // instead of replacing every navigation with the Python practice shell.
@@ -60,39 +74,60 @@ self.addEventListener("fetch", e => {
 
 // "Download everything for offline": the app, all content, Python and the packages in C.offlinePackages
 // (with their dependencies, from Pyodide's lock file). Already-saved files are skipped, so it is cheap to repeat.
+// Every required file is checked; anything missing is retried once and then reported by name. Reading and
+// running code are reported separately, because reading still works when Python could not be saved.
 async function downloadAll(client) {
   const say = m => client?.postMessage({type: 'offline-progress', ...m});
+  const failed = [];
   try {
     const shell = await caches.open(SHELL);
     let n = 0;
     for (const p of C.precache) {
       const url = new URL(p, scope).href;
-      if (!(await shell.match(url))) { const r = await fetch(url, {cache: 'reload'}); if (r.ok) await shell.put(url, r); }
+      if (!(await shell.match(url))) {
+        const r = await fetchRetry(url, {cache: 'reload'});
+        if (r && r.ok) await shell.put(url, r); else failed.push({ part: 'app', file: p, status: r ? r.status : 'network error' });
+      }
       say({step: 'app', done: ++n, total: C.precache.length});
     }
-    await warmPython();
+    for (const f of await warmPython()) failed.push({ part: 'python', ...f });
     const runtime = await caches.open(RUNTIME);
-    const lockRes = await fromCache(RUNTIME, new Request(pyodideBase + 'pyodide-lock.json'));
-    const lock = await lockRes.json();
-    const want = new Set();
-    const add = name => { const k = String(name).toLowerCase(), p = lock.packages[k]; if (!p || want.has(k)) return; want.add(k); (p.depends || []).forEach(add); };
-    (C.offlinePackages || []).forEach(add);
-    n = 0;
-    for (const k of want) {
-      const url = pyodideBase + lock.packages[k].file_name;
-      if (!(await runtime.match(url))) { const r = await fetch(url, {mode: 'cors'}); if (r.ok) await runtime.put(url, r); else throw new Error('could not download ' + k); }
-      say({step: 'python', done: ++n, total: want.size, name: k});
+    let want = new Set();
+    const lockRes = await runtime.match(pyodideBase + 'pyodide-lock.json');
+    if (lockRes) {
+      const lock = await lockRes.json();
+      const add = name => { const k = String(name).toLowerCase(), p = lock.packages[k]; if (!p || want.has(k)) return; want.add(k); (p.depends || []).forEach(add); };
+      (C.offlinePackages || []).forEach(add);
+      n = 0;
+      for (const k of want) {
+        const url = pyodideBase + lock.packages[k].file_name;
+        if (!(await runtime.match(url))) {
+          const r = await fetchRetry(url, {mode: 'cors'});
+          if (r && r.ok) await runtime.put(url, r); else failed.push({ part: 'python', file: lock.packages[k].file_name, status: r ? r.status : 'network error' });
+        }
+        say({step: 'python', done: ++n, total: want.size, name: k});
+      }
     }
-    say({finished: true, ok: true, packages: [...want]});
-  } catch (err) { say({finished: true, ok: false, error: String(err && err.message || err)}); }
+    const ready = await readiness();
+    say({finished: true, ok: failed.length === 0 && ready.reading && ready.execution, ...ready, failed, packages: [...want]});
+  } catch (err) {
+    const ready = await readiness().catch(() => ({ reading: false, execution: false }));
+    say({finished: true, ok: false, ...ready, failed, error: String(err && err.message || err)});
+  }
+}
+// What is really in the caches right now.
+async function readiness() {
+  const shell = await caches.open(SHELL), runtime = await caches.open(RUNTIME);
+  const has = async (c, url) => !!(await c.match(url));
+  const reading = (await Promise.all(READING.map(p => has(shell, new URL(p, scope).href)))).every(Boolean);
+  const app = (await Promise.all(C.precache.map(p => has(shell, new URL(p, scope).href)))).every(Boolean);
+  const core = (await Promise.all(C.pyodideCore.map(n => has(runtime, pyodideBase + n)))).every(Boolean);
+  return { reading, execution: app && core };
 }
 
 self.addEventListener('message', e => {
   if (e.data?.type === 'offline-all') { e.waitUntil(downloadAll(e.source)); return; }
+  if (e.data?.type === 'offline-status') { e.waitUntil(readiness().then(r => e.source?.postMessage({type: 'offline-status', ...r}))); return; }
   if (e.data?.type !== 'studio-ready') return;
-  e.waitUntil(caches.open(SHELL).then(async cache => {
-    const essential = ['studio.html','studio-legacy.html','daily.mjs','daily-core.mjs','daily-audio.mjs','daily.css','content/daily-audio-scripts.json','studio.mjs','theme.js','explain.js','offline.mjs','studio-core.mjs','learning-engine.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','content/quiz.json','learning.css','content/learning-graph.json','studio.css','style.css','content/studio.json','content/lessons.json'];
-    const hits = await Promise.all(essential.map(p => cache.match(new URL(p, scope).href)));
-    e.source?.postMessage({type:'studio-ready',ok:hits.every(Boolean)});
-  }));
+  e.waitUntil(readiness().then(r => e.source?.postMessage({type: 'studio-ready', ok: r.reading, execution: r.execution})));
 });
