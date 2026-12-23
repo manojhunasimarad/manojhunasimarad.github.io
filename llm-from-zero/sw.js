@@ -8,9 +8,8 @@ const RUNTIME = "lfz-python-" + C.pyodideVersion;
 const scope = new URL(self.registration.scope);
 const pyodideBase = new URL(C.pyodideUrl, scope).href;
 
-// Python's core files are saved at install too, so the app opens offline from the second visit even
-// though the first visit downloaded them before this worker was in charge. A failure here is not fatal:
-// they are saved later, when the page asks for them.
+// Python's core files are saved only when a user explicitly asks for full offline setup.
+// Opening the daily companion does not download the runtime.
 async function warmPython() {
   const cache = await caches.open(RUNTIME);
   await Promise.all(C.pyodideCore.map(async name => {
@@ -24,7 +23,6 @@ async function warmPython() {
 self.addEventListener("install", e => {
   e.waitUntil(Promise.all([
     caches.open(SHELL).then(c => c.addAll(C.precache)),
-    warmPython().catch(() => {})
   ]).then(() => self.skipWaiting()));
 });
 
@@ -93,7 +91,7 @@ self.addEventListener('message', e => {
   if (e.data?.type === 'offline-all') { e.waitUntil(downloadAll(e.source)); return; }
   if (e.data?.type !== 'studio-ready') return;
   e.waitUntil(caches.open(SHELL).then(async cache => {
-    const essential = ['studio.html','studio.mjs','theme.js','explain.js','sync-ui.mjs','cloud-sync.mjs','offline.mjs','auth.mjs','studio-core.mjs','learning-engine.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','content/quiz.json','learning.css','content/learning-graph.json','studio.css','style.css','content/studio.json','content/lessons.json'];
+    const essential = ['studio.html','studio-legacy.html','daily.mjs','daily-core.mjs','daily-audio.mjs','daily.css','content/daily-audio-scripts.json','studio.mjs','theme.js','explain.js','offline.mjs','studio-core.mjs','learning-engine.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','content/quiz.json','learning.css','content/learning-graph.json','studio.css','style.css','content/studio.json','content/lessons.json'];
     const hits = await Promise.all(essential.map(p => cache.match(new URL(p, scope).href)));
     e.source?.postMessage({type:'studio-ready',ok:hits.every(Boolean)});
   }));

@@ -66,7 +66,7 @@ export function locate(place) {
 // A target as a link from the page you are on: same page → just the hash, so it does not reload.
 export function href(to, page) {
   const target = to.startsWith('s:') ? 'studio' : 'practice', hash = to.slice(2);
-  return target === page ? hash : (target === 'studio' ? 'studio.html' : 'index.html') + hash;
+  return target === page ? hash : (target === 'studio' ? 'studio-legacy.html' : 'index.html') + hash;
 }
 
 /* ------------------------------------------------------------------ the page part */

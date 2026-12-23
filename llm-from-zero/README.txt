@@ -14,6 +14,27 @@ Native and sync checks: python tools/check-native.py
 All reference exercises: python tools/audit-exercises.py
 Windows audio: node tools/export-audio.mjs
 
+Daily companion (5.2):
+studio.html is the mobile-first Today / Map / Build companion; the previous studio is preserved as studio-legacy.html.
+The first visit uses same-origin course JSON, browser storage and local files only. It does not need Python, a model or audio.
+Progress for the new companion is stored separately in localStorage as lfz-daily-v1. Existing lesson, notebook, ETL,
+project and practice stores are preserved. Copy Sync Link uses a validated URL fragment; it does not call a backend.
+GitHub sign-in and GitHub/Gist progress sync are disabled in the active pages. Local file/QR backups remain available for legacy practice data.
+
+Optional MP3 previews:
+  pip install edge-tts
+  python generate_audio.py
+This optional build-time script sends only the authored lesson scripts to Microsoft's online edge-tts endpoint when you run it.
+The live web app never calls that service. Generated audio/ files are ignored by Git and are not precached by the service worker.
+For synthesis that stays on-device, use a local Piper or Kokoro installation and produce the same audio/<lesson-id>.mp3 paths.
+
+Optional Local Ollama:
+Production origin: https://manojhunasimarad.github.io
+PowerShell: $env:OLLAMA_ORIGINS="https://manojhunasimarad.github.io"; ollama serve
+macOS/Linux: OLLAMA_ORIGINS="https://manojhunasimarad.github.io" ollama serve
+Never use OLLAMA_ORIGINS="*" or a LAN address from the HTTPS site. Model checks and prompts are only sent to localhost,
+and only after the learner opens Build and chooses the local tutor controls.
+
 The studio opens without Python. Practice in the static browser version needs its initial Pyodide download; native practice avoids it. Studio search and evidence notes work without a model. Ollama is optional and no model is downloaded automatically. The Node bridge uses only the loopback Ollama endpoint.
 
 Android: copy exported audio files to a media player for background playback. Browser narration can be interrupted by phone locking. Publish the static source files to your Pages course folder before expecting the new studio on the public URL. Audio is separate and should not be pushed as large Git files.

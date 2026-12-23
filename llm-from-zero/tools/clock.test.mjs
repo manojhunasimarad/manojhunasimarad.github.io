@@ -32,7 +32,7 @@ test('Every tab target resolves back to its own tab, and links stay on the same 
   }
   assert.equal(href('s:#today', 'studio'), '#today');
   assert.equal(href('p:#/recall', 'studio'), 'index.html#/recall');
-  assert.equal(href('s:#clock', 'practice'), 'studio.html#clock');
+  assert.equal(href('s:#clock', 'practice'), 'studio-legacy.html#clock');
   assert.equal(SECTIONS.filter(s => !s.hidden).length, 6);
   assert.equal(new Set(SECTIONS.map(s => s.key)).size, SECTIONS.length);
 });

@@ -3,8 +3,8 @@ import {readFile,stat} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import path from 'node:path';
 const rootDefault=fileURLToPath(new URL('../',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.wasm':'application/wasm','.zip':'application/zip','.wav':'audio/wav','.txt':'text/plain; charset=utf-8'};
-const rootFiles=new Set(['auth.mjs','auth.html','etl-check.mjs','theme.js','explain.js','cloud-sync.mjs','sync-ui.mjs','offline.mjs','index.html','studio.html','studio.mjs','studio-core.mjs','learning-engine.mjs','etl-core.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','learning.css','studio.css','studio.webmanifest','config.js','boot.js','app.js','style.css','api-worker.js','run-worker.js','sqlbridge.js','manifest.webmanifest','ml-files.json','sw.js','site-nav.mjs','site.css','clock-core.mjs','clock.mjs','coach-core.mjs','coach.mjs','journey-core.mjs','rail.mjs','tour.mjs','etl-guide.mjs','etl-proof-core.mjs','etl-proof.mjs','etl-map.mjs','self.mjs','self-core.mjs']);
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.wasm':'application/wasm','.zip':'application/zip','.wav':'audio/wav','.mp3':'audio/mpeg','.md':'text/markdown; charset=utf-8','.txt':'text/plain; charset=utf-8'};
+const rootFiles=new Set(['auth.mjs','auth.html','etl-check.mjs','theme.js','explain.js','cloud-sync.mjs','sync-ui.mjs','offline.mjs','index.html','studio.html','studio-legacy.html','daily.mjs','daily-core.mjs','daily-audio.mjs','daily.css','studio.mjs','studio-core.mjs','learning-engine.mjs','etl-core.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','learning.css','studio.css','studio.webmanifest','config.js','boot.js','app.js','style.css','api-worker.js','run-worker.js','sqlbridge.js','manifest.webmanifest','ml-files.json','sw.js','site-nav.mjs','site.css','clock-core.mjs','clock.mjs','coach-core.mjs','coach.mjs','journey-core.mjs','rail.mjs','tour.mjs','etl-guide.mjs','etl-proof-core.mjs','etl-proof.mjs','etl-map.mjs','self.mjs','self-core.mjs']);
 const localModels=j=>(j.models||[]).filter(m=>typeof m.name==='string'&&!m.remote_model&&!m.remote_host&&!/(?:^|[:\-])cloud(?:$|[:\-])/i.test(m.name)).map(m=>m.name);
 export function createApp({root=rootDefault,ollamaFetch=fetch}={}) {
   return http.createServer(async(req,res)=>{
@@ -31,7 +31,7 @@ export function createApp({root=rootDefault,ollamaFetch=fetch}={}) {
       }
       if(!['GET','HEAD'].includes(req.method))return reply(405,{error:'Read-only files'});
       let rel;try{rel=decodeURIComponent(url.pathname).replace(/^\//,'')||'studio.html';}catch{return reply(400,{error:'Invalid path'});}
-      if(rel.includes('\\')||rel.split('/').some(x=>x==='..'||x.startsWith('.'))||!rootFiles.has(rel)&&! /^(content|vendor|icons|py|audio)\//.test(rel))return reply(404,{error:'Not found'});
+      if(rel.includes('\\')||rel.split('/').some(x=>x==='..'||x.startsWith('.'))||!rootFiles.has(rel)&&! /^(content|vendor|icons|py|audio|skills)\//.test(rel))return reply(404,{error:'Not found'});
       // Only deployed Python source is public; never serve py/data, work files or caches.
       if(rel.startsWith('py/')&&!/^py\/(?:[a-z]+\.py|sqlite3\/__init__\.py)$/.test(rel))return reply(404,{error:'Not found'});
       const full=path.resolve(root,rel);if(!full.startsWith(path.resolve(root)+path.sep))return reply(404,{error:'Not found'});

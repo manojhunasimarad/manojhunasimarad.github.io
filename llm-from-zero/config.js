@@ -1,6 +1,6 @@
 // Written by build_web.py. Read by the page (boot.js) and by the offline worker (sw.js).
 self.LFZ_CONFIG = {
- "build": "5.1.1-me-20261128",
+ "build": "5.2.0-daily-20261223",
  "version": "5.1.0",
  "pyodideVersion": "0.29.4",
  "pyodideUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/",
@@ -111,6 +111,11 @@ self.LFZ_CONFIG = {
   "cloud-sync.mjs",
   "sync-ui.mjs",
   "studio.html",
+  "studio-legacy.html",
+  "daily.mjs",
+  "daily-core.mjs",
+  "daily-audio.mjs",
+  "daily.css",
   "studio.mjs",
   "studio-core.mjs",
   "learning-engine.mjs",
@@ -124,6 +129,8 @@ self.LFZ_CONFIG = {
   "studio.css",
   "studio.webmanifest",
   "content/studio.json",
+  "content/daily-audio-scripts.json",
+  "skills/llm-daily-tutor.md",
   "./",
   "index.html",
   "config.js",
