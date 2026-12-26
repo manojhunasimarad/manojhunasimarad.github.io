@@ -51,6 +51,34 @@ test('exercise sessions can hide global navigation and visualize the accumulator
   assert.throws(() => sumToTrace(13), /12 or less/);
 });
 
+test('both app shells use one colour system and keep browser chrome in sync', async () => {
+  const [studio, practice, theme, practiceCss] = await Promise.all([
+    'studio.html', 'index.html', 'theme.js', 'style.css'].map(file => fs.readFile(new URL(file, root), 'utf8')));
+  for (const page of [studio, practice]) {
+    assert.match(page, /theme\.js/);
+    assert.match(page, /site\.css/);
+  }
+  assert.doesNotMatch(studio, /<html[^>]*data-theme=/);
+  assert.doesNotMatch(practiceCss, /^:root(?:\[data-theme="dark"\])?\s*\{/m);
+
+  const attrs = {}, listeners = {}, button = {setAttribute() {}};
+  const meta = {setAttribute(name, value) { this[name] = value; }};
+  const storage = {value: 'light', getItem() { return this.value; }, setItem(_key, value) { this.value = value; },
+    removeItem() { this.value = null; }};
+  const document = {
+    documentElement: {setAttribute(name, value) { attrs[name] = value; }},
+    querySelector: () => meta, querySelectorAll: () => [button],
+    addEventListener(name, callback) { listeners[name] = callback; }
+  };
+  const window = {matchMedia: () => ({matches: false, addEventListener() {}}), addEventListener() {}};
+  vm.runInNewContext(theme, {window, document, localStorage: storage});
+  assert.equal(attrs['data-theme'], 'light');
+  assert.equal(meta.content, '#f6f7f9');
+  listeners.click({target: {closest: () => button}});
+  assert.equal(attrs['data-theme'], 'dark');
+  assert.equal(meta.content, '#0f141a');
+});
+
 test('Every practice-app route has a home in the navigation', async () => {
   const app = await fs.readFile(new URL('app.js', root), 'utf8');
   const routes = [...app.matchAll(/\[\/\^\\\/\??([^$]*)\$\/, (\w+), "(\w+)"\]/g)].map(m => m[1]);

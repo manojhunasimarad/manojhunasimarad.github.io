@@ -7,7 +7,7 @@
   --green-ink: var(--accent-ink);
   --red: var(--bad);
   --focus: var(--accent);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   background: var(--page);
   color: var(--ink);
 }

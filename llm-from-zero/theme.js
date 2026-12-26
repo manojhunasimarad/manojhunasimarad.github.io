@@ -11,6 +11,8 @@
     var root = document.documentElement;
     root.setAttribute("data-theme", dark ? "dark" : "light");
     root.setAttribute("data-theme-choice", c);
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute("content", dark ? "#0f141a" : "#f6f7f9");
     var buttons = document.querySelectorAll("[data-theme-toggle]");
     for (var i = 0; i < buttons.length; i++) {
       var svg = c === "dark" ? '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'

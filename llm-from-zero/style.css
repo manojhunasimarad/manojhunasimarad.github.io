@@ -1,32 +1,4 @@
 /* Layout: a top bar, then one centred column. Exercise pages split into statement and editor. */
-:root {
-  --bg: #f1f3f6;
-  --surface: #ffffff;
-  --ink: #18212c;
-  --muted: #5a6675;
-  --line: #d8dde5;
-  --accent: #2b56c8;
-  --done: #1d8556;
-  --warn: #9a5d00;
-  --bad: #c2382e;
-  --code-bg: #f6f7f9;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --bg: #0f141a; --surface: #171d25; --ink: #e7ecf2; --muted: #96a2b0; --line: #2a333f;
-  --accent: #86a8ff; --done: #4fc48d; --warn: #e0a94a; --bad: #f0877d; --code-bg: #111720;
-  color-scheme: dark;
-}
-/* Without scripts, follow the device. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --bg: #0f141a; --surface: #171d25; --ink: #e7ecf2; --muted: #96a2b0; --line: #2a333f;
-    --accent: #86a8ff; --done: #4fc48d; --warn: #e0a94a; --bad: #f0877d; --code-bg: #111720;
-    color-scheme: dark;
-  }
-}
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
