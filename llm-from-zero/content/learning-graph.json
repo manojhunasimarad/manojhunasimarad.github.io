@@ -170,6 +170,21 @@
       "outcome": "Demonstrate: Create a local repository, commit a tiny script and its test, then inspect a diff."
     },
     {
+      "id": "learning-workflow",
+      "title": "Research, learn and ship",
+      "group": "Foundations",
+      "needs": ["git"],
+      "hours": 3,
+      "difficulty": "Beginner",
+      "lessons": ["gh-01", "learn-01", "research-01"],
+      "summary": "Use official learning paths and existing subscriptions for guided practice, then trace technical claims to their original evidence.",
+      "question": "What makes a new technical claim trustworthy enough to implement?",
+      "answer": "Trace it to a versioned original source, inspect methods and limitations, check code or data rights, and test a concrete claim yourself.",
+      "project": "Complete the GitHub Skills introduction, then make a small tested change on a branch and record the source and limits behind one technical decision.",
+      "source": "https://docs.github.com/en/get-started/using-github/github-flow",
+      "outcome": "Demonstrate: Turn one source-backed idea into a tested artifact and a reviewable pull request."
+    },
+    {
       "id": "linux",
       "title": "Terminal & Linux basics",
       "group": "Foundations",

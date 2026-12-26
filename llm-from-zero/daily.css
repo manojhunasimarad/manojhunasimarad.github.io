@@ -131,9 +131,12 @@ progress { display: block; width: 100%; height: 5px; margin-top: 15px; accent-co
 .takeaway strong { color: var(--ink); }
 .widget-label { display: block; margin: 12px 0 9px; color: var(--ink); font-weight: 650; }
 .widget-label output { margin-left: 8px; color: var(--amber); }
+.widget-task { padding: 12px 14px; border-radius: 12px; background: var(--surface-raised); color: var(--ink) !important; }
+.widget-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px 14px; }
 .widget-input { width: 100%; min-height: 50px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); color: var(--ink); }
 textarea.widget-input { min-height: 88px; resize: vertical; }
 input[type="range"] { width: 100%; min-height: 48px; accent-color: var(--amber); touch-action: pan-y; }
+.widget-action { min-height: 48px; margin-top: 12px; }
 .widget-output { min-height: 28px; margin: 12px 0 0; }
 .fine-print { color: var(--muted); font-size: .83rem; line-height: 1.5; }
 .probability-bars { display: grid; gap: 8px; margin-top: 14px; }

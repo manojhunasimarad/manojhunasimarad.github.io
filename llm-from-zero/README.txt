@@ -1,4 +1,4 @@
-LLM FROM ZERO — LOCAL LEARNING BUILD 5.1.0
+LLM FROM ZERO — LOCAL LEARNING BUILD 5.6.0
 
 Source: https://github.com/manojhunasimarad/manojhunasimarad.github.io/tree/main/llm-from-zero
 Baseline commit: 94c4cb8df1e4408826a520516b5a97593ff69ab4
@@ -9,12 +9,14 @@ Open: http://127.0.0.1:8765/studio.html
 Native practice: node tools/launch-native.mjs --port 8770 (Python 3.10+)
 Native practice data: py/data/
 
-Tests: npm test (eleven suites in tools/*.test.mjs, the same list as package.json)
+Tests: npm test (the checked suite list in package.json, including lesson activities and focus logging)
 Native and sync checks: python tools/check-native.py
 All reference exercises: python tools/audit-exercises.py
 Windows audio: node tools/export-audio.mjs
 
-Daily companion (5.2):
+Daily companion (5.6):
+Card 2 resolves explicit lesson activities, then concept/topic activities, then a reflection; unknown IDs fail rather than defaulting to budget. Lessons include a GitHub Flow simulator and a three-step path for using the Student Developer Pack, existing O'Reilly/Udemy access, and source verification to produce tested work.
+The Study clock records timer-running time and manually marked interruptions in this browser. It cannot verify attention or control operating-system Do Not Disturb. See AGENTS.md and LEARNING-SYSTEM.md before changing curriculum, resources or focus logging.
 studio.html is the mobile-first Today / Map / Build companion; the previous studio is preserved as studio-legacy.html.
 The first visit uses same-origin course JSON, browser storage and local files only. It does not need Python, a model or audio.
 Progress for the new companion is stored separately in localStorage as lfz-daily-v1. Existing lesson, notebook, ETL,

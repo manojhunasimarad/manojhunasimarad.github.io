@@ -3,8 +3,8 @@
 // six sections, the tabs of the section you are in, search (Ctrl+K or /), a bottom bar on phones,
 // and the study-clock timer, which keeps running whichever page is open.
 // The map and the matching rules are plain data and functions, tested in tools/nav.test.mjs.
-import { KINDS, startTimer, advance, remaining, breakTip, recallTip, mmss } from './clock-core.mjs';
-import { mountCoach, logRound, prefillLog } from './coach.mjs';
+import { KINDS, startTimer, advance, skipPhase, remaining, breakTip, recallTip, mmss } from './clock-core.mjs';
+import { mountCoach, logRound, logFocus, prefillLog } from './coach.mjs';
 import { mountRail } from './rail.mjs';
 
 // Targets: "s:" is the learning desk (opens instantly, no Python), "p:" the practice app.
@@ -382,17 +382,19 @@ function timer(page) {
     if (!st) { pill.hidden = true; keepAwake(false); if (document.title.includes(' · Study clock')) document.title = document.title.replace(/^.*? · Study clock · /, ''); return; }
     const left = remaining(st), rest = st.phase === 'break';
     pill.hidden = false; pill.className = 'sh-timer ' + (rest ? 'rest' : KINDS[st.kind].colour);
-    pill.innerHTML = `${icon('clock')}<span>${rest ? 'Break' : esc(KINDS[st.kind].name)}</span><b>${mmss(left)}</b>`;
-    pill.setAttribute('aria-label', `${rest ? 'Break' : KINDS[st.kind].name} timer, ${mmss(left)} left. Open the study clock.`);
-    keepAwake(true);
+    pill.innerHTML = `${icon('clock')}<span>${st.paused ? 'Paused · ' : ''}${rest ? 'Break' : esc(KINDS[st.kind].name)}</span><b>${mmss(left)}</b>`;
+    pill.setAttribute('aria-label', `${rest ? 'Break' : KINDS[st.kind].name} timer${st.paused ? ', paused' : ''}, ${mmss(left)} left. Open the study clock.`);
+    keepAwake(!st.paused);
   }
   function tick() {
     const st = read(TIMER_KEY, null);
     if (st) {
-      const { state, event } = advance(st);
+      const at = st.skipAt || Date.now();
+      const { state, event } = st.skip ? skipPhase(st, at) : advance(st, at);
       if (event) {
         write(TIMER_KEY, state);
         if (event === 'work-done' || event === 'done') logRound(st);
+        if (event === 'done' || event === 'expired') logFocus(st, at, event === 'done' ? 'completed' : 'expired');
         if (event !== 'expired') {
           const title = event === 'work-done' ? 'Break time: move' : event === 'break-done' ? 'Break over' : 'Session finished';
           signal(title, event === 'work-done' ? breakTip(st.round).title + ' — ' + recallTip(st.round).title : 'Study clock');
