@@ -8,6 +8,54 @@ import {sumToTrace} from '../exercise-core.mjs';
 import {FOCUS_LOG_KEY, logFocus} from '../coach.mjs';
 const root = new URL('../', import.meta.url);
 
+function createThemeHarness({savedChoice = null, systemDark = false, failReads = false, failWrites = false} = {}) {
+  const attrs = {}, listeners = {}, media = {matches: systemDark}, button = {
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; }
+  };
+  const meta = {setAttribute(name, value) { this[name] = value; }};
+  const storage = {
+    value: savedChoice, failReads, failWrites,
+    getItem() { if (this.failReads) throw new Error('storage read blocked'); return this.value; },
+    setItem(_key, value) { if (this.failWrites) throw new Error('storage write blocked'); this.value = value; },
+    removeItem() { if (this.failWrites) throw new Error('storage write blocked'); this.value = null; }
+  };
+  const document = {
+    documentElement: {setAttribute(name, value) { attrs[name] = value; }},
+    querySelector: () => meta,
+    querySelectorAll: () => [button],
+    addEventListener(name, callback) { listeners[name] = callback; }
+  };
+  const window = {
+    matchMedia: () => Object.assign(media, {addEventListener(_name, callback) { media.change = callback; }}),
+    addEventListener(name, callback) { listeners['window:' + name] = callback; }
+  };
+  const theme = fs.readFile(new URL('theme.js', root), 'utf8');
+  return theme.then(source => {
+    vm.runInNewContext(source, {window, document, localStorage: storage});
+    return {
+      attrs, button, meta, storage, listeners, theme: window.lfzTheme,
+      click() {
+        listeners.click({target: {closest: () => button}});
+      },
+      setSystemDark(dark) {
+        media.matches = dark;
+        if (media.change) media.change();
+      }
+    };
+  });
+}
+
+function assertTheme(harness, choice, dark) {
+  const names = {system: 'System', light: 'Light', dark: 'Dark'};
+  const next = {system: 'Light', light: 'Dark', dark: 'System'};
+  const current = choice === 'system' ? `System, currently ${dark ? 'dark' : 'light'}` : names[choice];
+  assert.equal(harness.attrs['data-theme'], dark ? 'dark' : 'light');
+  assert.equal(harness.attrs['data-theme-choice'], choice);
+  assert.equal(harness.meta.content, dark ? '#0f141a' : '#f6f7f9');
+  assert.equal(harness.button.attributes['aria-label'], `Colour theme: ${current}. Activate to switch to ${next[choice]}.`);
+}
+
 test('Every place in both apps belongs to exactly the section you would expect', () => {
   const cases = {
     's:': 'today', 's:today': 'today', 's:clock': 'today', 'p:/': 'today', 'p:/focus': 'today',
@@ -51,32 +99,106 @@ test('exercise sessions can hide global navigation and visualize the accumulator
   assert.throws(() => sumToTrace(13), /12 or less/);
 });
 
-test('both app shells use one colour system and keep browser chrome in sync', async () => {
-  const [studio, practice, theme, practiceCss] = await Promise.all([
-    'studio.html', 'index.html', 'theme.js', 'style.css'].map(file => fs.readFile(new URL(file, root), 'utf8')));
+test('both app shells load the shared theme and styles', async () => {
+  const [studio, practice] = await Promise.all(
+    ['studio.html', 'index.html'].map(file => fs.readFile(new URL(file, root), 'utf8')));
   for (const page of [studio, practice]) {
     assert.match(page, /theme\.js/);
     assert.match(page, /site\.css/);
   }
   assert.doesNotMatch(studio, /<html[^>]*data-theme=/);
-  assert.doesNotMatch(practiceCss, /^:root(?:\[data-theme="dark"\])?\s*\{/m);
+});
 
-  const attrs = {}, listeners = {}, button = {setAttribute() {}};
-  const meta = {setAttribute(name, value) { this[name] = value; }};
-  const storage = {value: 'light', getItem() { return this.value; }, setItem(_key, value) { this.value = value; },
-    removeItem() { this.value = null; }};
-  const document = {
-    documentElement: {setAttribute(name, value) { attrs[name] = value; }},
-    querySelector: () => meta, querySelectorAll: () => [button],
-    addEventListener(name, callback) { listeners[name] = callback; }
-  };
-  const window = {matchMedia: () => ({matches: false, addEventListener() {}}), addEventListener() {}};
-  vm.runInNewContext(theme, {window, document, localStorage: storage});
-  assert.equal(attrs['data-theme'], 'light');
-  assert.equal(meta.content, '#f6f7f9');
-  listeners.click({target: {closest: () => button}});
-  assert.equal(attrs['data-theme'], 'dark');
-  assert.equal(meta.content, '#0f141a');
+test('studio, practice, and daily pages use the shared body typography', async () => {
+  const [site, studio, daily, practice] = await Promise.all(
+    ['site.css', 'studio.css', 'daily.css', 'style.css'].map(file => fs.readFile(new URL(file, root), 'utf8')));
+  assert.match(site, /body\s*\{[^}]*font:\s*400 15px\/1\.55 var\(--font-body\)/s);
+  assert.match(site, /header\.site-header\s*\{[^}]*font:\s*400 15px\/1\.4 var\(--font-body\)/s);
+  assert.match(studio, /body\{font-family:var\(--font-body\);padding-bottom:162px\}/);
+  assert.match(daily, /:root\s*\{[^}]*font-family:\s*var\(--font-body\)/s);
+  assert.match(practice, /body\s*\{[^}]*var\(--font-body\)/s);
+});
+
+test('theme starts in system mode with a light OS preference', async () => {
+  const h = await createThemeHarness();
+  assertTheme(h, 'system', false);
+});
+
+test('theme starts in system mode with a dark OS preference', async () => {
+  const h = await createThemeHarness({systemDark: true});
+  assertTheme(h, 'system', true);
+});
+
+test('a saved light choice overrides a dark OS preference', async () => {
+  const h = await createThemeHarness({savedChoice: 'light', systemDark: true});
+  assertTheme(h, 'light', false);
+});
+
+test('a saved dark choice overrides a light OS preference', async () => {
+  const h = await createThemeHarness({savedChoice: 'dark'});
+  assertTheme(h, 'dark', true);
+});
+
+test('system choice follows later OS preference changes', async () => {
+  const h = await createThemeHarness();
+  assertTheme(h, 'system', false);
+  h.setSystemDark(true);
+  assertTheme(h, 'system', true);
+});
+
+test('explicit theme choice ignores later OS preference changes', async () => {
+  const h = await createThemeHarness({savedChoice: 'light'});
+  h.setSystemDark(true);
+  assertTheme(h, 'light', false);
+});
+
+test('theme toggle cycles through system, light and dark', async () => {
+  const h = await createThemeHarness({systemDark: true});
+  assertTheme(h, 'system', true);
+  h.click();
+  assertTheme(h, 'light', false);
+  assert.equal(h.storage.value, 'light');
+  h.click();
+  assertTheme(h, 'dark', true);
+  assert.equal(h.storage.value, 'dark');
+  h.click();
+  assertTheme(h, 'system', true);
+  assert.equal(h.storage.value, null);
+});
+
+test('theme-color stays synchronized with the effective theme', async () => {
+  const h = await createThemeHarness();
+  assert.equal(h.meta.content, '#f6f7f9');
+  h.setSystemDark(true);
+  assert.equal(h.meta.content, '#0f141a');
+  h.click();
+  assert.equal(h.meta.content, '#f6f7f9');
+  h.click();
+  assert.equal(h.meta.content, '#0f141a');
+});
+
+test('theme toggle accessible label names the current theme and next action', async () => {
+  const h = await createThemeHarness();
+  assert.match(h.button.attributes['aria-label'], /System, currently light.*switch to Light/);
+  h.setSystemDark(true);
+  assert.match(h.button.attributes['aria-label'], /System, currently dark.*switch to Light/);
+  h.click();
+  assert.equal(h.button.attributes['aria-label'], 'Colour theme: Light. Activate to switch to Dark.');
+  h.click();
+  assert.equal(h.button.attributes['aria-label'], 'Colour theme: Dark. Activate to switch to System.');
+});
+
+test('theme initializes and switches when storage reads and writes fail', async () => {
+  const h = await createThemeHarness({failReads: true, failWrites: true});
+  assertTheme(h, 'system', false);
+  assert.doesNotThrow(() => h.click());
+  assertTheme(h, 'light', false);
+  h.setSystemDark(true);
+  assertTheme(h, 'light', false);
+  assert.doesNotThrow(() => h.click());
+  assertTheme(h, 'dark', true);
+  assert.doesNotThrow(() => h.click());
+  assertTheme(h, 'system', true);
 });
 
 test('Every practice-app route has a home in the navigation', async () => {
