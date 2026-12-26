@@ -357,3 +357,44 @@ export function bindGithubFlowSimulator(root) {
     });
   }
 }
+
+export function renderTally(config = {}) {
+  return `${taskMarkup(config)}
+    <p>Tea, coffee, tea. Make a prediction before revealing each receipt.</p>
+    <p class="widget-output" data-tally-state aria-live="polite">No orders yet. What will the tea count be after one order?</p>
+    <div class="actions">
+      <button class="button primary" type="button" data-receipt>Count tea</button>
+      <button class="button secondary" type="button" data-clear-tally>Reset</button>
+    </div>
+    <details class="tally-hint"><summary>Why start at zero?</summary>
+      <p>There is no entry for a new drink. Reading its count directly would raise a KeyError. Use zero for a missing key, then add one.</p>
+      <pre class="quiz-code"><code>counts[drink] = counts.get(drink, 0) + 1</code></pre>
+      <p>Try the same idea with letters. What should the count for “a” be after reading “aba”?</p>
+    </details>`;
+}
+
+export function bindTally(root) {
+  const orders = ['tea', 'coffee', 'tea'];
+  const status = root.querySelector('[data-tally-state]');
+  const initial = status.textContent;
+  const reveal = root.querySelector('[data-receipt]');
+  let index = 0;
+  const counts = new Map();
+  reveal.addEventListener('click', () => {
+    if (index >= orders.length) return;
+    const name = orders[index++];
+    const before = counts.get(name) ?? 0;
+    counts.set(name, before + 1);
+    const entries = [...counts].map(([key, n]) => key + ' = ' + n).join(', ');
+    status.textContent = `Order ${index} · ${name} changed from ${before} to ${before + 1}. Tally: ${entries}.`;
+    reveal.disabled = index === orders.length;
+    reveal.textContent = reveal.disabled ? 'All counted' : 'Count ' + orders[index];
+  });
+  root.querySelector('[data-clear-tally]').addEventListener('click', () => {
+    index = 0;
+    counts.clear();
+    status.textContent = initial;
+    reveal.disabled = false;
+    reveal.textContent = 'Count ' + orders[0];
+  });
+}

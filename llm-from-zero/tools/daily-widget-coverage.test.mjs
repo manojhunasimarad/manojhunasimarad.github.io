@@ -84,3 +84,27 @@ test('switching lessons gets fresh task markup instead of reusing activity state
   assert.match(second.markup, /Compare meaning\./);
   assert.doesNotMatch(second.markup, /Add a duplicate\./);
 });
+
+test('dictionary tally counts repeats, resets and isolates the state of each lesson', async () => {
+  const {bindWidget} = await import('../daily-widget-registry.mjs');
+  const widget = renderWidget(items.find(item => item.id === 'py-05'), graph, studio);
+  assert.equal(widget.id, 'order-tally');
+  assert.match(widget.markup, /counts\.get/);
+  function mount() {
+    const element = () => ({textContent: '', addEventListener(event, fn) { this[event] = fn; }});
+    const state = element(), receipt = element(), clear = element();
+    bindWidget({querySelector: key => ({'[data-tally-state]': state, '[data-receipt]': receipt,
+      '[data-clear-tally]': clear})[key]}, widget.id);
+    return {state, receipt, clear};
+  }
+  const a = mount(), b = mount();
+  for (let i = 0; i < 3; i++) a.receipt.click();
+  assert.match(a.state.textContent, /tea = 2, coffee = 1/);
+  assert.equal(a.receipt.disabled, true);
+  b.receipt.click();
+  assert.match(b.state.textContent, /Order 1 .*tea = 1/);
+  a.clear.click();
+  assert.equal(a.receipt.disabled, false);
+  a.receipt.click();
+  assert.equal(a.state.textContent, b.state.textContent);
+});

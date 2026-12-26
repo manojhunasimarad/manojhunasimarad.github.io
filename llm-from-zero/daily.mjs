@@ -1,7 +1,8 @@
 import {
+  canFinish, nextOpen, skipLesson, starterTask,
   DAILY_KEY, completeToday, decodeSyncPayload, discoverLocalModels, encodeSyncPayload,
   mergeSyncState, migrateLegacyProgress, orderedDailyItems, presentationFor, curiousTitle,
-  questionFor, readDailyState, setDailyChoice
+  questionFor, readDailyState, setDailyChoice, usesStudioBridge
 } from './daily-core.mjs';
 import {playStaticOrPreview} from './daily-audio.mjs';
 import {bindWidget, renderWidget} from './daily-widget-registry.mjs';
@@ -13,7 +14,8 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 const audio = $('#lesson-audio');
 let items = [], graph, studio, questions = [], audioScripts = {}, state, activeId = null, speedIndex = 0;
 let speechText = '', speechOffset = 0, speechUtterance = null, playing = false, usingSpeech = false, pendingSpeech = false, voiceRetryTimer = 0, theme = 'dark';
-let ollamaModels = [], ollamaChecked = false, ollamaAvailable = false, playbackGeneration = 0, saveUnavailable = false;
+let ollamaModels = [], ollamaChecked = false, ollamaAvailable = false, ollamaTarget = 'Ollama on this device';
+let playbackGeneration = 0, saveUnavailable = false;
 const speeds = [1, 1.25, 1.5];
 const speedLabel = value => `${value}×`;
 const ids = () => items.map(item => item.id);
@@ -86,49 +88,53 @@ function findActive() {
   return items.find(item => item.id === activeId) || items[state.currentDay] || items[0];
 }
 
-function setActive(id, navigate = true) {
-  const item = items.find(row => row.id === id);
-  if (!item) return;
+function setActive(id) {
+  if (!items.some(row => row.id === id)) return;
   stopAudio();
+  // A preview from Map leaves the automatic resume point intact.
   activeId = id;
-  const index = dayIndex(id);
-  if (state.currentDay !== index) saveState({...state, updatedAt: new Date().toISOString(), currentDay: index});
-  if (navigate) location.hash = '#today';
-  else renderToday();
+  if (location.hash !== '#today') location.hash = '#today';
+  else renderRoute();
+}
+
+function practiceLink(item) {
+  const task = starterTask(item);
+  if (!task) return '';
+  return `<a class="build-link practice-step" href="./index.html#/ex/${encodeURIComponent(task.id)}" target="_blank" rel="noopener">
+    <span>Practice · ${escapeHTML(task.title)}</span><span aria-hidden="true">→</span></a>`;
 }
 
 function renderCheck(item) {
   const question = questionFor(item, questions);
   const savedChoice = state.quizPicked[item.id];
-  if (!question) return `<section class="daily-card check-card"><p class="eyebrow">ONE QUICK CHECK</p><p>This lesson has no matching check yet. You can still stop here without losing your place.</p><button class="button primary" type="button" data-done="${escapeHTML(item.id)}">Done for today</button></section>`;
-  const correct = savedChoice === question.answer;
+  if (!question) return '<section class="daily-card check-card"><p>No check available. You can skip this step for now.</p></section>';
+  const correct = canFinish(state, item.id, question);
   const choices = question.options.map((option, index) =>
     `<button type="button" class="choice ${savedChoice === index ? (correct ? 'is-correct' : 'is-picked') : ''}" data-choice="${index}" aria-pressed="${savedChoice === index}">
       <span class="choice-mark" aria-hidden="true">${String.fromCharCode(65 + index)}</span><span>${escapeHTML(option)}</span>
     </button>`
   ).join('');
   return `<section class="daily-card check-card" id="daily-check">
-    <p class="eyebrow">CARD 3 · ONE QUICK CHECK</p>
+    <p class="eyebrow">QUICK CHECK</p>
     <h2>${safeInline(question.q)}</h2>
     ${question.code ? `<pre class="quiz-code"><code>${escapeHTML(question.code)}</code></pre>` : ''}
     <div class="choices" role="group" aria-label="Choose one answer">${choices}</div>
     ${savedChoice !== undefined ? `<p class="answer-note ${correct ? 'answer-right' : 'answer-try'}" role="status">${correct ? 'That’s it. ' : 'Good try. '}${safeInline(question.explain)}</p>
-      <div class="done-actions"><button class="button primary" type="button" data-done="${escapeHTML(item.id)}">Done for today</button></div>` :
-      '<p class="fine-print">Pick one answer to see the explanation. That is enough for today.</p>'}
+      ${correct ? '<div class="done-actions"><button class="button primary" type="button" data-done>Finish check</button></div>'
+        : '<p class="fine-print">Try another answer, or skip for now. This attempt earns no new completion.</p>'}` :
+      '<p class="fine-print">Choose an answer to check your reasoning.</p>'}
   </section>`;
 }
 
 function bindCheck(item) {
   const question = questionFor(item, questions);
-  if (!question) {
-    $('[data-done]')?.addEventListener('click', () => finishLesson(item));
-    return;
-  }
+  if (!question) return;
   document.querySelectorAll('[data-choice]').forEach(button => button.addEventListener('click', () => {
     const next = setDailyChoice(state, item.id, Number(button.dataset.choice));
     saveState(next);
     $('#daily-check').outerHTML = renderCheck(item);
     bindCheck(item);
+    $('[data-choice="' + button.dataset.choice + '"]')?.focus({preventScroll: true});
   }));
   $('[data-done]')?.addEventListener('click', () => finishLesson(item));
 }
@@ -291,13 +297,17 @@ function bindAudio(item) {
 }
 
 function finishLesson(item) {
+  if (!canFinish(state, item.id, questionFor(item, questions))) return;
   stopAudio();
   const next = completeToday(state, item.id, items);
+  if (items[state.currentDay] !== item && !state.completed.includes(items[state.currentDay].id)) {
+    next.currentDay = state.currentDay;
+  }
   const saved = saveState(next);
   renderToday();
   const banner = $('#completion-banner');
   banner?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  if (saved) announce('Saved. That is today’s learning done.');
+  if (saved) announce('Quick check saved. Coding practice is tracked separately.');
 }
 
 function renderToday() {
@@ -305,10 +315,21 @@ function renderToday() {
   const content = presentationFor(item, graph);
   const activity = renderWidget(item, graph, studio);
   const complete = state.completed.includes(item.id);
-  const question = questionFor(item, questions);
+  const skipped = state.skipped?.includes(item.id);
+  const hasNext = nextOpen(state, items, dayIndex(item.id)) >= 0;
+  const resume = items[state.currentDay];
   $('#screen').innerHTML = `<section class="today-view" aria-labelledby="today-title">
-    <div class="today-heading"><p class="eyebrow">TODAY · A SMALL, FINISHABLE STEP</p><h1 id="today-title">One idea. Then you’re done.</h1>
-      <p class="subtitle">No setup, streak chores or perfect-day requirement.</p></div>
+    <div class="today-heading">
+      <p class="eyebrow">${skipped ? 'Skipped · revisit' : complete ? 'Review' : item === resume ? 'Today' : 'Map preview'} · Step ${dayIndex(item.id) + 1}${item.minutes ? ' · ' + escapeHTML(item.minutes) + ' min reading' : ''}</p>
+      <h1 id="today-title">${escapeHTML(item.title)}</h1>
+      ${practiceLink(item)}
+      <div class="step-actions">
+        ${!complete ? '<button class="text-button" id="skip-step" type="button">Skip for now</button>' : ''}
+        ${resume && item !== resume && !state.completed.includes(resume.id) ? `<button class="text-button" id="resume-step" type="button">Resume · ${escapeHTML(resume.title)}</button>` : ''}
+      </div>
+    </div>
+    <details class="listen-panel"${item.kind === 'briefing' ? ' open' : ''}>
+      <summary>Listen or read the transcript</summary>
     <section class="audio-card" aria-label="Cook mode lesson audio">
       <div class="audio-heading"><div><p class="eyebrow">COOK MODE · ${escapeHTML(item.kind === 'briefing' ? 'LISTENING EXTRA' : item.section)}</p>
         <h2 id="active-title">${escapeHTML(curiousTitle(item))}</h2><p class="audio-original">${escapeHTML(item.title)}</p></div>
@@ -320,33 +341,45 @@ function renderToday() {
       <progress id="audio-progress" value="0" max="1" aria-label="Audio progress"></progress>
       <details class="transcript"><summary>Transcript</summary><p>${escapeHTML(audioScripts[item.id] || item.text || textFromHTML(item.html))}</p></details>
     </section>
+    </details>
     <div class="daily-flow">
-      <article class="daily-card hook-card"><p class="eyebrow">CARD 1 · THE CURIOUS BIT</p><h2>${escapeHTML(content.hook)}</h2>
+      <article class="daily-card hook-card"><p class="eyebrow">THE IDEA</p><h2>${escapeHTML(content.hook)}</h2>
         <p>${escapeHTML(content.intuition)}</p><p class="takeaway"><strong>Keep this:</strong> ${escapeHTML(content.takeaway)}</p>
       </article>
-      <article class="daily-card widget-card"><p class="eyebrow">CARD 2 · TRY IT WITH ONE THUMB</p>
+      <article class="daily-card widget-card"><p class="eyebrow">TRY IT</p>
         <h2>${escapeHTML(activity.title)}</h2><div id="daily-widget" data-widget-id="${escapeHTML(activity.id)}">${activity.markup}</div></article>
       ${renderCheck(item)}
     </div>
-    ${complete ? `<section class="completion-banner" id="completion-banner" role="status"><p class="eyebrow">DONE FOR TODAY</p><h2>You showed up. That counts.</h2>
-      <p>${saveUnavailable ? 'Your completion is kept for this visit, but browser storage is unavailable.' : 'Your progress is saved on this device.'} Stop guilt-free or choose another small lesson.</p>
+    ${complete ? `<section class="completion-banner" id="completion-banner" role="status"><p class="eyebrow">DAILY PROGRESS</p><h2>Lesson recorded</h2>
+      <p>${saveUnavailable ? 'Your completion is kept for this visit, but browser storage is unavailable.' : 'Your progress is saved on this device.'} Coding tests and rewrites are separate.</p>
       <div class="completion-actions"><button id="stop-today" class="button secondary" type="button">Stop here</button>
-      <button id="next-lesson" class="button primary" type="button">Next lesson</button></div></section>` : ''}
+      ${hasNext ? '<button id="next-lesson" class="button primary" type="button">Next lesson</button>' : '<a class="button primary" href="#map">Review the path</a>'}</div></section>` : ''}
     <details class="go-deeper daily-card"><summary>Go deeper · optional lesson reading</summary>
       <div class="deep-content">${item.html ? sanitizeLessonHTML(item.html) : `<p>${escapeHTML(item.text || '')}</p>`}</div></details>
     <div class="today-foot"><button class="text-button" type="button" data-open-map>See the whole learning path</button>
-      <span>${state.completed.length} of ${items.length} complete</span></div>
+      <span>${state.completed.length} of ${items.length} recorded</span></div>
   </section>`;
+  $('#skip-step')?.addEventListener('click', () => {
+    const next = skipLesson(state, item.id, items);
+    if (item !== resume && !state.completed.includes(resume.id)) next.currentDay = state.currentDay;
+    const saved = saveState(next);
+    if (items[next.currentDay].id === item.id) {
+      stopAudio();
+      location.hash = '#map';
+    } else setActive(items[next.currentDay].id);
+    if (saved) announce('Skipped · ' + item.title + '. Find this step again in Map.');
+  });
+  $('#resume-step')?.addEventListener('click', () => setActive(resume.id));
   bindAudio(item);
   bindWidget($('#daily-widget'), activity.id);
   bindCheck(item);
   $('[data-open-map]').addEventListener('click', () => { location.hash = '#map'; });
   $('#stop-today')?.addEventListener('click', () => {
     stopAudio();
-    announce('All set. Your place is saved for next time.');
+    announce(saveUnavailable ? 'Storage unavailable. Keep this tab open.' : 'All set. Your place is saved for next time.');
   });
   $('#next-lesson')?.addEventListener('click', () => {
-    const next = items[state.currentDay];
+    const next = state.completed.includes(resume.id) ? items[nextOpen(state, items, dayIndex(item.id))] : resume;
     if (next) setActive(next.id);
     else announce('You reached the end of this path. Pick any lesson from Map.');
   });
@@ -360,18 +393,21 @@ function renderMap() {
   }
   let sequence = 0;
   $('#screen').innerHTML = `<section class="map-view" aria-labelledby="map-title">
-    <p class="eyebrow">MAP · EVERY LESSON, NOTHING LOST</p><h1 id="map-title">A path you can take one small step at a time.</h1>
-    <p class="subtitle">Green means completed; the open marker is your current place. Your old notes and practice records stay where they are.</p>
-    <div class="map-progress"><span>${state.completed.length} / ${items.length} complete</span><div class="budget-track"><span style="width:${Math.round(state.completed.length / items.length * 100)}%"></span></div></div>
+    <p class="eyebrow">MAP · LESSONS AND LISTENING</p><h1 id="map-title">Your learning path</h1>
+    <p class="subtitle">Skipped steps stay open. Revisit one here or continue in order. Coding results are separate.</p>
+    <p class="gap-count">${state.skipped?.length || 0} skipped</p>
+    <div class="map-progress"><span>${state.completed.length} / ${items.length} recorded</span><div class="budget-track"><span style="width:${Math.round(state.completed.length / items.length * 100)}%"></span></div></div>
     ${[...grouped].map(([section, rows]) => `<section class="path-section"><h2>${escapeHTML(section)}</h2><ol class="path-list">
       ${rows.map(item => {
         const index = sequence++, done = state.completed.includes(item.id);
-        const active = index === state.currentDay;
-        return `<li class="${done ? 'path-done' : ''} ${active ? 'path-current' : ''}">
-          <button type="button" class="path-node" data-path-id="${escapeHTML(item.id)}" aria-label="${done ? 'Completed: ' : active ? 'Current: ' : 'Open: '}${escapeHTML(curiousTitle(item))}">
-            <span class="path-mark" aria-hidden="true">${done ? '✓' : active ? '●' : String(index + 1).padStart(2, '0')}</span>
+        const active = item.id === items[state.currentDay]?.id;
+        const gap = state.skipped?.includes(item.id);
+        const label = done ? 'Recorded' : gap ? (active ? 'Skipped · Due' : 'Skipped') : active ? 'Today' : 'Open';
+        return `<li class="${done ? 'path-done' : ''} ${gap ? 'path-skipped' : ''} ${active ? 'path-current' : ''}">
+          <button type="button" class="path-node" data-path-id="${escapeHTML(item.id)}" aria-label="${label}: ${escapeHTML(item.title)}">
+            <span class="path-mark" aria-hidden="true">${done ? '✓' : String(index + 1).padStart(2, '0')}</span>
             <span class="path-copy"><strong>${escapeHTML(curiousTitle(item))}</strong><small>${escapeHTML(item.title)}</small></span>
-            <span class="path-status">${done ? 'Done' : active ? 'Today' : 'Open'}</span>
+            <span class="path-status">${label}</span>
           </button></li>`;
       }).join('')}
     </ol></section>`).join('')}
@@ -407,10 +443,11 @@ async function copyText(value, success) {
 }
 
 function ollamaPanel() {
-  if (!ollamaChecked) return `<p class="fine-print">Nothing checks your computer until you choose this button.</p><button id="ollama-check" class="button secondary" type="button">Check Local Ollama</button>`;
+  if (!usesStudioBridge()) return `<p class="fine-print" role="status">Local AI is disabled on the hosted and mobile page. To use the V100, open the local Studio on your personal laptop after starting its approved SSH tunnel.</p>`;
+  if (!ollamaChecked) return `<p class="fine-print">No model is contacted until you choose this button.</p><button id="ollama-check" class="button secondary" type="button">Check Ollama connection</button>`;
   if (!ollamaAvailable) return `<p class="fine-print" role="status">No local Ollama response. That’s okay; the companion works without it.</p>
     ${ollamaInstructions()}<button id="ollama-check" class="button secondary" type="button">Check again</button>`;
-  return `<p class="local-only">Connected to localhost only · no cloud models are shown.</p><details class="tutor-drawer">
+  return `<p class="local-only">Connected to ${escapeHTML(ollamaTarget)} · cloud models are excluded.</p>${ollamaTarget === 'V100 via SSH tunnel' ? '<p class="fine-print">Shared GPU: use only during an administrator-approved allocation. The tunnel does not reserve or cap GPU resources.</p>' : ''}<details class="tutor-drawer">
     <summary>Open the optional local tutor</summary>
     <label class="widget-label" for="ollama-model">Installed local model</label><select id="ollama-model" class="widget-input"></select>
     <div class="actions"><button id="explain-differently" class="button secondary" type="button">Explain differently</button>
@@ -420,6 +457,14 @@ function ollamaPanel() {
 }
 
 function ollamaInstructions() {
+  if (usesStudioBridge()) return `<div class="instructions">
+    <p>To use the V100, first get an approved time slot. It is shared hardware; an SSH tunnel does not isolate or reserve the GPU.</p>
+    <p>PowerShell window 1 — substitute your SSH alias and keep this tunnel open:</p><pre><code>ssh -N -L 11435:127.0.0.1:11434 YOUR_SSH_ALIAS</code></pre>
+    <p>PowerShell window 2 — from <code>llm-from-zero</code>, stop the current server and start it with the tunnel target:</p>
+    <pre><code>$env:LFZ_OLLAMA_PORT='11435'
+node tools/serve.mjs</code></pre>
+    <p>The laptop bridge remains bound to loopback. It forwards only model-list and tutor requests to the configured local port; it does not change the V100 container.</p>
+  </div>`;
   const platform = navigator.userAgentData?.platform || navigator.platform || '';
   const android = /android/i.test(navigator.userAgent);
   const windowsFirst = /win/i.test(platform);
@@ -432,39 +477,51 @@ ollama serve</code></pre></details>`;
 
 function tutorPrompt(item) {
   const content = presentationFor(item, graph);
-  return `Act as a calm, concise hands-free tutor for this lesson: ${item.title}. Explain the intuition in short spoken sentences, ask one question at a time, and wait for my answer. Use only this lesson context: ${content.intuition} Takeaway: ${content.takeaway} Do not claim you can access other notes or the internet.`;
+  return `Act as a calm, concise Socratic tutor for this lesson: ${item.title}. Ask one question at a time and wait. Do not write the solution or code. Ask what I expect first; give one small hint only after I try or ask. Never claim to run tests or access other notes or the internet. Use only this context: ${content.intuition} Takeaway: ${content.takeaway}`;
 }
 
 function mountBuild() {
+  const item = findActive();
+  const task = starterTask(item);
+  const exercise = practiceLink(item) || `<a class="build-link practice-step" href="./index.html#/practice/python" target="_blank" rel="noopener">
+    <span>Browse the practice catalog</span><span aria-hidden="true">→</span></a>`;
   $('#screen').innerHTML = `<section class="build-view" aria-labelledby="build-title">
-    <p class="eyebrow">BUILD · OPTIONAL LAPTOP TIME</p><h1 id="build-title">When you have more energy.</h1>
-    <p class="subtitle">Today’s lesson is complete without any of these tools. No setup is required to keep learning.</p>
-    <section class="build-grid">
-      <article class="build-card"><p class="eyebrow">HANDS-ON</p><h2>Practice and projects</h2><p>Open the existing drills or build routes when you are ready for a keyboard.</p>
-        <div class="link-stack"><a class="build-link" href="./index.html#/practice/python">Python practice <span>→</span></a>
-        <a class="build-link" href="./index.html#/etl?goal=whole">ETL project path <span>→</span></a>
-        <a class="build-link" href="./index.html#/projects">Resume projects <span>→</span></a></div>
+    <p class="eyebrow">BUILD · ONE HANDS-ON STEP</p><h1 id="build-title">Build the next piece</h1>
+    <p class="subtitle">Start from the lesson you are on. Practice opens in another tab, so this guided Studio stays right here.</p>
+    <article class="build-card build-next">
+      <p class="eyebrow">CURRENT LESSON · ${escapeHTML(item.title)}</p>
+      <h2>${task ? `Try: ${escapeHTML(task.title)}` : 'Choose a small coding exercise'}</h2>
+      <p>${task ? 'Try it yourself and run its tests. The tutor can offer hints, but it cannot count as a passing result.' : 'There is no linked exercise for this lesson yet. Browse the practice catalog and choose one task.'}</p>
+      ${exercise}
+    </article>
+    <article class="build-card ollama-card"><p class="eyebrow">OPTIONAL TUTOR · LOCAL MODEL</p><h2>Ask about this lesson</h2>
+      <p>The tutor receives the lesson summary and your question only. It cannot run code, use tools, or change your files.</p>
+      <div id="ollama-panel">${ollamaPanel()}</div>
+    </article>
+    <details class="build-card build-more">
+      <summary>More tools and settings</summary>
+      <section class="build-grid">
+      <article class="build-card"><p class="eyebrow">FULL WORKSPACE</p><h2>Open the larger app</h2><p>These links open in a new tab; this guided page remains available to return to.</p>
+        <div class="link-stack"><a class="build-link" href="./index.html#/practice/python" target="_blank" rel="noopener">All Python practice <span>→</span></a>
+        <a class="build-link" href="./index.html#/etl?goal=whole" target="_blank" rel="noopener">ETL project path <span>→</span></a>
+        <a class="build-link" href="./index.html#/projects" target="_blank" rel="noopener">Resume projects <span>→</span></a></div>
       </article>
-      <article class="build-card"><p class="eyebrow">CLASSIC STUDIO</p><h2>Keep using the deeper tools</h2><p>Lessons, notebook, source search and the old studio remain available.</p>
-        <div class="link-stack"><a class="build-link" href="./studio-legacy.html">Classic studio <span>→</span></a>
-        <a class="build-link" href="./studio-legacy.html#library">Legacy lessons &amp; listening <span>→</span></a>
-        <a class="build-link" href="./studio-legacy.html#notebook">Reuse notebook <span>→</span></a>
-        <a class="build-link" href="./studio-legacy.html#lab">Ask your sources <span>→</span></a>
-        <a class="build-link" href="./studio-legacy.html#setup">Legacy setup reference <span>→</span></a></div>
+      <article class="build-card"><p class="eyebrow">CLASSIC STUDIO</p><h2>Legacy tools</h2><p>Older lessons, notebook and source search remain available.</p>
+        <div class="link-stack"><a class="build-link" href="./studio-legacy.html" target="_blank" rel="noopener">Classic studio <span>→</span></a>
+        <a class="build-link" href="./studio-legacy.html#library" target="_blank" rel="noopener">Legacy lessons &amp; listening <span>→</span></a>
+        <a class="build-link" href="./studio-legacy.html#notebook" target="_blank" rel="noopener">Reuse notebook <span>→</span></a>
+        <a class="build-link" href="./studio-legacy.html#lab" target="_blank" rel="noopener">Ask your sources <span>→</span></a>
+        <a class="build-link" href="./studio-legacy.html#setup" target="_blank" rel="noopener">Legacy setup reference <span>→</span></a></div>
       </article>
       <article class="build-card"><p class="eyebrow">PHONE ↔ LAPTOP</p><h2>Move progress without an account</h2><p>A link carries the new companion state in its fragment. The fragment is not sent to a server when opened.</p>
         <button id="copy-sync" class="button primary" type="button">Copy Sync Link</button>
         <textarea id="copy-fallback" class="copy-fallback" hidden readonly aria-label="Sync link to copy"></textarea>
-        <p class="fine-print">Completions merge by union. Older links never roll back a newer place or streak.</p>
+        <p class="fine-print">Personal devices only. Links include lesson progress, skipped steps and quiz choices. Open on the same Studio version. Code and files stay here.</p>
         <button id="reset-progress" class="button danger" type="button">Reset Progress</button>
         <p class="fine-print">Reset affects only this daily companion key. The legacy notebook, practice, ETL and project data are left untouched.</p>
       </article>
       <article class="build-card"><p class="eyebrow">OPTIONAL LIGHT THEME</p><h2>Choose the evening contrast</h2>
         <button id="theme-toggle" class="button secondary" type="button">Switch to ${theme === 'dark' ? 'light' : 'dark'} mode</button>
-      </article>
-      <article class="build-card ollama-card"><p class="eyebrow">LOCAL AI · OPTIONAL</p><h2>A tutor that stays on your laptop</h2>
-        <p>Model discovery and lesson prompts go only to <code>http://localhost:11434</code>, and only after you press Check.</p>
-        <div id="ollama-panel">${ollamaPanel()}</div>
       </article>
       <article class="build-card"><p class="eyebrow">ANDROID · OPTIONAL</p><h2>AI Edge Gallery companion</h2>
         <p>Copy a short, voice-friendly tutor prompt for the active lesson. Paste it into your on-device companion app.</p>
@@ -474,7 +531,8 @@ function mountBuild() {
         <p>Run <code>pip install edge-tts</code> then <code>python generate_audio.py</code> on your laptop. This optional script sends the five authored scripts to Microsoft’s online TTS endpoint; the live app never does.</p>
         <p class="fine-print">For strict local-only synthesis, use Piper or Kokoro. MP3s stay in the ignored audio folder and are not precached.</p>
       </article>
-    </section>
+      </section>
+    </details>
   </section>`;
   $('#copy-sync').addEventListener('click', () => {
     try { copyText(buildUrl(), 'Sync link copied. Open it on your other device to merge progress.'); }
@@ -505,6 +563,7 @@ function mountBuild() {
     ollamaChecked = true;
     ollamaAvailable = result.ok && result.models.length > 0;
     ollamaModels = result.models;
+    ollamaTarget = result.target || 'Ollama on this device';
     mountBuild();
     if (!ollamaAvailable) announce('No local model found. The daily lesson works without Ollama.');
   });
@@ -518,6 +577,10 @@ function mountBuild() {
 }
 
 async function askLocal(question) {
+  if (!usesStudioBridge()) {
+    $('#tutor-answer').textContent = 'Local AI is disabled on the hosted and mobile page. Open the local Studio on your personal laptop to use its approved tunnel.';
+    return;
+  }
   if (!question) {
     $('#tutor-answer').textContent = 'Add a question first.';
     return;
@@ -525,31 +588,43 @@ async function askLocal(question) {
   const item = findActive();
   const lessonContext = `${item.title}\n${presentationFor(item, graph).intuition}\n${presentationFor(item, graph).takeaway}`;
   const answer = $('#tutor-answer');
-  answer.textContent = 'Asking the model on this device…';
+  answer.textContent = `Asking ${ollamaTarget}…`;
   try {
-    const response = await fetch('http://localhost:11434/api/chat', {
+    const messages = [
+      {role: 'system', content: `You are a Socratic tutor. Ask one question at a time. Do not write the solution or code. Ask what the learner expects first; give one small hint only after they try or ask. Never claim to run tests or access other notes. Use only this lesson context:\n${lessonContext}`},
+      {role: 'user', content: question}
+    ];
+    const response = await fetch('/studio-api/chat', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      signal: AbortSignal.timeout(25000),
-      body: JSON.stringify({
-        model: $('#ollama-model').value,
-        stream: false,
-        messages: [
-          {role: 'system', content: `You are a calm voice tutor. Use only this lesson context:\n${lessonContext}`},
-          {role: 'user', content: question}
-        ]
-      })
+      headers: {'Content-Type': 'application/json', 'X-LFZ-Studio': '1'},
+      signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({model: $('#ollama-model').value, messages})
     });
-    if (!response.ok) throw new Error('Local Ollama did not accept the request.');
     const data = await response.json();
-    if (typeof data.message?.content !== 'string') throw new Error('The local model returned no answer.');
-    answer.textContent = data.message.content;
-  } catch {
-    answer.textContent = 'The local tutor is unavailable right now. Your lesson and progress are still here.';
+    if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Local Ollama did not accept the request.');
+    if (typeof data.answer !== 'string') throw new Error('The local model returned no answer.');
+    answer.textContent = data.answer;
+  } catch (error) {
+    answer.textContent = error.name === 'TimeoutError'
+      ? 'The tutor timed out. Your lesson and progress are unchanged.'
+      : `${error.message || 'The local tutor is unavailable.'} Your lesson and progress are unchanged.`;
   }
 }
 
 function renderRoute() {
+  if (location.hash.startsWith('#sync=')) {
+    stopAudio();
+    try {
+      const incoming = decodeSyncPayload(location.hash.slice(6), ids());
+      const merged = mergeSyncState(state, incoming, ids());
+      if (saveState(merged.state)) announce('Progress merged. ' + merged.added + (merged.added === 1 ? ' new completion.' : ' new completions.'));
+      activeId = items[state.currentDay]?.id;
+    } catch (error) {
+      announce(error.message || 'That sync link could not be imported.');
+    } finally {
+      history.replaceState(null, '', `${location.pathname}${location.search}#build`);
+    }
+  }
   const route = location.hash.slice(1);
   const page = ['today', 'map', 'build'].includes(route) ? route : 'today';
   if (page !== 'today') stopAudio();
@@ -564,6 +639,11 @@ function renderRoute() {
   if (page === 'map') renderMap();
   else if (page === 'build') mountBuild();
   else renderToday();
+  const title = $('#screen h1');
+  if (location.hash && title) {
+    title.tabIndex = -1;
+    title.focus({preventScroll: true});
+  }
   window.scrollTo(0, 0);
 }
 
@@ -595,21 +675,8 @@ async function boot() {
     }
     try { theme = localStorage.getItem('lfz-daily-theme-v1') === 'light' ? 'light' : 'dark'; } catch {}
     document.documentElement.dataset.theme = theme;
+    $('#streak-pill').textContent = `${state.streak} day${state.streak === 1 ? '' : 's'} · streak`;
     activeId = items[state.currentDay]?.id || items[0]?.id;
-    const syncHash = location.hash.startsWith('#sync=') ? location.hash.slice(6) : null;
-    if (syncHash !== null) {
-      try {
-        const incoming = decodeSyncPayload(syncHash, lessonIds);
-        const merged = mergeSyncState(state, incoming, lessonIds);
-        if (saveState(merged.state)) announce(merged.scalarsUpdated
-          ? `Sync merged: ${merged.added} new completion${merged.added === 1 ? '' : 's'} and the newer lesson place and streak.`
-          : `Sync merged: ${merged.added} new completion${merged.added === 1 ? '' : 's'}. Your newer lesson place and streak were kept.`);
-      } catch (error) {
-        announce(error.message || 'That sync link could not be imported.');
-      } finally {
-        history.replaceState(null, '', `${location.pathname}${location.search}#build`);
-      }
-    }
     if (location.hash === '#setup') {
       location.replace('./studio-legacy.html#setup');
       return;

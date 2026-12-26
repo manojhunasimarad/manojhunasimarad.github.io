@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAILY_KEY, SYNC_LIMIT, completeToday, curiousTitle, decodeSyncPayload, discoverLocalModels, encodeSyncPayload,
-  mergeSyncState, migrateLegacyProgress, orderedDailyItems, questionFor, readDailyState
+  skipLesson, nextOpen, canFinish, starterTask, DAILY_KEY, SYNC_LIMIT, completeToday, curiousTitle, decodeSyncPayload, discoverLocalModels, encodeSyncPayload,
+  mergeSyncState, migrateLegacyProgress, orderedDailyItems, questionFor, readDailyState, usesStudioBridge
 } from '../daily-core.mjs';
 import {playStaticOrPreview} from '../daily-audio.mjs';
 import {createApp} from './serve.mjs';
@@ -111,14 +111,32 @@ test('missing or blocked audio falls back to preview exactly once', async () => 
 
 test('Ollama discovery fails quietly and only contacts the loopback endpoint', async () => {
   let requested = '';
-  const unavailable = await discoverLocalModels(async url => { requested = url; throw new Error('offline'); });
+  const unavailable = await discoverLocalModels(async url => { requested = url; throw new Error('offline'); },
+    {protocol: 'http:', hostname: '127.0.0.1', port: '8765'});
   assert.equal(unavailable.ok, false);
   assert.deepEqual(unavailable.models, []);
-  assert.equal(requested, 'http://localhost:11434/api/tags');
+  assert.equal(requested, '/studio-api/models');
+  let publicCalls = 0;
+  const hosted = await discoverLocalModels(async () => { publicCalls++; return {ok: true, json: async () => ({models: []})}; },
+    {protocol: 'https:', hostname: 'manojhunasimarad.github.io'});
+  assert.equal(hosted.ok, false);
+  assert.equal(publicCalls, 0);
   const available = await discoverLocalModels(async () => ({
-    ok: true, json: async () => ({models: [{name: 'qwen:local'}, {name: 'remote:cloud', remote_host: 'host'}]})
-  }));
+    ok: true, json: async () => ({models: ['qwen:local', 'remote:cloud'], target: 'Ollama on this laptop'})
+  }), {protocol: 'http:', hostname: '127.0.0.1', port: '8765'});
   assert.deepEqual(available.models, ['qwen:local']);
+});
+
+test('local Studio uses its loopback bridge and receives its target label', async () => {
+  assert.equal(usesStudioBridge({protocol: 'http:', hostname: '127.0.0.1'}), true);
+  assert.equal(usesStudioBridge({protocol: 'https:', hostname: 'manojhunasimarad.github.io'}), false);
+  let requested = '';
+  const result = await discoverLocalModels(async url => {
+    requested = url;
+    return {ok: true, json: async () => ({models: ['llama3.2:3b'], target: 'V100 via SSH tunnel'})};
+  }, {protocol: 'http:', hostname: '127.0.0.1', port: '8765'});
+  assert.equal(requested, '/studio-api/models');
+  assert.deepEqual(result, {ok: true, models: ['llama3.2:3b'], target: 'V100 via SSH tunnel'});
 });
 
 test('daily page, archived studio, build destinations and prompt file are served', async () => {
@@ -138,7 +156,13 @@ test('daily page, archived studio, build destinations and prompt file are served
     assert.match(shell, /src="\.\/daily\.mjs"/);
     assert.doesNotMatch(shell, /pyodide|Checking offline support|Loading voices|#setup/);
     const page = await (await fetch(`${base}/daily.mjs`)).text();
-    assert.match(page, /http:\/\/localhost:11434\/api\/chat/);
+    assert.match(page, /\/studio-api\/chat/);
+    assert.doesNotMatch(page, /http:\/\/localhost:11434\/api\/chat/);
+    assert.match(page, /Local AI is disabled on the hosted and mobile page/);
+    assert.match(page, /if \(!usesStudioBridge\(\)\)/);
+    assert.doesNotMatch(page, /11435:127\.0\.0\.1:11434 v100/);
+    assert.match(page, /build-more/);
+    assert.match(page, /target="_blank" rel="noopener"/);
     assert.doesNotMatch(page, /https:\/\/api\.github\.com|raw\.githubusercontent\.com|fetch\(['"]\/audio/);
   } finally {
     server.close();
@@ -208,4 +232,67 @@ test('mobile shell declares safe-area tabs, large controls, keyboard focus and r
   assert.match(css, /min-height:\s*48px/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
+});
+
+test('skip leaves a visible gap without awarding credit, then returns to the gap', () => {
+  const path = items.slice(0, 3);
+  const first = completeToday(fresh(), path[0].id, path, timestamp);
+  const next = skipLesson(first, path[1].id, path, timestamp);
+  assert.deepEqual(next.skipped, ['py-02']);
+  assert.equal(next.currentDay, 2);
+  for (const key of ['completed', 'lastDoneDate', 'streak', 'quizPicked']) assert.deepEqual(next[key], first[key]);
+  assert.equal(skipLesson(next, 'py-01', path), next);
+  assert.throws(() => skipLesson(next, 'unknown', path));
+  assert.equal(completeToday(next, 'py-03', items, timestamp).currentDay, 1);
+  const revisit = completeToday(next, 'py-03', path, timestamp);
+  assert.equal(revisit.currentDay, 1);
+  const finished = completeToday(revisit, 'py-02', path, timestamp);
+  assert.equal(finished.skipped?.length || 0, 0);
+  assert.equal(nextOpen(finished, path, 1), -1);
+});
+
+test('skips rotate when every remaining step was deferred', () => {
+  const path = items.slice(0, 2);
+  let state = skipLesson(fresh(), 'py-01', path, timestamp);
+  state = skipLesson(state, 'py-02', path, timestamp);
+  assert.equal(state.currentDay, 0);
+  state = skipLesson(state, 'py-01', path, timestamp);
+  assert.equal(state.currentDay, 1);
+  assert.deepEqual(state.skipped, ['py-02', 'py-01']);
+  assert.equal(nextOpen(state, path.slice(0, 1), 0), 0);
+});
+
+test('progress links keep unanswered gaps and more than 20 answers, and reject invalid skips', () => {
+  const quizPicked = Object.fromEntries(ids.slice(0, 21).map(id => [id, 1]));
+  const state = {...fresh(), quizPicked, skipped: ['py-02']};
+  const decoded = decodeSyncPayload(encodeSyncPayload(state, ids), ids);
+  assert.deepEqual(decoded, state);
+  assert.deepEqual(readDailyState(fresh(), ids), fresh());
+  assert.throws(() => readDailyState({...state, skipped: ['bad-id']}, ids));
+  assert.throws(() => readDailyState({...state, skipped: 'py-02'}, ids));
+  const result = mergeSyncState(state, {...fresh(), completed: ['py-02']}, ids);
+  assert.equal(result.state.skipped?.length || 0, 0);
+  assert.deepEqual(result.state.quizPicked, quizPicked);
+});
+
+test('a freshly initialized device accepts a real older snapshot without losing existing work', () => {
+  const blank = {...fresh(), streak: 0, lastDoneDate: null};
+  const saved = {...fresh(), currentDay: 5, updatedAt: '2026-12-19T12:00:00.000Z',
+    completed: ['py-01'], quizPicked: {'py-01': 0}};
+  assert.deepEqual(mergeSyncState(blank, saved, ids).state, saved);
+  assert.equal(mergeSyncState({...blank, quizPicked: {'py-01': 2}}, saved, ids).state.quizPicked['py-01'], 2);
+});
+
+test('quick checks require a correct answer, and starter exercises actually exist', async () => {
+  const bundled = new Set((await json('exercises')).exercises.map(ex => ex.id));
+  for (const item of items.slice(0, 8)) {
+    const question = questionFor(item, quiz.questions);
+    assert.equal(canFinish(fresh(), item.id, question), false);
+    assert.equal(canFinish({...fresh(), quizPicked: {[item.id]: question.answer}}, item.id, question), true);
+    assert.equal(canFinish({...fresh(), quizPicked: {[item.id]: (question.answer + 1) % question.options.length}}, item.id, question), false);
+    assert.ok(bundled.has(starterTask(item).id));
+    assert.ok(item.exercises.includes(starterTask(item).id));
+  }
+  assert.equal(canFinish(fresh(), 'missing', null), false);
+  assert.equal(starterTask({id: 'py-05', exercises: []}), null);
 });

@@ -78,9 +78,9 @@ const CURIOUS_TITLES = {
 
 const FIRST_FIVE = {
   'py-01': {
-    hook: 'A computer does not remember a name the way you do. A variable is a label attached to a value, and assigning again changes what that label refers to.',
-    intuition: 'Think of writing a new number beside the same label in a notebook. The label stays; the value it names changes.',
-    takeaway: 'Trace each assignment in order: the name on the left is rebound to the value on the right.'
+    hook: 'What happens when the same label gets a new value?',
+    intuition: 'Imagine a notebook entry for cups sold. It reads 2 in the morning and 5 at lunch. The name stays the same. The new value is 5.',
+    takeaway: 'If cups = 2 and then cups = 5, asking for cups gives 5. In a function, use return to hand that value back.'
   },
   'py-02': {
     hook: 'A program can take a different path because of one true-or-false check, then repeat a small action until a condition changes.',
@@ -98,9 +98,9 @@ const FIRST_FIVE = {
     takeaway: 'Choose a collection for the guarantees your next operation needs.'
   },
   'py-05': {
-    hook: 'Finding a customer by an ID should not mean checking every customer one by one.',
-    intuition: 'A dictionary stores key-and-value pairs, like labeled drawers, so a known key can find its value directly.',
-    takeaway: 'Use dictionaries for key-based lookup, and decide deliberately what a missing key should do.'
+    hook: 'How can a tea stall count orders without reading every old receipt?',
+    intuition: 'Write one tally beside each drink. A dictionary uses the drink name as a key and the tally as its value.',
+    takeaway: 'When the first tea is ordered, start its count at zero before adding one.'
   },
   'gh-01': {
     hook: 'A small change is easier to trust when it can be reviewed before it reaches the default branch.',
@@ -295,7 +295,7 @@ export function emptyDailyState(now = new Date()) {
 }
 
 function validatePayload(payload, ids, now = Date.now()) {
-  const allowed = new Set(['schemaVersion', 'updatedAt', 'completed', 'currentDay', 'streak', 'lastDoneDate', 'quizPicked']);
+  const allowed = new Set(['schemaVersion', 'updatedAt', 'completed', 'currentDay', 'streak', 'lastDoneDate', 'quizPicked', 'skipped']);
   if (!plainObject(payload) || Object.keys(payload).some(key => !allowed.has(key)) ||
       !['schemaVersion', 'updatedAt', 'completed', 'currentDay', 'streak', 'lastDoneDate'].every(key => Object.hasOwn(payload, key))) {
     throw new Error('Sync data has an unexpected shape.');
@@ -307,6 +307,11 @@ function validatePayload(payload, ids, now = Date.now()) {
   for (const id of payload.completed) {
     if (typeof id !== 'string' || !known.has(id) || BAD_KEYS.has(id)) throw new Error('Sync data contains an unknown lesson ID.');
     if (!completed.includes(id)) completed.push(id);
+  }
+  const skipped = payload.skipped === undefined ? [] : payload.skipped;
+  if (!Array.isArray(skipped) || skipped.length > ids.length ||
+      skipped.some(id => !known.has(id) || BAD_KEYS.has(id))) {
+    throw new Error('Invalid skipped lesson list.');
   }
   if (!Number.isFinite(payload.currentDay) || !Number.isInteger(payload.currentDay) ||
       !Number.isFinite(payload.streak) || !Number.isInteger(payload.streak)) throw new Error('Sync counters must be whole numbers.');
@@ -322,7 +327,7 @@ function validatePayload(payload, ids, now = Date.now()) {
   return {
     schemaVersion: 1,
     updatedAt: payload.updatedAt,
-    completed,
+    ...withProgress(completed, skipped),
     currentDay: Math.max(0, Math.min(Math.max(0, ids.length - 1), payload.currentDay)),
     streak: Math.max(0, Math.min(3650, payload.streak)),
     lastDoneDate: payload.lastDoneDate,
@@ -395,6 +400,57 @@ export function migrateLegacyProgress(storage, items, graph, studio, now = new D
   };
 }
 
+// Older snapshots have no skipped list. Completion always closes an open gap.
+function withProgress(completed, skipped = []) {
+  const gaps = unique(skipped).filter(id => !completed.includes(id));
+  return {completed, ...(gaps.length ? {skipped: gaps} : {})};
+}
+
+export function nextOpen(state, items, after) {
+  const gaps = state.skipped || [];
+  const done = new Set(state.completed);
+  for (let step = 1; step <= items.length; step++) {
+    const index = (after + step) % items.length;
+    const id = items[index].id;
+    if (!done.has(id) && !gaps.includes(id)) return index;
+  }
+  for (const id of gaps) {
+    const index = items.findIndex(item => item.id === id);
+    if (index >= 0 && !done.has(id)) return index;
+  }
+  return -1;
+}
+
+export function skipLesson(state, id, items, date = new Date()) {
+  const index = items.findIndex(item => item.id === id);
+  if (index < 0) throw new Error('Cannot skip an unknown lesson.');
+  if (state.completed.includes(id)) return state;
+  const skipped = [...(state.skipped || []).filter(other => other !== id), id];
+  const next = {...state, skipped, updatedAt: date.toISOString()};
+  return {...next, currentDay: nextOpen(next, items, index)};
+}
+
+export function canFinish(state, id, question) {
+  return Boolean(question && Number.isInteger(question.answer) && state.quizPicked[id] === question.answer);
+}
+
+// Only show exercises that are bundled and explicitly associated with the lesson.
+const starters = new Map([
+  ['py-01', ['py-celsius', 'Convert Celsius to Fahrenheit']],
+  ['py-02', ['py-sumto', 'Sum the numbers from 1 to n']],
+  ['py-03', ['py-vowels', 'Count the vowels']],
+  ['py-04', ['py-vocab', 'Build a vocabulary']],
+  ['py-05', ['py-countchars', 'Count characters']],
+  ['py-06', ['py-readtext', 'Read a UTF-8 file']],
+  ['py-07', ['py-tokenizer', 'Build a character tokenizer']],
+  ['py-08', ['py-bigrams', 'Count adjacent tokens']]
+]);
+
+export function starterTask(item) {
+  const entry = starters.get(item.id);
+  return entry && item.exercises?.includes(entry[0]) ? {id: entry[0], title: entry[1]} : null;
+}
+
 export function completeToday(state, id, items, date = new Date()) {
   const index = items.findIndex(item => item.id === id);
   if (index < 0) throw new Error('Cannot complete an unknown lesson.');
@@ -402,13 +458,16 @@ export function completeToday(state, id, items, date = new Date()) {
   let streak = state.streak;
   if (state.lastDoneDate !== today) streak = state.lastDoneDate === addDays(today, -1) ? streak + 1 : 1;
   const completed = unique([...state.completed, id]);
-  const nextIndex = items.findIndex((item, position) => position > index && !completed.includes(item.id));
-  const firstOpen = items.findIndex(item => !completed.includes(item.id));
+  const {skipped, ...rest} = state;
+  const progress = withProgress(completed, skipped);
+  // Give the oldest skipped step another chance after one successful check.
+  const revisit = items.findIndex(item => item.id === progress.skipped?.[0]);
+  const nextIndex = revisit >= 0 ? revisit : nextOpen(progress, items, index);
   return {
-    ...state,
+    ...rest,
+    ...progress,
     updatedAt: date.toISOString(),
-    completed,
-    currentDay: nextIndex >= 0 ? nextIndex : firstOpen >= 0 ? firstOpen : Math.min(items.length - 1, index + 1),
+    currentDay: nextIndex < 0 ? index : nextIndex,
     streak,
     lastDoneDate: today
   };
@@ -434,7 +493,6 @@ function base64ToBytes(encoded) {
 export function encodeSyncPayload(state, ids) {
   const checked = validatePayload(state, ids);
   const payload = {...checked};
-  if (Object.keys(payload.quizPicked).length > 20) payload.quizPicked = {};
   const encoded = bytesToBase64(new TextEncoder().encode(JSON.stringify(payload)));
   if (encoded.length > SYNC_LIMIT) throw new Error('This progress link is too large to share safely.');
   return encoded;
@@ -457,25 +515,39 @@ export function decodeSyncPayload(encoded, ids, now = Date.now()) {
 export function mergeSyncState(local, incoming, ids) {
   const current = validatePayload(local, ids);
   const remote = validatePayload(incoming, ids);
-  const newer = Date.parse(remote.updatedAt) > Date.parse(current.updatedAt);
+  // Boot creates an empty state stamped "now". Its timestamp is not user activity.
+  const blank = !current.currentDay && !current.streak && !current.lastDoneDate &&
+    !current.completed.length && !current.skipped?.length && !Object.keys(current.quizPicked).length;
+  const incomingWork = remote.currentDay || remote.streak || remote.lastDoneDate ||
+    remote.completed.length || remote.skipped?.length || Object.keys(remote.quizPicked).length;
+  const newer = Boolean(incomingWork && (blank || Date.parse(remote.updatedAt) > Date.parse(current.updatedAt)));
+  const [preferred, other] = newer ? [remote, current] : [current, remote];
   const completed = unique([...current.completed, ...remote.completed]);
-  const merged = newer
-    ? {...current, updatedAt: remote.updatedAt, currentDay: remote.currentDay, streak: remote.streak,
-      lastDoneDate: remote.lastDoneDate, quizPicked: remote.quizPicked}
-    : current;
-  return {state: {...merged, completed}, added: completed.length - current.completed.length, scalarsUpdated: newer};
+  const {skipped = [], ...base} = preferred;
+  const progress = withProgress(completed, [...skipped, ...(other.skipped || [])]);
+  const quizPicked = {...other.quizPicked, ...preferred.quizPicked};
+  const merged = {...base, ...progress, quizPicked};
+  return {state: merged, added: completed.length - current.completed.length, scalarsUpdated: newer};
 }
 
-export async function discoverLocalModels(fetcher = globalThis.fetch) {
+export function usesStudioBridge(locationLike = globalThis.location) {
+  return Boolean(locationLike && locationLike.protocol === 'http:' &&
+    ['localhost', '127.0.0.1'].includes(locationLike.hostname));
+}
+
+export async function discoverLocalModels(fetcher = globalThis.fetch, locationLike = globalThis.location) {
+  if (!usesStudioBridge(locationLike)) return {ok: false, models: []};
   try {
-    const response = await fetcher('http://localhost:11434/api/tags', {signal: AbortSignal.timeout(2200)});
+    const response = await fetcher('/studio-api/models', {signal: AbortSignal.timeout(2200)});
     if (!response.ok) return {ok: false, models: []};
     const data = await response.json();
-    const models = (Array.isArray(data.models) ? data.models : [])
-      .filter(model => typeof model?.name === 'string' && !model.remote_model && !model.remote_host &&
-        !/(?:^|[:\-])cloud(?:$|[:\-])/i.test(model.name))
-      .map(model => model.name);
-    return {ok: true, models};
+    const rawModels = Array.isArray(data.models) ? data.models : [];
+    const models = rawModels.filter(name => typeof name === 'string' && !/(?:^|[:\-])cloud(?:$|[:\-])/i.test(name));
+    return {
+      ok: true,
+      models,
+      target: typeof data.target === 'string' ? data.target : 'Ollama through the laptop bridge'
+    };
   } catch {
     return {ok: false, models: []};
   }

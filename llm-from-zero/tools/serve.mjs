@@ -6,7 +6,10 @@ const rootDefault=fileURLToPath(new URL('../',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.wasm':'application/wasm','.zip':'application/zip','.wav':'audio/wav','.mp3':'audio/mpeg','.md':'text/markdown; charset=utf-8','.txt':'text/plain; charset=utf-8'};
 const rootFiles=new Set(['auth.mjs','auth.html','etl-check.mjs','theme.js','explain.js','cloud-sync.mjs','sync-ui.mjs','offline.mjs','index.html','studio.html','studio-legacy.html','daily.mjs','daily-core.mjs','daily-widgets.mjs','daily-widget-registry.mjs','daily-audio.mjs','daily.css','studio.mjs','studio-core.mjs','learning-engine.mjs','etl-core.mjs','learning-ui.mjs','quiz-core.mjs','quiz-ui.mjs','learning.css','studio.css','studio.webmanifest','config.js','boot.js','app.js','style.css','api-worker.js','run-worker.js','sqlbridge.js','manifest.webmanifest','ml-files.json','sw.js','site-nav.mjs','site.css','clock-core.mjs','start.mjs','cpp-ui.mjs','lesson-extras.mjs','clock.mjs','coach-core.mjs','coach.mjs','journey-core.mjs','rail.mjs','tour.mjs','etl-guide.mjs','etl-proof-core.mjs','etl-proof.mjs','etl-map.mjs','self.mjs','self-core.mjs','lesson-steps.mjs','code-run.mjs','cpp-worker.js','py-snippet-worker.js']);
 const localModels=j=>(j.models||[]).filter(m=>typeof m.name==='string'&&!m.remote_model&&!m.remote_host&&!/(?:^|[:\-])cloud(?:$|[:\-])/i.test(m.name)).map(m=>m.name);
-export function createApp({root=rootDefault,ollamaFetch=fetch}={}) {
+export function createApp({root=rootDefault,ollamaFetch=fetch,ollamaPort=Number(process.env.LFZ_OLLAMA_PORT||11434)}={}) {
+  if(![11434,11435].includes(ollamaPort))throw Error('LFZ_OLLAMA_PORT must be 11434 or 11435');
+  const ollamaBase=`http://127.0.0.1:${ollamaPort}/api/`;
+  const ollamaTarget=ollamaPort===11435?'V100 via SSH tunnel':'Ollama on this laptop';
   return http.createServer(async(req,res)=>{
     const reply=(status,data)=>{if(res.destroyed)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
     const port=req.socket.localPort, allowed=new Set([`127.0.0.1:${port}`,`localhost:${port}`]);
@@ -17,8 +20,8 @@ export function createApp({root=rootDefault,ollamaFetch=fetch}={}) {
       if(url.pathname.startsWith('/studio-api/')) {
         const abort=new AbortController();res.on('close',()=>abort.abort());
         const signal=AbortSignal.any([abort.signal,AbortSignal.timeout(90000)]);
-        const call=async(route,options={})=>{const r=await ollamaFetch('http://127.0.0.1:11434/api/'+route,{...options,signal});if(!r.ok)throw Error('Ollama returned '+r.status);return r.json();};
-        if(req.method==='GET'&&url.pathname==='/studio-api/models')return reply(200,{models:localModels(await call('tags'))});
+        const call=async(route,options={})=>{const r=await ollamaFetch(ollamaBase+route,{...options,signal});if(!r.ok)throw Error('Ollama returned '+r.status);return r.json();};
+        if(req.method==='GET'&&url.pathname==='/studio-api/models')return reply(200,{models:localModels(await call('tags')),target:ollamaTarget});
         if(req.method!=='POST'||url.pathname!=='/studio-api/chat')return reply(404,{error:'Unknown endpoint'});
         if(req.headers['x-lfz-studio']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return reply(403,{error:'Studio JSON request required'});
         let body='',size=0;for await(const chunk of req){size+=chunk.length;if(size>24000){reply(413,{error:'Request limit is 24 KB'});return;}body+=chunk;}

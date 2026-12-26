@@ -30,14 +30,17 @@ This optional build-time script sends only the authored lesson scripts to Micros
 The live web app never calls that service. Generated audio/ files are ignored by Git and are not precached by the service worker.
 For synthesis that stays on-device, use a local Piper or Kokoro installation and produce the same audio/<lesson-id>.mp3 paths.
 
-Optional Local Ollama:
-Production origin: https://manojhunasimarad.github.io
-PowerShell: $env:OLLAMA_ORIGINS="https://manojhunasimarad.github.io"; ollama serve
-macOS/Linux: OLLAMA_ORIGINS="https://manojhunasimarad.github.io" ollama serve
-Never use OLLAMA_ORIGINS="*" or a LAN address from the HTTPS site. Model checks and prompts are only sent to localhost,
-and only after the learner opens Build and chooses the local tutor controls.
+Optional local model:
+The hosted GitHub Pages and mobile pages do not contact a model. Use the local Node Studio only on a personal device; its bridge is loopback-only and requires an explicit user action.
 
-The studio opens without Python. Practice in the static browser version needs its initial Pyodide download; native practice avoids it. Studio search and evidence notes work without a model. Ollama is optional and no model is downloaded automatically. The Node bridge uses only the loopback Ollama endpoint.
+Optional private GPU via SSH tunnel (personal laptop only; allocation required):
+The GPU is shared, and the tunnel does not reserve or limit GPU use. Get an administrator-approved slot before asking the model to generate. Do not change the remote Docker container or host configuration.
+PowerShell window 1: ssh -N -L 11435:127.0.0.1:11434 YOUR_SSH_ALIAS
+PowerShell window 2, from this directory: $env:LFZ_PORT='8766'; $env:LFZ_OLLAMA_PORT='11435'; node tools/serve.mjs
+Open http://127.0.0.1:8766/studio.html#build and choose "Check Ollama connection". The laptop server forwards only same-origin model-list and tutor requests through the loopback tunnel; it does not expose the model publicly. Stop the tunnel with Ctrl+C when finished.
+For local Ollama instead, omit LFZ_OLLAMA_PORT; the server defaults to 127.0.0.1:11434.
+
+The studio opens without Python. Practice in the static browser version needs its initial Pyodide download; native practice avoids it. Studio search and evidence notes work without a model. Ollama is optional and no model is downloaded automatically. The Node bridge uses only loopback and is not served by GitHub Pages.
 
 Android: copy exported audio files to a media player for background playback. Browser narration can be interrupted by phone locking. Publish the static source files to your Pages course folder before expecting the new studio on the public URL. Audio is separate and should not be pushed as large Git files.
 

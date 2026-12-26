@@ -1,4 +1,5 @@
 import {
+  bindTally, renderTally,
   bindAggregationLab, bindAttentionVisualizer, bindCollectionPlayground, bindEmbeddingExplorer, bindGithubFlowSimulator,
   bindLoopSimulator, bindReflection, bindTemperatureLab, bindTokenExplorer, bindVariableTracer,
   renderAggregationLab, renderAttentionVisualizer, renderCollectionPlayground, renderEmbeddingExplorer, renderGithubFlowSimulator,
@@ -6,6 +7,7 @@ import {
 } from './daily-widgets.mjs';
 
 export const WIDGET_REGISTRY = Object.freeze({
+  'order-tally': Object.freeze({title: 'Count one drink at a time', render: renderTally, bind: bindTally}),
   'variable-tracer': Object.freeze({title: 'Change a value', render: renderVariableTracer, bind: bindVariableTracer}),
   'loop-simulator': Object.freeze({title: 'Step through a loop', render: renderLoopSimulator, bind: bindLoopSimulator}),
   'collection-playground': Object.freeze({title: 'Choose a collection', render: renderCollectionPlayground, bind: bindCollectionPlayground}),

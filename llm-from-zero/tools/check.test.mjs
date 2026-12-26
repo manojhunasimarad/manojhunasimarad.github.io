@@ -53,7 +53,7 @@ test('Local bridge validates hosts, origins, paths, models and malformed request
     for(const p of ['/.git/config','/tools/serve.mjs','/py/data/progress.db','/content/%2e%2e%2fpy/data/progress.db'])assert.equal((await fetch(base+p)).status,404,p);
     assert.equal((await fetch(base+'/studio-api/models',{headers:{Origin:'https://evil.example'}})).status,403);
     const badHost=await new Promise((resolve,reject)=>{http.get(base+'/studio-api/models',{headers:{Host:'evil.example'}},r=>{r.resume();resolve(r.statusCode);}).on('error',reject);});assert.equal(badHost,403);
-    assert.deepEqual(await(await fetch(base+'/studio-api/models')).json(),{models:['tiny:local']});
+    assert.deepEqual(await(await fetch(base+'/studio-api/models')).json(),{models:['tiny:local'],target:'Ollama on this laptop'});
     const headers={'Content-Type':'application/json','X-LFZ-Studio':'1'};
     const post=body=>fetch(base+'/studio-api/chat',{method:'POST',headers,body:typeof body==='string'?body:JSON.stringify(body)});
     assert.equal((await post('{bad')).status,400);
@@ -64,6 +64,17 @@ test('Local bridge validates hosts, origins, paths, models and malformed request
     const response=await post({model:'tiny:local',messages});assert.equal(response.status,200);assert.equal((await response.json()).answer,'Grounded answer [1]');
     assert.equal((await post('x'.repeat(25000))).status,413);assert(calls.every(c=>c.url.startsWith('http://127.0.0.1:11434/api/')));
     const chat=JSON.parse(calls.find(c=>c.url.endsWith('chat')).opt.body);assert.equal(chat.stream,false);assert.equal(chat.options.num_ctx,4096);assert(!chat.tools);
+  }finally{server.close();server.closeAllConnections();}
+});
+test('local bridge can target only the forwarded V100 loopback port',async()=>{
+  const calls=[];
+  const server=createApp({ollamaPort:11435,ollamaFetch:async url=>{calls.push(url);return {ok:true,json:async()=>({models:[{name:'llama3.2:3b'}]})};}});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  try{
+    const r=await fetch(`http://127.0.0.1:${server.address().port}/studio-api/models`);
+    assert.deepEqual(await r.json(),{models:['llama3.2:3b'],target:'V100 via SSH tunnel'});
+    assert.deepEqual(calls,['http://127.0.0.1:11435/api/tags']);
+    assert.throws(()=>createApp({ollamaPort:11436}),/11434 or 11435/);
   }finally{server.close();server.closeAllConnections();}
 });
 test('Model unavailable gives actionable failure without paid fallback',async()=>{
