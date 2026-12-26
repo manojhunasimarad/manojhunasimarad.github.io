@@ -4,13 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Account sync disabled · LLM From Zero</title>
+  <title>Connecting sync · LLM From Zero</title>
+  <script src="./theme.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./site.css">
 </head>
 <body>
-  <main>
-    <h1>Account sync is disabled</h1>
-    <p>This static companion does not send learning progress or notes to GitHub. Existing local data and any previous backup remain unchanged.</p>
-    <p><a href="./studio.html#build">Return to Build</a></p>
+  <main class="auth-page">
+    <p class="eyebrow">OPTIONAL PRIVATE SYNC</p>
+    <h1>Connecting your GitHub account</h1>
+    <p id="auth-status" role="status" aria-live="polite">Finishing sign-in on this device…</p>
+    <p><a href="./studio.html#setup">Return to sync settings</a></p>
   </main>
+  <script type="module">
+    import {finishSignIn} from './auth.mjs';
+    const status = document.getElementById('auth-status');
+    const search = location.search;
+    history.replaceState(null, '', location.pathname + location.hash);
+    try {
+      const back = await finishSignIn({search});
+      status.textContent = 'Connected. Returning to LLM From Zero…';
+      location.replace(back);
+    } catch (error) {
+      status.textContent = error.message || 'GitHub sign-in failed. Start again from sync settings.';
+    }
+  </script>
 </body>
 </html>

@@ -8,23 +8,17 @@
   <title>Today · LLM From Zero</title>
   <link rel="manifest" href="./studio.webmanifest">
   <link rel="icon" href="./icons/favicon.png" type="image/png">
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./daily.css">
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./site-nav.mjs"></script>
   <script type="module" src="./daily.mjs"></script>
 </head>
-<body>
-  <a class="skip-link" href="#main">Skip to learning</a>
-  <header class="site-header">
-    <a class="brand" href="./studio.html#today" aria-label="LLM From Zero, Today">
-      <span class="brand-mark" aria-hidden="true">L</span>
-      <span>LLM <span class="brand-light">from zero</span></span>
-    </a>
-    <span id="streak-pill" class="streak-pill" aria-label="Current learning streak">0 days · streak</span>
+<body data-page="studio">
+  <a class="skip-link" data-skip href="#main">Skip to learning</a>
+  <header id="site-header" class="site-header">
+    <span id="streak-pill" class="streak-pill" data-keep aria-label="Current learning streak">0 days · streak</span>
   </header>
-  <nav class="daily-tabs" aria-label="Main navigation">
-    <a href="#today" data-tab="today" aria-current="page"><span aria-hidden="true">☼</span> Today</a>
-    <a href="#map" data-tab="map"><span aria-hidden="true">⌁</span> Map</a>
-    <a href="#build" data-tab="build"><span aria-hidden="true">◇</span> Build</a>
-  </nav>
   <main id="main" tabindex="-1">
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <div id="screen" aria-live="polite"><p class="loading">Opening today’s small step…</p></div>

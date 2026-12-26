@@ -2,15 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {connect, gistClient, localParts, mergeEtl, newerRecords, practicePart, readSettings, syncNow, syncParts,
-  SyncError, DESCRIPTION} from '../cloud-sync.mjs';
+import {connect, gistClient, localParts, mergeDrafts, mergeEtl, newerRecords, practicePart, readSettings, syncNow, syncParts,
+  SyncError, DESCRIPTION, DRAFT_META_KEY} from '../cloud-sync.mjs';
+import {DAILY_KEY, emptyDailyState, orderedDailyItems} from '../daily-core.mjs';
 
 const root = new URL('../', import.meta.url);
 const TOKEN = 'github_pat_' + 'x'.repeat(40);
 
 function memoryStorage(init = {}) {
   const m = new Map(Object.entries(init));
-  return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), map: m};
+  return {getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k),
+    get length() { return m.size; }, key: i => [...m.keys()][i] || null, map: m};
 }
 
 // A gist service with the endpoints the client uses, and the content files served from disk.
@@ -47,6 +49,8 @@ function fakeGitHub() {
 
 const studio = JSON.parse(await fs.readFile(new URL('content/studio.json', root), 'utf8'));
 const graph = JSON.parse(await fs.readFile(new URL('content/learning-graph.json', root), 'utf8'));
+const course = JSON.parse(await fs.readFile(new URL('content/lessons.json', root), 'utf8'));
+const dailyIds = orderedDailyItems(course, studio).map(item => item.id);
 const [c1, c2] = studio.concepts.map(c => c.id);
 const topic = graph.nodes[0].id;
 
@@ -90,6 +94,27 @@ test('the learning plan merges through mergeLearning', async () => {
   assert.equal(JSON.parse(a.getItem('lfz-learning-v1')).topics[topic].status, 'learning');
 });
 
+test('daily-map progress and saved exercise drafts move between devices', async () => {
+  const gh = fakeGitHub(), completed = dailyIds[0], key = 'lfz.draft.py-sumto';
+  const daily = {...emptyDailyState(), completed: [completed]};
+  const laptop = memoryStorage({[DAILY_KEY]: JSON.stringify(daily), [key]: JSON.stringify('def sum_to(n):\n    return n'),
+    [DRAFT_META_KEY]: JSON.stringify({[key]: 2000})});
+  const phone = memoryStorage();
+  for (const storage of [laptop, phone]) await connect(TOKEN, {storage, fetchImpl: gh.fetchImpl});
+  const parts = storage => localParts({storage, fetchImpl: gh.fetchImpl});
+  await syncNow(await parts(laptop), {storage: laptop, fetchImpl: gh.fetchImpl});
+  await syncNow(await parts(phone), {storage: phone, fetchImpl: gh.fetchImpl});
+  assert.ok(JSON.parse(phone.getItem(DAILY_KEY)).completed.includes(completed));
+  assert.equal(JSON.parse(phone.getItem(key)), 'def sum_to(n):\n    return n');
+  assert.equal(JSON.parse(phone.getItem(DRAFT_META_KEY))[key], 2000);
+});
+
+test('draft merge keeps the newest saved version and preserves local on ties', () => {
+  const key = 'lfz.draft.py-sumto', file = (code, updated) => ({app: 'lfz-drafts', version: 1, drafts: {[key]: {code, updated}}});
+  assert.equal(mergeDrafts(file('old', 1), file('new', 2)).drafts[key].code, 'new');
+  assert.equal(mergeDrafts(file('local', 2), file('remote', 2)).drafts[key].code, 'local');
+});
+
 test('a PATCH sends only changed files, so the studio never overwrites the practice file', async () => {
   const gh = fakeGitHub(), s = memoryStorage();
   const id = await connect(TOKEN, {storage: s, fetchImpl: gh.fetchImpl});
@@ -117,6 +142,29 @@ test('the practice part imports the other device, then sends the merged export',
   assert.ok(!again.report[0].sent, 'only the export time differs: nothing is sent');
 });
 
+test('practice sync never imports or uploads focus logs or machine-local settings', async () => {
+  const privateFocus = [{id: 1, intent: 'private goal', note: 'private next step'}];
+  const local = {app: 'llm-from-zero', format: 4, exported: 10, tables: {solved: ['a'], focus: privateFocus,
+    settings: [{k: 'focus_goal', v: '50'}, {k: 'agent_url', v: 'http://127.0.0.1:11434'}, {k: 'language', v: 'python'}]}};
+  const remote = JSON.parse(JSON.stringify(local));
+  remote.exported = 1;
+  let imported, uploaded;
+  const api = async (path, body) => {
+    if (path === '/api/export') return local;
+    imported = body.data;
+    return {ok: true};
+  };
+  const client = {read: async () => ({files: {'lfz-practice.json': JSON.stringify(remote)}, updated: 'x'}),
+    write: async (_id, files) => { uploaded = files; return 'y'; }};
+  const result = await syncParts(client, 'g', [practicePart(api)]);
+  assert.equal(imported.tables.focus, undefined);
+  assert.deepEqual(imported.tables.settings, [{k: 'language', v: 'python'}]);
+  const sent = JSON.parse(uploaded['lfz-practice.json']);
+  assert.equal(sent.tables.focus, undefined);
+  assert.deepEqual(sent.tables.settings, [{k: 'language', v: 'python'}]);
+  assert.ok(result.report[0].sent, 'an old Gist is rewritten without excluded data');
+});
+
 test('ETL records: newer decision wins; dated saves win whole; undated saves are joined', () => {
   assert.deepEqual(newerRecords({x: {decision: 'study', at: 1}}, {x: {decision: 'skip', at: 2}, __proto__: {}}).x.decision, 'skip');
   assert.equal(newerRecords({x: {decision: 'study', at: 3}}, {x: {decision: 'skip', at: 2}}).x.decision, 'study');
@@ -142,9 +190,13 @@ test('every page loads its theme and styles before application scripts', async (
   }
   const studio = await fs.readFile(new URL('studio.html', root), 'utf8');
   assert.ok(studio.indexOf('daily.css') > 0 && studio.indexOf('daily.css') < studio.indexOf('daily.mjs'));
+  assert.match(studio, /data-page="studio"/);
+  assert.match(studio, /site\.css/);
+  assert.match(studio, /site-nav\.mjs/);
+  assert.doesNotMatch(studio, /daily-tabs/);
   const daily = await fs.readFile(new URL('daily.mjs', root), 'utf8');
-  assert.match(daily, /id="theme-toggle"/);
-  assert.match(daily, /document\.documentElement\.dataset\.theme = theme/);
+  assert.doesNotMatch(daily, /id="theme-toggle"/);
+  assert.match(daily, /window\.lfzTheme\?\.set\(legacy\)/);
   assert.match(await fs.readFile(new URL('site-nav.mjs', root), 'utf8'), /data-theme-toggle/);
   const css = await fs.readFile(new URL('site.css', root), 'utf8');
   assert.match(css, /:root\[data-theme="dark"\] \{\s*--bg:/);
@@ -154,7 +206,7 @@ test('offline download: the service worker knows the job and every new module is
   const sw = await fs.readFile(new URL('sw.js', root), 'utf8');
   assert.match(sw, /type === 'offline-all'/);
   const cfg = await fs.readFile(new URL('config.js', root), 'utf8');
-  for (const f of ['offline.mjs', 'theme.js', 'cloud-sync.mjs', 'sync-ui.mjs']) assert.ok(cfg.includes(`"${f}"`), f);
+  for (const f of ['offline.mjs', 'theme.js', 'cloud-sync.mjs', 'sync-ui.mjs', 'exercise-core.mjs']) assert.ok(cfg.includes(`"${f}"`), f);
   assert.match(cfg, /"offlinePackages": \[\s*"numpy"/);
 });
 

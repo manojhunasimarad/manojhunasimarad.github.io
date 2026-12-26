@@ -21,7 +21,7 @@ studio.html is the mobile-first Today / Map / Build companion; the previous stud
 The first visit uses same-origin course JSON, browser storage and local files only. It does not need Python, a model or audio.
 Progress for the new companion is stored separately in localStorage as lfz-daily-v1. Existing lesson, notebook, ETL,
 project and practice stores are preserved. Copy Sync Link uses a validated URL fragment; it does not call a backend.
-GitHub sign-in and GitHub/Gist progress sync are disabled in the active pages. Local file/QR backups remain available for legacy practice data.
+Optional GitHub sign-in and private-Gist sync are available from Settings. Sync carries learning progress, notes, daily-map choices, saved exercise drafts and practice work across devices. Focus logs, local tutor settings, credentials and model files stay local. A secret Gist is unlisted, not encrypted; keep secrets out of notes and code. Local file/QR backups remain available.
 
 Optional MP3 previews:
   pip install edge-tts
@@ -44,7 +44,7 @@ The studio opens without Python. Practice in the static browser version needs it
 
 Android: copy exported audio files to a media player for background playback. Browser narration can be interrupted by phone locking. Publish the static source files to your Pages course folder before expecting the new studio on the public URL. Audio is separate and should not be pushed as large Git files.
 
-Studio and practice progress have separate backups. Studio can import practice lesson completion as evidence; verified mastery remains a user decision. No automatic sync. Imported text documents are session-only.
+Studio and practice progress retain their separate manual backups. With GitHub sync connected, compatible progress is merged when a page opens and when you leave it; focus logs and machine-specific settings are excluded. Studio can import practice lesson completion as evidence; verified mastery remains a user decision. Imported text documents are session-only.
 
 Preserve upstream and vendor licensing. No new top-level license is asserted. See the external REVIEW.html and START-HERE.html delivered alongside this source for the full review and setup instructions.
 
@@ -52,7 +52,7 @@ Version 4.2.0 adds Today, a 36-topic curriculum, projects, recall, evidence and 
 
 Version 4.3.0 adds a separate section for the e-commerce ETL project (github.com/manojhunasimarad/ETL): the ETL project page (#/etl), 13 Data engineering lessons, 26 exercises in Python and SQLite, 31 quiz questions and 19 topics on the learning map (55 in all). On the ETL page you pick a goal, one step of the project or the whole of it, and see only what it needs: the prerequisite graph is walked backwards from the goal, the walk stops at topics you know (marked, demonstrated in the learning desk, or tested out of by solving the topic's checkpoint exercise), the rest is put in topological order and the longest chain of study hours is marked. The graph rules are in etl-core.mjs and tested in tools/etl.test.mjs.
 
-Version 4.5.0 adds sync across devices and a colour theme switch. Sync keeps the learning plan, Learn & listen notes, ETL checks and (from the practice app) exercises and recall in one secret gist in your own GitHub account, using a fine-grained token with only Gists read and write; each kind of data merges with the same rule as its backup file, and nothing is deleted by a sync (cloud-sync.mjs, sync-ui.mjs, tested in tools/sync.test.mjs). The theme follows the device by default; the header button switches System, Light and Dark, per device (theme.js).
+Version 4.5.0 adds sync across devices and a colour theme switch. Sync keeps the learning plan, Learn & listen notes, daily-map choices, exercise drafts, ETL and project progress, and (from the practice app) exercises and recall in one secret Gist in your own GitHub account. Focus logs, local tutor settings and model files are excluded. Data merges without deleting progress (cloud-sync.mjs, sync-ui.mjs, tested in tools/sync.test.mjs). The theme follows the device by default; the header button switches System, Light and Dark, per device (theme.js).
 
 Version 4.6.0 adds "Download everything for offline" (Your free setup in the studio, Your devices in Settings): the service worker saves the app, all content, Python and NumPy, and the page asks the browser to keep that storage (offline.mjs, downloadAll in sw.js). Voices, exported audio, Open-Deep-ML problems and uploaded papers are listed there with their own steps.
 

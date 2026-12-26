@@ -38,7 +38,7 @@ test('sign-in URL asks GitHub for gist access only, with a fresh state and the a
 test('finishing the sign-in checks the state, exchanges the code, connects sync and returns', async () => {
   const session = mem(), storage = mem(), calls = [];
   const state = new URL(signInUrl({cfg, session, back: BASE, base: BASE})).searchParams.get('state');
-  const back = await finishSignIn({search: `?code=goodcode123&state=${state}`, cfg, session, storage, fetchImpl: fakeNet(calls)});
+  const back = await finishSignIn({search: `?code=goodcode123&state=${state}`, cfg, session, storage, fetchImpl: fakeNet(calls), locationLike: new URL(BASE)});
   assert.equal(back, BASE);
   const s = readSettings(storage, session);
   assert.equal(s.token, TOKEN); assert.equal(s.gistId, 'g1'); assert.equal(s.via, 'github');
@@ -55,10 +55,18 @@ test('a forged, reused or cancelled sign-in is refused', async () => {
   assert.equal(readSettings(storage, session).token, undefined);
 });
 
+test('the OAuth callback cannot redirect to another origin', async () => {
+  const session = mem(), storage = mem(), calls = [];
+  const state = new URL(signInUrl({cfg, session, back: 'https://evil.example/', base: BASE})).searchParams.get('state');
+  await assert.rejects(finishSignIn({search: `?code=goodcode123&state=${state}`, cfg, session, storage,
+    fetchImpl: fakeNet(calls), locationLike: new URL(BASE)}), /return address is not part of this app/);
+  assert.equal(calls.length, 0, 'refuse before exchanging the one-time code');
+});
+
 test('work mode signs in for this session only; sign out forgets and revokes', async () => {
   const session = mem(), storage = mem(), calls = [];
   const state = new URL(signInUrl({cfg, session, back: BASE, base: BASE, work: true})).searchParams.get('state');
-  await finishSignIn({search: `?code=goodcode123&state=${state}`, cfg, session, storage, fetchImpl: fakeNet(calls)});
+  await finishSignIn({search: `?code=goodcode123&state=${state}`, cfg, session, storage, fetchImpl: fakeNet(calls), locationLike: new URL(BASE)});
   assert.ok(!storage.getItem('lfz-sync-v1').includes(TOKEN));
   assert.equal(readSettings(storage, session).token, TOKEN);
   await signOut({cfg, storage, session, fetchImpl: fakeNet(calls)});
@@ -99,10 +107,11 @@ test('the helper exchanges codes only for the site, keeps the secret server-side
   } finally { globalThis.fetch = realFetch; }
 });
 
-test('the legacy auth page cannot initiate external sign-in', async () => {
+test('the auth page completes only the same-device GitHub callback', async () => {
   const root = new URL('../', import.meta.url);
   const html = await fs.readFile(new URL('auth.html', root), 'utf8');
-  assert.match(html, /Account sync is disabled/);
-  assert.match(html, /href="\.\/studio\.html#build"/);
-  assert.doesNotMatch(html, /auth\.mjs|location\.search|github\.com|fetch\(/i);
+  assert.match(html, /finishSignIn/);
+  assert.match(html, /history\.replaceState/);
+  assert.match(html, /name="referrer" content="no-referrer"/);
+  assert.doesNotMatch(html, /Account sync is disabled/);
 });

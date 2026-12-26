@@ -26,8 +26,10 @@ import {emptyState, mergeLearning} from './learning-engine.mjs';
 import {GUIDE_KEY, SOLVED_KEY, emptyGuide, emptySolved, mergeGuide, mergeSolved} from './journey-core.mjs';
 import {SELF_KEY, emptySelf, mergeSelf} from './self-core.mjs';
 import {readPrefs, mergePrefs, LANG_KEY, START_KEY, CPP_KEY} from './start.mjs';
+import {DAILY_KEY, emptyDailyState, mergeSyncState, orderedDailyItems, readDailyState} from './daily-core.mjs';
 
 export const SYNC_KEY = 'lfz-sync-v1';
+export const DRAFT_META_KEY = 'lfz-draft-meta-v1';
 export const DESCRIPTION = 'LLM From Zero: learning progress sync (manojhunasimarad.github.io)';
 const API = 'https://api.github.com';
 const MAX_BYTES = 9_000_000;  // a gist file can be larger, but a phone should not download that on every visit
@@ -161,11 +163,36 @@ export function mergeEtl(local, remote) {
   return {...l, known};                                                // an undated save: keep both
 }
 
+const DRAFT_RE = /^lfz\.(?:draft|review)\.[\w-]{1,120}$/;
+const draftDocument = value => {
+  if (!value || value.app !== 'lfz-drafts' || value.version !== 1 || !value.drafts ||
+      typeof value.drafts !== 'object' || Array.isArray(value.drafts)) throw new SyncError('Exercise drafts have an unexpected shape.');
+  const drafts = {};
+  for (const [key, draft] of Object.entries(value.drafts)) {
+    if (!DRAFT_RE.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) ||
+        !draft || typeof draft !== 'object' || Array.isArray(draft) || typeof draft.code !== 'string' ||
+        !Number.isFinite(draft.updated) || draft.updated < 0) continue;
+    if (draft.code.length > 300_000) throw new SyncError('An exercise draft is over 300,000 characters; sync stopped to protect your data.');
+    drafts[key] = {code: draft.code, updated: draft.updated};
+  }
+  return {app: 'lfz-drafts', version: 1, drafts};
+};
+
+export function mergeDrafts(local, remote) {
+  const left = draftDocument(local), right = draftDocument(remote);
+  const drafts = {...left.drafts};
+  for (const [key, draft] of Object.entries(right.drafts)) {
+    if (!drafts[key] || draft.updated > drafts[key].updated) drafts[key] = draft;
+  }
+  return {app: 'lfz-drafts', version: 1, drafts};
+}
+
 export async function localParts({storage = globalThis.localStorage, base = '', fetchImpl = globalThis.fetch} = {}) {
   const load = async p => { const r = await fetchImpl(base + p); if (!r.ok) throw new SyncError('Could not load ' + p); return r.json(); };
-  const [graph, studio, projects] = await Promise.all([load('content/learning-graph.json'), load('content/studio.json'),
-    load('content/projects.json').catch(() => ({projects: []}))]);
+  const [graph, studio, course, projects] = await Promise.all([load('content/learning-graph.json'), load('content/studio.json'),
+    load('content/lessons.json'), load('content/projects.json').catch(() => ({projects: []}))]);
   const conceptIds = new Set(studio.concepts.map(c => c.id));
+  const dailyIds = orderedDailyItems(course, studio).map(item => item.id);
   const put = (k, v) => storage.setItem(k, JSON.stringify(v));
   return [
     {file: 'lfz-studio.json', label: 'Learn & listen notes',
@@ -176,6 +203,38 @@ export async function localParts({storage = globalThis.localStorage, base = '', 
      read: () => { const saved = readJson(storage, 'lfz-learning-v1', null); return saved ? mergeLearning(emptyState(), saved, graph) : emptyState(); },
      merge: (l, r) => mergeLearning(l, r, graph),
      write: m => put('lfz-learning-v1', m)},
+    {file: 'lfz-daily.json', label: 'daily lesson map',
+     read: () => readDailyState(readJson(storage, DAILY_KEY, emptyDailyState()), dailyIds),
+     merge: (l, r) => mergeSyncState(l, r, dailyIds).state,
+     write: m => put(DAILY_KEY, m),
+     same: (a, b) => {
+       const {updatedAt: _a, ...left} = a, {updatedAt: _b, ...right} = b;
+       return JSON.stringify(left) === JSON.stringify(right);
+     }},
+    {file: 'lfz-drafts.json', label: 'exercise code drafts',
+     read: () => {
+       const meta = readJson(storage, DRAFT_META_KEY, {}) || {}, drafts = {};
+       for (let i = 0; i < (storage.length || 0); i++) {
+         const key = storage.key(i);
+         if (!DRAFT_RE.test(key || '')) continue;
+         let code;
+         try { code = JSON.parse(storage.getItem(key)); } catch { continue; }
+         if (typeof code === 'string') {
+           if (code.length > 300_000) throw new SyncError('An exercise draft is over 300,000 characters; sync stopped to protect your data.');
+           drafts[key] = {code, updated: Number.isFinite(meta[key]) && meta[key] >= 0 ? meta[key] : 0};
+         }
+       }
+       return {app: 'lfz-drafts', version: 1, drafts};
+     },
+     merge: mergeDrafts,
+     write: m => {
+       const meta = readJson(storage, DRAFT_META_KEY, {}) || {};
+       for (const [key, draft] of Object.entries(m.drafts)) {
+         put(key, draft.code);
+         meta[key] = draft.updated;
+       }
+       put(DRAFT_META_KEY, meta);
+     }},
     {file: 'lfz-etl-check.json', label: 'ETL topic check',
      read: () => readJson(storage, 'lfz-etl-check-v1', {}) || {},
      merge: (l, r) => newerRecords(l, r),
@@ -213,9 +272,19 @@ export async function localParts({storage = globalThis.localStorage, base = '', 
 // merging import (py/sync.py). `api` is app.js's request function.
 export function practicePart(api) {
   const strip = d => { if (!d) return d; const {exported, ...rest} = d; return rest; };
+  const withoutLocalOnly = d => {
+    const clean = strip(d);
+    if (!clean || !clean.tables || typeof clean.tables !== 'object') return clean;
+    const tables = {...clean.tables};
+    delete tables.focus;
+    if (Array.isArray(tables.settings)) tables.settings = tables.settings.filter(row =>
+      !row || typeof row.k !== 'string' || (!row.k.startsWith('agent_') && !row.k.startsWith('focus_') &&
+        !['seen_version', 'ticks_synced', 'sync_exported', 'sync_imported'].includes(row.k)));
+    return {...clean, tables};
+  };
   return {file: 'lfz-practice.json', label: 'practice progress',
-    read: () => api('/api/export'),
-    merge: async (l, r) => { await api('/api/import', {data: r}); return api('/api/export'); },
+    read: async () => withoutLocalOnly(await api('/api/export')),
+    merge: async (l, r) => { await api('/api/import', {data: withoutLocalOnly(r)}); return withoutLocalOnly(await api('/api/export')); },
     write: () => {},  // the import already wrote it
     same: (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b))};
 }

@@ -1,6 +1,6 @@
 // Written by build_web.py. Read by the page (boot.js) and by the offline worker (sw.js).
 self.LFZ_CONFIG = {
- "build": "5.6.0-learning-workflow-20261226-steps3-hosted-ai-off",
+ "build": "5.6.0-focused-session-gist-sync-20261226",
  "version": "5.6.0",
  "pyodideVersion": "0.29.4",
  "pyodideUrl": "https://cdn.jsdelivr.net/pyodide/v0.29.4/full/",
@@ -116,6 +116,7 @@ self.LFZ_CONFIG = {
   "offline.mjs",
   "cloud-sync.mjs",
   "sync-ui.mjs",
+  "exercise-core.mjs",
   "studio.html",
   "studio-legacy.html",
   "daily.mjs",

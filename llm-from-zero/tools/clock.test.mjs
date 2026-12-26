@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {DEFAULTS, KINDS, BODY, RECALL, normalise, buildWeek, weekMinutes, nowAndNext, alarmList, weekIcs, startTimer, remaining, advance, pauseTimer, resumeTimer, skipPhase, finishFocusSession, focusSummary, breakTip, toMin, fromMin} from '../clock-core.mjs';
-import {SECTIONS, ALL_TABS, where, locate, href} from '../site-nav.mjs';
+import {SECTIONS, ALL_TABS, where, locate, href, isFocusedPractice} from '../site-nav.mjs';
+import {sumToTrace} from '../exercise-core.mjs';
 import {FOCUS_LOG_KEY, logFocus} from '../coach.mjs';
 const root = new URL('../', import.meta.url);
 
@@ -11,10 +12,10 @@ test('Every place in both apps belongs to exactly the section you would expect',
   const cases = {
     's:': 'today', 's:today': 'today', 's:clock': 'today', 'p:/': 'today', 'p:/focus': 'today',
     's:library': 'learn', 's:lesson/py-01': 'learn', 'p:/learn': 'learn', 'p:/lesson/py-01': 'learn', 'p:/read': 'learn', 'p:/read?x=1': 'learn', 'p:/paper/0a1b': 'learn', 'p:/ask': 'learn', 'p:/lists/build': 'learn', 's:lab': 'learn',
-    'p:/practice/python': 'practice', 'p:/ex/py-1': 'practice', 'p:/review/py-1': 'practice', 'p:/mock': 'practice',
+    'p:/practice/python': 'practice', 'p:/ex/py-1': 'practice', 'p:/review/py-1': 'practice', 'p:/mock': 'practice', 's:build': 'practice',
     'p:/recall': 'review', 'p:/recall?id=3': 'review', 'p:/quiz': 'review', 'p:/quiz/run': 'review', 's:quiz': 'review',
     'p:/etl': 'practice', 'p:/etl?goal=whole': 'practice', 'p:/etl/check': 'practice', 'p:/etl/check?t=x': 'practice', 's:projects': 'practice', 's:notebook': 'progress',
-    's:progress': 'progress', 's:roadmap': 'progress', 's:topic/python': 'progress', 's:topic/python?review': 'progress', 'p:/map': 'progress', 'p:/skill/x': 'progress', 'p:/roles': 'progress', 'p:/certs': 'progress',
+    's:progress': 'progress', 's:map': 'progress', 's:roadmap': 'progress', 's:topic/python': 'progress', 's:topic/python?review': 'progress', 'p:/map': 'progress', 'p:/skill/x': 'progress', 'p:/roles': 'progress', 'p:/certs': 'progress',
     's:setup': 'settings', 'p:/settings': 'settings'
   };
   for (const [place, section] of Object.entries(cases)) {
@@ -34,8 +35,20 @@ test('Every tab target resolves back to its own tab, and links stay on the same 
   assert.equal(href('s:#today', 'studio'), '#today');
   assert.equal(href('p:#/recall', 'studio'), 'index.html#/recall');
   assert.equal(href('s:#clock', 'practice'), 'studio-legacy.html#clock');
+  assert.equal(href('s:#build', 'practice', '/llm-from-zero/index.html'), 'studio.html#build');
+  assert.equal(href('s:#clock', 'studio', '/llm-from-zero/studio.html'), 'studio-legacy.html#clock');
+  assert.equal(href('s:#build', 'studio', '/llm-from-zero/studio-legacy.html'), 'studio.html#build');
   assert.equal(SECTIONS.filter(s => !s.hidden).length, 5, 'five bottom tabs at most, like other learning apps');
   assert.equal(new Set(SECTIONS.map(s => s.key)).size, SECTIONS.length);
+});
+
+test('exercise sessions can hide global navigation and visualize the accumulator accurately', () => {
+  assert.equal(isFocusedPractice('p:/ex/py-sumto'), true);
+  assert.equal(isFocusedPractice('p:/practice/python'), false);
+  assert.deepEqual(sumToTrace(4).map(step => step.total), [0, 1, 3, 6, 10]);
+  assert.deepEqual(sumToTrace(0).map(step => step.total), [0]);
+  assert.deepEqual(sumToTrace(-5).map(step => step.total), [0]);
+  assert.throws(() => sumToTrace(13), /12 or less/);
 });
 
 test('Every practice-app route has a home in the navigation', async () => {

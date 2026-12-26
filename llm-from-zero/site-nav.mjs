@@ -25,6 +25,7 @@ export const SECTIONS = [
     { name: 'Ask your sources', to: 's:#lab', match: ['s:lab'] }] },
   { id: 'practice', name: 'Practice', key: 'p', icon: 'code', tabs: [
     { name: 'Exercises', to: 'p:#/practice/python', match: ['p:/practice/', 'p:/ex/', 'p:/review/', 's:cpp/'] },
+    { name: 'Build', to: 's:#build', match: ['s:build'] },
     { name: 'Projects', to: 's:#projects', match: ['s:projects'] },
     { name: 'Resume projects', to: 'p:#/projects', match: ['p:/projects', 'p:/project/'], hidden: true, parent: 'Projects' },
     { name: 'ETL project', to: 'p:#/etl?goal=whole', match: ['p:/etl'] },
@@ -37,6 +38,7 @@ export const SECTIONS = [
     { name: 'Topic tests', to: 's:#quiz', match: ['s:quiz'], hidden: true, parent: 'Quiz' }] },
   { id: 'progress', name: 'Progress', key: 'g', icon: 'chart', tabs: [
     { name: 'Progress & reviews', to: 's:#progress', match: ['s:progress'] },
+    { name: 'Daily map', to: 's:#map', match: ['s:map'] },
     { name: 'Learning map', to: 's:#roadmap', match: ['s:roadmap', 's:topic/'] },
     { name: 'Skill map', to: 'p:#/map', match: ['p:/map', 'p:/skill/', 'p:/roles'], hidden: true, parent: 'Learning map' },
     { name: 'Format experiment', to: 's:#me', match: ['s:me'], hidden: true, parent: 'Progress & reviews' },
@@ -65,10 +67,20 @@ export function locate(place) {
   }
   return best ? { section: best.tab.section, tab: best.tab } : null;
 }
-// A target as a link from the page you are on: same page → just the hash, so it does not reload.
-export function href(to, page) {
+export function isFocusedPractice(place) { return /^p:\/ex\/[\w-]+(?:\?.*)?$/.test(place); }
+const DAILY_STUDIO_ROUTES = new Set(['#today', '#map', '#build']);
+// Keep the focused daily desk and the full legacy tools reachable through one navigation.
+export function href(to, page, pathname = typeof location === 'undefined' ? '' : location.pathname) {
   const target = to.startsWith('s:') ? 'studio' : 'practice', hash = to.slice(2);
-  return target === page ? hash : (target === 'studio' ? 'studio-legacy.html' : 'index.html') + hash;
+  const destination = target === 'studio'
+    ? (DAILY_STUDIO_ROUTES.has(hash) ? 'studio.html' : 'studio-legacy.html')
+    : 'index.html';
+  if (!pathname) return target === page ? hash : destination + hash;
+  const current = pathname.split('/').pop();
+  const currentDocument = current === 'studio.html' ? 'studio.html'
+    : current === 'studio-legacy.html' ? 'studio-legacy.html'
+      : page === 'studio' ? 'studio-legacy.html' : 'index.html';
+  return destination === currentDocument ? hash : destination + hash;
 }
 
 /* ------------------------------------------------------------------ the page part */
@@ -117,6 +129,7 @@ function mount() {
   let lastPlace = '';
   function update() {
     const place = where(page, location.hash), hit = locate(place);
+    body.classList.toggle('focus-session', isFocusedPractice(place));
     const sec = hit ? SECTIONS.find(s => s.id === hit.section) : null;
     document.querySelectorAll('[data-sec]').forEach(a => { if (sec && a.dataset.sec === sec.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const tabs = document.getElementById('sh-tabs');

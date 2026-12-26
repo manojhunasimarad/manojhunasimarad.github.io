@@ -31,7 +31,11 @@ export function reloadIfIdle(notify) {
 export function autoSync(getParts, {onChanged = reloadIfIdle, notify} = {}) {
   if (!readSettings().token) return;   // work mode after the browser was closed: wait for the token
   const go = quietly => runSync(getParts).then(r => { if (r.changedHere) onChanged(notify); return r; })
-    .catch(e => { if (!quietly) notify?.('Sync: ' + e.message); });
+    .catch(e => {
+      const message = 'Sync: ' + (e instanceof Error ? e.message : String(e));
+      if (!quietly || document.visibilityState === 'visible') notify?.(message);
+      else console.warn(message);
+    });
   go(true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') go(true); });
 }
@@ -56,8 +60,8 @@ export function mountSyncPanel(el, getParts, {onChanged = reloadIfIdle, notify, 
       <div class="actions row-flex"><button type="button" class="primary btn" data-sync-now>Sync now</button>
         <button type="button" class="btn" data-sync-forget>Sign out on this device</button></div>${status}`;
     else el.innerHTML = `
-      <p>Keep your notes, learning plan, quiz scores${practice ? ', ETL checks and practice progress' : ' and ETL checks'} the same on every device.
-        They are saved in a <em>secret gist</em> in your own GitHub account; nothing else stores them.</p>
+      <p>Keep lesson notes, learning progress, code drafts and practice work the same on your devices.
+        They are saved in an unlisted GitHub Gist in your account. The Gist is <strong>not encrypted</strong>.</p>
       ${sso ? `<div class="actions row-flex"><button type="button" class="primary btn" data-sync-signin>Sign in with GitHub</button></div>${workBox}${status}
       <details class="small"><summary>Or paste a token instead</summary>
         <p><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create a fine-grained token ↗</a> with only <em>Gists: Read and write</em>, then paste it.</p>
@@ -67,9 +71,10 @@ export function mountSyncPanel(el, getParts, {onChanged = reloadIfIdle, notify, 
           Name: <code>LLM From Zero sync</code>. Expiration: up to a year. Repository access: <em>Public repositories</em>.
           Under <em>Account permissions</em>, set <em>Gists</em> to <em>Read and write</em>. Nothing else.</li>
         <li>Paste it here, on each device once. It is kept only in this browser.</li>
-      </ol>${pasteForm('Connect', false)}${workBox}${status}`}
-      <p class="small muted">A secret gist is unlisted, not encrypted: anyone with its link can read it. Keep passwords and work data out of your notes.
-        On a work laptop, check that your employer allows a personal GitHub sign-in in the browser.</p>`;
+      </ol>${pasteForm('Connect', false)}${workBox}${status}`}`;
+    el.insertAdjacentHTML('beforeend', `<p class="small muted">Sync includes lesson and project progress, notes, daily-map choices, saved exercise drafts and practice records.
+      Focus logs, local tutor settings, credentials and model files stay on this device. Anyone with the Gist link can read its contents; keep passwords and secrets out of notes or code.
+      On a work laptop, check that your employer allows a personal GitHub sign-in in the browser.</p>`);
     const say = t => { const m = el.querySelector('[data-sync-msg]'); if (m) m.textContent = t; };
     el.querySelector('[data-sync-connect]')?.addEventListener('click', async () => {
       say('Connecting…');

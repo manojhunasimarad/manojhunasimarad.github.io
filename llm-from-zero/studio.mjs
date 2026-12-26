@@ -9,6 +9,8 @@ import {loadCpp,lang as currentLang,langSwitch,bindLangSwitch,lessonCppHTML,exer
 import {GOAL_OUTCOMES} from './start.mjs';
 import {loadExtras,resourcesFor,frameHTML,checkHTML,resourcesHTML,bindCheck} from './lesson-extras.mjs';
 import {enhanceLesson} from './lesson-steps.mjs';
+import {localParts} from './cloud-sync.mjs';
+import {autoSync, mountSyncPanel} from './sync-ui.mjs';
 let quiz;
 let learning;
 const $ = s => document.querySelector(s), esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -193,6 +195,7 @@ async function start() {
     learning=await createLearning({notice,download,items,listen:choose});
     quiz=await createQuiz({learning,notice});
     window.addEventListener('hashchange',render);render();
+    autoSync(() => localParts(), {notify: notice});
     if('serviceWorker' in navigator && (location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))) {
       const reg=await navigator.serviceWorker.register('sw.js').catch(()=>null);
       if(!reg){$('#offline').textContent='Offline install unavailable on this server';return;}

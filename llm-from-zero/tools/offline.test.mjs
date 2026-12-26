@@ -113,11 +113,12 @@ test('every file the two pages load is in the offline precache list (new files c
 
 test('the worker\'s reading checklist covers every file studio.html loads', () => {
   const sw = read('sw.js'), list = JSON.parse(sw.match(/const READING = (\[[^\]]+\]);/)[1]);
+  const listed = new Set(list.map(f => path.normalize(f)));
   const seen = new Set();
   const walk = f => {
     if (seen.has(f) || !fs.existsSync(path.join(root, f))) return; seen.add(f);
     for (const m of read(f).matchAll(/(?:import\s[^;]*?from\s*|import\s*\(\s*|import\s+)["'](\.\/[^"']+)["']|<script[^>]*src=["']([^"']+)["']|<link[^>]*href=["']([^"']+\.(?:css|webmanifest))["']|fetch\(["'`](content\/[^"'`]+)["'`]/g)) { const r = m[1] || m[2] || m[3] || m[4]; if (!/^https?:/.test(r)) walk(path.normalize(path.join(path.dirname(f), r))); }
   };
   walk('studio.html');
-  assert.deepEqual([...seen].filter(f => !list.includes(f)), []);
+  assert.deepEqual([...seen].filter(f => !listed.has(f)), []);
 });

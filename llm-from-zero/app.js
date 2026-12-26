@@ -7,7 +7,18 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const DRAFT_META_KEY = "lfz-draft-meta-v1";
+const DRAFT_KEY_RE = /^lfz\.(?:draft|review)\.[\w-]{1,120}$/;
+const lsSet = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    if (DRAFT_KEY_RE.test(k)) {
+      const meta = lsGet(DRAFT_META_KEY, {});
+      meta[k] = Date.now();
+      localStorage.setItem(DRAFT_META_KEY, JSON.stringify(meta));
+    }
+  } catch (e) {}
+};
 const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
 
 async function api(path, body) {
@@ -486,23 +497,78 @@ async function exercise(id) {
   const ticket = routeId;
   const d = await api("/api/exercise?id=" + encodeURIComponent(id));
   if (ticket !== routeId) return;   // a newer page has been opened meanwhile
-  view.className = "wide";
+  let sumToTrace = null;
+  if (d.id === "py-sumto") {
+    ({ sumToTrace } = await import("./exercise-core.mjs"));
+    if (ticket !== routeId) return;
+  }
+  view.className = "wide session-page";
   const draftKey = "lfz.draft." + d.id;
   const draft = lsGet(draftKey, null);
   const code = draft != null && draft !== d.code ? draft : d.code;
   const setName = { python: "Python", dsa: "DSA patterns", ml: "ML coding", sys: "Parallel and GPU", num: "Numerical", gen: "Generative AI", sql: "SQL", ds: "Statistics", de: "Data engineering" }[d.set] || d.set;
   const hintWord = d.hint_label || "Hint";
   view.innerHTML = `
-    <div class="row-flex"><a class="btn quiet" href="#/practice/${esc(d.set)}">${esc(setName)}</a>${d.skill ? `<a href="#/skill/${esc(d.skill.id)}">${esc(d.skill.name)}</a>${d.skill.step ? `<span class="num">step ${d.skill.step} of 3</span>` : ""}` : `<span class="muted">${esc(d.unit)}</span>`}</div>
-    <div class="row-flex"><h1>${esc(d.title)}</h1>${d.n ? `<span class="num">#${d.n}</span>` : ""}${chip(d.difficulty)}<span class="chip ok" id="solved-chip"${d.solved ? "" : " hidden"}>solved</span></div>
+    <header class="session-heading">
+      <div class="row-flex spread">
+        <a class="btn quiet" href="#/practice/${esc(d.set)}">← ${esc(setName)}</a>
+        <div class="row-flex">
+          ${d.n ? `<span class="num">Exercise ${d.n}</span>` : ""}
+          ${chip(d.difficulty)}
+          <span class="chip ok" id="solved-chip"${d.solved ? "" : " hidden"}>Solved</span>
+          <details class="session-more">
+            <summary class="btn">More</summary>
+            <div class="session-more-menu">
+              ${d.unit ? `<span class="muted small">${esc(d.unit)}</span>` : ""}
+              ${d.skill ? `<a href="#/skill/${esc(d.skill.id)}">${esc(d.skill.name)}${d.skill.step ? ` · step ${d.skill.step} of 3` : ""}</a>` : ""}
+              ${d.lesson ? `<a href="#/lesson/${esc(d.lesson.id)}">Read: ${esc(d.lesson.title)}</a>` : ""}
+              ${d.review?.due ? `<a href="#/review/${esc(d.id)}">Rewrite from memory</a>` : ""}
+              ${d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener">Open this problem on deep-ml ↗</a>` : ""}
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="stack session-title">
+        <p class="eyebrow">ONE PROBLEM · ONE CLEAR NEXT STEP</p>
+        <h1>${esc(d.title)}</h1>
+      </div>
+    </header>
     <p class="small" id="review-line"${d.review ? "" : " hidden"}></p>
-    <div class="split">
-      <div class="stack">
-        <article class="prose" id="statement">${d.statement}</article>
+    <section class="session-problem">
+      <article class="session-card session-statement">
+        <p class="eyebrow">THE TASK</p>
+        <div class="prose" id="statement">${d.statement}</div>
         ${d.given ? `<details class="box"${isSqlExercise(d) ? "" : " open"}><summary>Already defined for you${isSqlExercise(d) ? " (the tables and their rows)" : ""}</summary><div class="stack"><p class="small muted">This code runs before yours on every test. Read it, use its names, and do not paste it into the editor.</p><pre>${esc(d.given)}</pre></div></details>` : ""}
         ${d.sample.length ? `<details class="box"><summary>What a test looks like</summary><div class="stack"><p class="small muted">Each test runs your code, then this, and compares what is printed. There ${d.tests === 1 ? "is 1 test" : "are " + d.tests + " tests"}.</p><pre>${esc(d.sample[0].ran)}</pre><p class="small muted">expected output</p><pre>${esc(d.sample[0].expected)}</pre></div></details>` : ""}
-        ${d.lesson ? `<p class="small">Lesson: <a href="#/lesson/${esc(d.lesson.id)}">${esc(d.lesson.title)}</a></p>` : ""}
-        ${d.link ? `<p class="small"><a href="${esc(d.link)}" target="_blank" rel="noopener">Open this problem on deep-ml</a> (needs internet)</p>` : ""}
+      </article>
+      ${sumToTrace ? `<article class="session-card sum-visualizer" aria-labelledby="sum-viz-title">
+        <div class="row-flex spread"><h2 id="sum-viz-title">See the total grow</h2><label class="sum-input">Try n <input id="sum-n" type="number" min="-5" max="12" step="1" value="4"></label></div>
+        <p class="small muted">A simple model of the idea, separate from your code. The picture is limited to 12 steps.</p>
+        <p class="simple-explanation">Imagine an empty jar. Add 1, then 2, then 3… until n. The number in the jar is the answer. If n is zero or negative, nothing goes in, so the jar stays at 0.</p>
+        <ol class="sum-trace" id="sum-trace"></ol>
+        <div class="row-flex spread"><p id="sum-message" class="small" role="status" aria-live="polite"></p><span class="num" id="sum-position"></span></div>
+        <div class="row-flex"><button class="btn" id="sum-previous" type="button">Previous step</button><button class="btn primary" id="sum-next" type="button">Next step</button></div>
+      </article>` : ""}
+    </section>
+    <section class="session-workspace">
+      <section class="session-card session-ide">
+        <div class="row-flex spread session-ide-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>Try it</h2></div><span class="chip">${isSqlExercise(d) ? "SQL" : esc(d.set === "python" ? "Python" : d.set)}</span></div>
+        <textarea class="editor" id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Your solution"></textarea>
+        <div class="row-flex">
+          <button class="btn primary" id="run">Run tests</button>
+          <button class="btn" id="reset">Reset</button>
+          <span class="muted small">Ctrl+Enter runs. Tab indents.</span>
+        </div>
+        ${isSqlExercise(d) ? `<p class="muted small">Type just the query (SELECT …). It runs as <code>QUERY</code> for you.</p>` : ""}
+        <p class="muted small">${WEB ? "Saved in this browser as you type." : `Saved to <code>${esc(d.file)}</code> each time you run.`}${draft != null && draft !== d.code ? " A saved draft was restored." : ""}</p>
+        <div class="stack" id="results"></div>
+        <div class="banner good" id="explain"${d.explanation ? "" : " hidden"}><div class="prose">${d.explanation || ""}</div></div>
+        ${d.set === "ml" ? `<div><button class="btn quiet" id="mark-solved">${d.solved ? "Clear the solved mark" : "Mark as solved by hand"}</button></div>` : ""}
+      </section>
+      <aside class="session-support">
+        <section class="session-card stack">
+          <h2>Need a nudge?</h2>
+          <p class="small muted">Try a small hint before opening the full solution. Hints count as help toward your practice progress.</p>
         <section class="stack" id="hints-box"${d.hints_total ? "" : " hidden"}>
           <h3>${esc(hintWord)}${d.hints_total > 1 ? "s" : ""}</h3>
           <div class="stack" id="hints"></div>
@@ -517,26 +583,43 @@ async function exercise(id) {
           <div class="stack" id="sol"></div>
           <div class="row-flex"><button class="btn" id="sol-btn">Show the solution</button><span class="muted small" id="sol-note"></span></div>
         </section>
-        <div class="banner good" id="explain"${d.explanation ? "" : " hidden"}><div class="prose">${d.explanation || ""}</div></div>
-      </div>
-      <div class="stack sticky">
-        <textarea class="editor" id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Your solution"></textarea>
-        <div class="row-flex">
-          <button class="btn primary" id="run">Run tests</button>
-          <button class="btn" id="reset">Reset</button>
-          <span class="muted small">Ctrl+Enter runs. Tab indents; press Esc, then Tab, to leave the editor.</span>
-        </div>
-        ${isSqlExercise(d) ? `<p class="muted small">SQL: type just the query (SELECT …). It runs as <code>QUERY</code> for you; keeping <code>QUERY = """ … """</code> works too.</p>` : ""}
-        <p class="muted small">${WEB ? "Saved in this browser each time you run." : `Saved to <code>${esc(d.file)}</code> each time you run, so you can also edit it in your own editor and reload this page.`}${draft != null && draft !== d.code ? " An unsaved draft from this browser was restored." : ""}</p>
-        <div class="stack" id="results"></div>
-        ${d.set === "ml" ? `<div><button class="btn quiet" id="mark-solved">${d.solved ? "Clear the solved mark" : "Mark as solved by hand"}</button></div>` : ""}
-      </div>
-    </div>
-    <div class="row-flex">
-      ${d.prev ? `<a class="btn" href="#/ex/${esc(d.prev)}">Previous</a>` : ""}
+      </section>
+    </aside>
+    </section>
+    <nav class="row-flex session-exercise-nav" aria-label="Exercise navigation">
+      ${d.prev ? `<a class="btn" href="#/ex/${esc(d.prev)}">Previous exercise</a>` : ""}
       ${d.next ? `<a class="btn" href="#/ex/${esc(d.next)}" id="next-ex">Next exercise</a>` : ""}
-    </div>`;
+      <a class="btn quiet" href="#/practice/${esc(d.set)}">All ${esc(setName)} exercises</a>
+    </nav>`;
   typeset(view);
+  if (sumToTrace) {
+    const input = $("#sum-n"), list = $("#sum-trace"), message = $("#sum-message"), positionLabel = $("#sum-position");
+    const previous = $("#sum-previous"), next = $("#sum-next");
+    let steps = [], position = 0;
+    const drawTrace = () => {
+      try {
+        if (!input.value.trim()) throw new TypeError("Type a whole number.");
+        steps = sumToTrace(Number(input.value));
+        position = Math.min(position, steps.length - 1);
+        list.innerHTML = steps.map((step, index) => `<li class="sum-step${index === position ? " current" : index < position ? " visited" : ""}"${index === position ? ' aria-current="step"' : ""}>
+          <span>${step.added === null ? "Start" : `Add ${step.added}`}</span><strong>Total: ${step.total}</strong></li>`).join("");
+        message.textContent = steps[position].message;
+        positionLabel.textContent = `Step ${position + 1} of ${steps.length}`;
+        previous.disabled = position === 0;
+        next.disabled = position === steps.length - 1;
+      } catch (error) {
+        list.innerHTML = "";
+        message.textContent = error.message;
+        positionLabel.textContent = "";
+        previous.disabled = true;
+        next.disabled = true;
+      }
+    };
+    input.addEventListener("input", () => { position = 0; drawTrace(); });
+    previous.addEventListener("click", () => { position = Math.max(0, position - 1); drawTrace(); });
+    next.addEventListener("click", () => { position = Math.min(steps.length - 1, position + 1); drawTrace(); });
+    drawTrace();
+  }
   const mk = mockActive(), inMock = !!(mk && mk.ids && mk.ids.includes(d.id));
   if (inMock) {
     ["#hints-box", "#sol-box", "#nudge-box"].forEach(sel => { const el = $(sel); if (el) { el.hidden = true; el.dataset.mock = "1"; } });
@@ -1689,6 +1772,10 @@ async function settings() {
   const when = new Date(m.date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   view.innerHTML = `<h1>Settings</h1>
     ${devicesPanel(d)}
+    <section class="panel"><div class="head"><h2>Sync across devices</h2><span class="muted small">Optional · GitHub Gist</span></div><div class="body stack">
+      <p>Sync lesson notes, learning progress, exercise drafts and practice work. Focus logs, local tutor settings, credentials and model files stay on this device. The unlisted Gist is not encrypted.</p>
+      <div id="sync-panel" role="region" aria-label="GitHub learning sync">Loading sync options…</div>
+    </div></section>
     ${reminderPanel()}
     <section class="panel"><div class="head"><h2>Solutions</h2></div><div class="body stack">
       <label class="toggle"><input type="radio" name="sol" value="after_attempt"${d.solutions === "after_attempt" ? " checked" : ""}> Unlock a solution after I have run an attempt of my own (recommended)</label>
@@ -1755,6 +1842,13 @@ ssh -N -L 11500:127.0.0.1:11434 you@the-server</pre>
       </tbody></table></div>
       <div class="body muted small">Keep this app on the laptop. For long runs, start the training on the bigger machine over SSH inside <code>tmux</code>, and copy the numbers back. If that machine belongs to your lab or employer, check that personal coursework is allowed on it.</div>
     </section>`;
+  const syncPanel = $("#sync-panel");
+  Promise.all([import("./cloud-sync.mjs"), import("./sync-ui.mjs")]).then(async ([sync, ui]) => {
+    if (ticket !== routeId || !syncPanel?.isConnected) return;
+    ui.mountSyncPanel(syncPanel, async () => [...await sync.localParts(), sync.practicePart(api)], {notify: toast, practice: true});
+  }).catch(error => {
+    if (ticket === routeId && syncPanel?.isConnected) syncPanel.textContent = "Sync options could not load: " + error.message;
+  });
   $$('input[name="sol"]').forEach(r => r.addEventListener("change", async () => { await api("/api/settings", { k: "solutions", v: r.value }); toast("Saved."); }));
   devicesWire();
   reminderWire();
@@ -2771,3 +2865,10 @@ focusDraw();
 setInterval(focusTick, 1000);
 if (Focus.s) Focus.load().catch(() => {});
 route();
+import("./sync-ui.mjs").then(({autoSync}) => autoSync(async () => {
+  const {localParts, practicePart} = await import("./cloud-sync.mjs");
+  return [...await localParts(), practicePart(api)];
+}, {notify: toast})).catch(error => {
+  console.error("Cross-device sync could not start", error);
+  toast("Cross-device sync could not start: " + error.message);
+});

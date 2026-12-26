@@ -856,3 +856,14 @@ details.reveal > summary { cursor: pointer; font-weight: 700; color: var(--accen
 .fail-line b { color: var(--bad); }
 details.more { margin: 1em 0; border: 1px solid var(--line); border-radius: 12px; padding: .6em .9em; }
 details.more > summary { cursor: pointer; font-weight: 700; }
+
+/* Focused exercise sessions keep only the brand, timer and theme in the global shell. */
+body.focus-session { --tabbar-h: 0px; padding-bottom: 0 !important; }
+body.focus-session .site-header .sh-sections,
+body.focus-session .site-header .sh-tabs,
+body.focus-session .sh-bottom { display: none !important; }
+body.focus-session .site-header .sh-now,
+body.focus-session .site-header .sh-search,
+body.focus-session .site-header a[data-sec="settings"],
+body.focus-session .site-header .sh-apps { display: none !important; }
+body.focus-session .site-header .sh-top { min-height: 54px; }

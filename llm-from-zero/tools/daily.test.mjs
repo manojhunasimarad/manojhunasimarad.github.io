@@ -219,7 +219,7 @@ test('relative assets work at the site root and the GitHub Pages project subpath
 test('service worker updates its shell without precaching MP3s or warming Pyodide', async () => {
   const config = await fs.readFile(new URL('../config.js', import.meta.url), 'utf8');
   const worker = await fs.readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(config, /5\.6\.0-learning-workflow-20261226/);
+  assert.match(config, /5\.6\.0-focused-session-gist-sync-20261226/);
   assert.match(config, /studio-legacy\.html/);
   assert.match(config, /daily-audio-scripts\.json/);
   assert.doesNotMatch(config, /audio\/[^'"]+\.mp3/);
@@ -228,7 +228,9 @@ test('service worker updates its shell without precaching MP3s or warming Pyodid
 
 test('mobile shell declares safe-area tabs, large controls, keyboard focus and reduced motion', async () => {
   const css = await fs.readFile(new URL('../daily.css', import.meta.url), 'utf8');
-  assert.match(css, /padding-bottom:\s*calc\(10px \+ env\(safe-area-inset-bottom/);
+  const shell = await fs.readFile(new URL('../site.css', import.meta.url), 'utf8');
+  assert.match(shell, /padding-bottom:\s*env\(safe-area-inset-bottom/);
+  assert.doesNotMatch(css, /\.daily-tabs/);
   assert.match(css, /min-height:\s*48px/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);

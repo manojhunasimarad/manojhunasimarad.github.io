@@ -13,12 +13,22 @@ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 }[char]));
 const audio = $('#lesson-audio');
 let items = [], graph, studio, questions = [], audioScripts = {}, state, activeId = null, speedIndex = 0;
-let speechText = '', speechOffset = 0, speechUtterance = null, playing = false, usingSpeech = false, pendingSpeech = false, voiceRetryTimer = 0, theme = 'dark';
+let speechText = '', speechOffset = 0, speechUtterance = null, playing = false, usingSpeech = false, pendingSpeech = false, voiceRetryTimer = 0;
 let ollamaModels = [], ollamaChecked = false, ollamaAvailable = false, ollamaTarget = 'Ollama on this device';
 let playbackGeneration = 0, saveUnavailable = false;
 const speeds = [1, 1.25, 1.5];
 const speedLabel = value => `${value}×`;
 const ids = () => items.map(item => item.id);
+
+function migrateThemePreference() {
+  try {
+    const legacy = localStorage.getItem('lfz-daily-theme-v1');
+    if (!localStorage.getItem('lfz-theme') && ['light', 'dark'].includes(legacy)) window.lfzTheme?.set(legacy);
+    if (legacy !== null) localStorage.removeItem('lfz-daily-theme-v1');
+  } catch {}
+}
+
+migrateThemePreference();
 
 function announce(message) {
   const toast = $('#toast');
@@ -520,9 +530,6 @@ function mountBuild() {
         <button id="reset-progress" class="button danger" type="button">Reset Progress</button>
         <p class="fine-print">Reset affects only this daily companion key. The legacy notebook, practice, ETL and project data are left untouched.</p>
       </article>
-      <article class="build-card"><p class="eyebrow">OPTIONAL LIGHT THEME</p><h2>Choose the evening contrast</h2>
-        <button id="theme-toggle" class="button secondary" type="button">Switch to ${theme === 'dark' ? 'light' : 'dark'} mode</button>
-      </article>
       <article class="build-card"><p class="eyebrow">ANDROID · OPTIONAL</p><h2>AI Edge Gallery companion</h2>
         <p>Copy a short, voice-friendly tutor prompt for the active lesson. Paste it into your on-device companion app.</p>
         <button id="copy-edge-prompt" class="button secondary" type="button">Copy Tutor Prompt for AI Edge Gallery</button>
@@ -546,12 +553,6 @@ function mountBuild() {
     };
     activeId = items[0]?.id || null;
     if (saveState(state)) announce('Daily companion progress reset. Legacy progress was not changed.');
-    mountBuild();
-  });
-  $('#theme-toggle').addEventListener('click', () => {
-    theme = theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('lfz-daily-theme-v1', theme); } catch { announce('Theme changed for this visit but could not be saved.'); }
     mountBuild();
   });
   $('#copy-edge-prompt').addEventListener('click', () => copyText(tutorPrompt(findActive()), 'Tutor prompt copied. It includes only the active lesson’s short context.'));
@@ -673,8 +674,6 @@ async function boot() {
       state = migrateLegacyProgress({getItem: () => null, key: () => null, get length() { return 0; }}, items, graph, studio);
       announce(error.message || 'Daily progress could not be read; older records have not been changed.');
     }
-    try { theme = localStorage.getItem('lfz-daily-theme-v1') === 'light' ? 'light' : 'dark'; } catch {}
-    document.documentElement.dataset.theme = theme;
     $('#streak-pill').textContent = `${state.streak} day${state.streak === 1 ? '' : 's'} · streak`;
     activeId = items[state.currentDay]?.id || items[0]?.id;
     if (location.hash === '#setup') {
