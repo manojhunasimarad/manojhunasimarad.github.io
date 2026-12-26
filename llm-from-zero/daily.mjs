@@ -4,6 +4,7 @@ import {
   questionFor, readDailyState, setDailyChoice
 } from './daily-core.mjs';
 import {playStaticOrPreview} from './daily-audio.mjs';
+import {bindWidget, renderWidget} from './daily-widget-registry.mjs';
 
 const $ = selector => document.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -94,108 +95,6 @@ function setActive(id, navigate = true) {
   if (state.currentDay !== index) saveState({...state, updatedAt: new Date().toISOString(), currentDay: index});
   if (navigate) location.hash = '#today';
   else renderToday();
-}
-
-function topicForWidget(item) {
-  if (/^py-0[1-7]/.test(item.id)) return 'tokens';
-  if (/^(gen-01|gen-03|s4-01|s5-01|s6-01|py-08)$/.test(item.id)) return 'temperature';
-  if (/^(gen-02|rp-01|rp-02|rp-05)$/.test(item.id)) return 'embeddings';
-  if (/^(gen-04|rp-03|rp-04|rp-07)$/.test(item.id)) return 'attention';
-  return 'budget';
-}
-
-function widgetMarkup(item) {
-  switch (topicForWidget(item)) {
-    case 'tokens':
-      return `<label class="widget-label" for="widget-text">Try a sentence</label>
-        <input id="widget-text" class="widget-input" value="A small model reads useful pieces of text" maxlength="160">
-        <p id="widget-output" class="widget-output" aria-live="polite"></p>
-        <p class="fine-print">A rough word-and-punctuation sketch, not a model tokenizer.</p>`;
-    case 'temperature':
-      return `<label class="widget-label" for="widget-temp">Sampling temperature <output id="widget-temp-value">0.7</output></label>
-        <input id="widget-temp" type="range" min="0" max="2" step="0.1" value="0.7">
-        <div class="probability-bars" id="widget-probabilities" aria-label="Illustrative next-token probabilities"></div>
-        <p class="fine-print">Illustration only: lower temperature concentrates probability; it does not verify facts.</p>`;
-    case 'embeddings':
-      return `<label class="widget-label" for="widget-pair">Compare two short phrases</label>
-        <select id="widget-pair" class="widget-input">
-          <option value="0">“A puppy runs” / “A dog is moving”</option>
-          <option value="1">“A puppy runs” / “A database stores rows”</option>
-          <option value="2">“A database stores rows” / “A table keeps records”</option>
-        </select>
-        <div class="similarity" role="img" aria-label="Illustrative similarity"><span id="similarity-bar"></span></div>
-        <p id="similarity-caption" class="widget-output" aria-live="polite"></p>
-        <p class="fine-print">Illustrative scores, not embeddings computed by a model.</p>`;
-    case 'attention':
-      return `<p class="widget-label">Where should the reader look?</p>
-        <div class="attention-sentence" id="attention-sentence"><span>Opening</span><span class="middle">important middle</span><span>ending</span></div>
-        <button id="attention-toggle" class="button secondary" type="button" aria-pressed="false">Bring the middle into focus</button>
-        <p id="attention-caption" class="widget-output" aria-live="polite">Long prompts can hide useful details in the middle.</p>`;
-    default:
-      return `<label class="widget-label" for="widget-budget">Context budget <output id="widget-budget-value">4,000</output> tokens</label>
-        <input id="widget-budget" type="range" min="1000" max="16000" step="500" value="4000">
-        <div class="budget-track" aria-hidden="true"><span id="budget-fill"></span></div>
-        <p id="budget-caption" class="widget-output" aria-live="polite"></p>
-        <p class="fine-print">A bigger context can hold more, but costs memory and attention.</p>`;
-  }
-}
-
-function bindWidget(item) {
-  const type = topicForWidget(item);
-  if (type === 'tokens') {
-    const input = $('#widget-text');
-    const update = () => {
-      const pieces = input.value.match(/[A-Za-z0-9]+|[^\sA-Za-z0-9]/g) || [];
-      $('#widget-output').textContent = `${pieces.length} rough pieces · ${pieces.slice(0, 12).join(' · ')}${pieces.length > 12 ? ' · …' : ''}`;
-    };
-    input.addEventListener('input', update);
-    update();
-  } else if (type === 'temperature') {
-    const slider = $('#widget-temp');
-    const update = () => {
-      const temperature = Number(slider.value);
-      const logits = [2.4, 1.5, 0.6];
-      const scaled = temperature === 0 ? logits.map((_, index) => index === 0 ? 1 : 0) :
-        logits.map(value => Math.exp(value / Math.max(0.05, temperature)));
-      const total = scaled.reduce((sum, value) => sum + value, 0);
-      $('#widget-temp-value').value = temperature.toFixed(1);
-      $('#widget-probabilities').innerHTML = scaled.map((value, index) =>
-        `<span class="probability-row"><b>${['next', 'also', 'unlikely'][index]}</b><i><em style="width:${Math.round(value / total * 100)}%"></em></i><small>${Math.round(value / total * 100)}%</small></span>`
-      ).join('');
-    };
-    slider.addEventListener('input', update);
-    update();
-  } else if (type === 'embeddings') {
-    const values = [[0.82, 'Related phrases can point in a similar direction.'], [0.09, 'These phrases are about different things.'], [0.78, 'Different wording can still describe a similar idea.']];
-    const update = () => {
-      const [score, text] = values[Number($('#widget-pair').value)];
-      $('#similarity-bar').style.width = `${Math.round(score * 100)}%`;
-      $('#similarity-caption').textContent = `${text} Example similarity: ${score.toFixed(2)}.`;
-    };
-    $('#widget-pair').addEventListener('change', update);
-    update();
-  } else if (type === 'attention') {
-    $('#attention-toggle').addEventListener('click', event => {
-      const button = event.currentTarget;
-      const focused = button.getAttribute('aria-pressed') !== 'true';
-      button.setAttribute('aria-pressed', String(focused));
-      $('#attention-sentence').classList.toggle('focus-middle', focused);
-      button.textContent = focused ? 'Show the full sentence' : 'Bring the middle into focus';
-      $('#attention-caption').textContent = focused ? 'The middle is easier to notice; it is still only one part of the context.' :
-        'Long prompts can hide useful details in the middle.';
-    });
-  } else {
-    const slider = $('#widget-budget');
-    const update = () => {
-      const budget = Number(slider.value);
-      const used = Math.min(9600, Math.round(budget * 0.62));
-      $('#widget-budget-value').value = budget.toLocaleString();
-      $('#budget-fill').style.width = `${Math.round(used / 16000 * 100)}%`;
-      $('#budget-caption').textContent = `${used.toLocaleString()} tokens used in this example · ${(budget - used).toLocaleString()} left`;
-    };
-    slider.addEventListener('input', update);
-    update();
-  }
 }
 
 function renderCheck(item) {
@@ -404,6 +303,7 @@ function finishLesson(item) {
 function renderToday() {
   const item = findActive();
   const content = presentationFor(item, graph);
+  const activity = renderWidget(item, graph, studio);
   const complete = state.completed.includes(item.id);
   const question = questionFor(item, questions);
   $('#screen').innerHTML = `<section class="today-view" aria-labelledby="today-title">
@@ -425,7 +325,7 @@ function renderToday() {
         <p>${escapeHTML(content.intuition)}</p><p class="takeaway"><strong>Keep this:</strong> ${escapeHTML(content.takeaway)}</p>
       </article>
       <article class="daily-card widget-card"><p class="eyebrow">CARD 2 · TRY IT WITH ONE THUMB</p>
-        <h2>${escapeHTML(widgetTitle(topicForWidget(item)))}</h2>${widgetMarkup(item)}</article>
+        <h2>${escapeHTML(activity.title)}</h2><div id="daily-widget" data-widget-id="${escapeHTML(activity.id)}">${activity.markup}</div></article>
       ${renderCheck(item)}
     </div>
     ${complete ? `<section class="completion-banner" id="completion-banner" role="status"><p class="eyebrow">DONE FOR TODAY</p><h2>You showed up. That counts.</h2>
@@ -438,7 +338,7 @@ function renderToday() {
       <span>${state.completed.length} of ${items.length} complete</span></div>
   </section>`;
   bindAudio(item);
-  bindWidget(item);
+  bindWidget($('#daily-widget'), activity.id);
   bindCheck(item);
   $('[data-open-map]').addEventListener('click', () => { location.hash = '#map'; });
   $('#stop-today')?.addEventListener('click', () => {
@@ -450,16 +350,6 @@ function renderToday() {
     if (next) setActive(next.id);
     else announce('You reached the end of this path. Pick any lesson from Map.');
   });
-}
-
-function widgetTitle(type) {
-  return {
-    tokens: 'Text becomes manageable pieces',
-    temperature: 'One slider, different levels of surprise',
-    embeddings: 'Similar meaning, different wording',
-    attention: 'Can you find the detail in the middle?',
-    budget: 'How much can fit in the context?'
-  }[type];
 }
 
 function renderMap() {

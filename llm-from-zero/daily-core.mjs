@@ -63,6 +63,9 @@ const CURIOUS_TITLES = {
   'gp-04': 'How can a familiar algorithm become GPU kernels?',
   'gp-05': 'When is a measured speedup actually fair?',
   'gp-06': 'What belongs in a trustworthy GPU pipeline?',
+  'gh-01': 'How do you ship a change without risking the default branch?',
+  'learn-01': 'How can a course help you build something you can prove?',
+  'research-01': 'How do you check a trending technical claim?',
   'listen-reuse': 'How can one small project make the next one easier?',
   'listen-llm': 'What does a language model actually remember?',
   'listen-rag': 'Why does an open-book model still need a librarian?',
@@ -98,6 +101,21 @@ const FIRST_FIVE = {
     hook: 'Finding a customer by an ID should not mean checking every customer one by one.',
     intuition: 'A dictionary stores key-and-value pairs, like labeled drawers, so a known key can find its value directly.',
     takeaway: 'Use dictionaries for key-based lookup, and decide deliberately what a missing key should do.'
+  },
+  'gh-01': {
+    hook: 'A small change is easier to trust when it can be reviewed before it reaches the default branch.',
+    intuition: 'A branch isolates the work; a commit records it; a pull request makes the change and its checks visible.',
+    takeaway: 'Branch, change and test, commit, open a pull request, then merge only after review and required checks.'
+  },
+  'learn-01': {
+    hook: 'A course is a route to practice, not proof that you can use the skill.',
+    intuition: 'Pick one specific gap, use one well-matched resource, and finish with a small artifact and a check.',
+    takeaway: 'Count tested work and recall as evidence; video hours, tool access and AI suggestions are not mastery.'
+  },
+  'research-01': {
+    hook: 'A popular post can point to a good idea, but popularity cannot verify its evidence.',
+    intuition: 'Follow a claim to its original paper, official documentation or code, then inspect methods, limits and a reproducible check.',
+    takeaway: 'Use social feeds to discover; use traceable evidence and tests to decide what to believe or build.'
   }
 };
 
@@ -158,6 +176,21 @@ const FIRST_FIVE_QUESTIONS = {
     id: 'daily-py-05', topic: 'py', q: 'Why is a dictionary useful for looking up a value by ID?',
     options: ['It maps keys to values', 'It sorts all values automatically', 'It prevents missing keys', 'It stores only numbers'],
     answer: 0, explain: 'A dictionary maps each key to a value and supports direct key lookup; callers still need to handle a missing key.'
+  },
+  'gh-01': {
+    id: 'daily-gh-01', topic: 'git', q: 'When should a small change be merged into the default branch?',
+    options: ['After the pull request has been reviewed and required checks pass', 'Before creating a branch', 'As soon as a file is edited', 'Only after deleting the test'],
+    answer: 0, explain: 'A pull request exposes the change for review. Merge after the repository’s required checks and review conditions are satisfied.'
+  },
+  'learn-01': {
+    id: 'daily-learn-01', topic: 'ops', q: 'What is the strongest evidence that a course helped you learn a skill?',
+    options: ['A tested artifact you can explain and adapt', 'The number of hours watched', 'A list of tools installed', 'A high course rating'],
+    answer: 0, explain: 'A small artifact, a passing check and an explanation demonstrate use; course completion and ratings do not.'
+  },
+  'research-01': {
+    id: 'daily-research-01', topic: 'ops', q: 'A social post says a new method is much better. What should you inspect first?',
+    options: ['The original paper or official source, including its method and evidence', 'The post’s likes', 'The number of stars on an unrelated repository', 'A second influencer repeating the claim'],
+    answer: 0, explain: 'Social posts help discover claims. Verify the original source, version, methods, results and limitations before relying on them.'
   }
 };
 

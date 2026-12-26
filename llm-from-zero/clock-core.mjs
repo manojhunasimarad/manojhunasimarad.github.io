@@ -184,23 +184,76 @@ export function describePlan([work, rest, rounds]) {
 // state: {kind, title, link, phase: 'work'|'break', round, rounds, work, rest (seconds), start (ms)}
 export function startTimer(kind, { title = '', link = '', now = Date.now(), plan } = {}) {
   const k = KINDS[kind] || KINDS.learn, [w, r, n] = plan || k.plan;
-  return { kind: KINDS[kind] ? kind : 'learn', title: title || k.name, link: link || k.link, phase: 'work', round: 1, rounds: n, work: w * 60, rest: r * 60, start: now };
+  return { kind: KINDS[kind] ? kind : 'learn', title: title || k.name, link: link || k.link, phase: 'work', round: 1, rounds: n, work: w * 60, rest: r * 60, start: now,
+    focus: { startedAt: now, focusedSeconds: 0, longestSeconds: 0, interruptions: [] }, focusSegmentStartedAt: now, focusSegmentLimitSeconds: w * 60 };
 }
 export function remaining(state, now = Date.now()) {
   if (!state) return 0;
+  if (state.paused) return Math.max(0, state.pausedRemaining || 0);
   return Math.max(0, (state.phase === 'work' ? state.work : state.rest) - Math.floor((now - state.start) / 1000));
+}
+function recordWorkSegment(state, now) {
+  if (state.phase !== 'work' || state.paused) return state;
+  const segmentStart = state.focusSegmentStartedAt ?? state.start;
+  const segmentLimit = state.focusSegmentLimitSeconds ?? state.work;
+  const seconds = Math.max(0, Math.min(segmentLimit, Math.floor((now - segmentStart) / 1000)));
+  const focus = state.focus || { startedAt: state.start, focusedSeconds: 0, longestSeconds: 0, interruptions: [] };
+  const { focusSegmentStartedAt, focusSegmentLimitSeconds, ...next } = state;
+  return { ...next, focus: { ...focus, focusedSeconds: focus.focusedSeconds + seconds, longestSeconds: Math.max(focus.longestSeconds, seconds) } };
+}
+export function pauseTimer(state, now = Date.now()) {
+  if (!state || state.paused) return state;
+  let next = recordWorkSegment(state, now);
+  if (state.phase === 'work') {
+    const focus = next.focus;
+    next = { ...next, focus: { ...focus, interruptions: [...focus.interruptions, now] } };
+  }
+  return { ...next, paused: true, pausedAt: now, pausedRemaining: remaining(state, now) };
+}
+export function resumeTimer(state, now = Date.now()) {
+  if (!state?.paused) return state;
+  const duration = state.phase === 'work' ? state.work : state.rest;
+  const { paused, pausedAt, pausedRemaining, focusSegmentStartedAt, focusSegmentLimitSeconds, ...next } = state;
+  return { ...next, start: now - (duration - pausedRemaining) * 1000,
+    ...(state.phase === 'work' ? { focusSegmentStartedAt: now, focusSegmentLimitSeconds: pausedRemaining } : {}) };
+}
+export function skipPhase(state, now = Date.now()) {
+  if (!state || state.paused) return { state, event: null };
+  const next = recordWorkSegment(state, now);
+  if (state.phase === 'work') {
+    if (state.round >= state.rounds || !state.rest) return { state: null, event: 'done' };
+    return { state: { ...next, phase: 'break', start: now }, event: 'work-done' };
+  }
+  return { state: { ...next, phase: 'work', round: state.round + 1, start: now, focusSegmentStartedAt: now, focusSegmentLimitSeconds: state.work }, event: 'break-done' };
+}
+export function finishFocusSession(state, now = Date.now(), outcome = 'stopped') {
+  if (!state) return null;
+  const finished = recordWorkSegment(state, now);
+  const focus = finished.focus || { startedAt: state.start, focusedSeconds: 0, longestSeconds: 0, interruptions: [] };
+  return { id: focus.startedAt, startedAt: focus.startedAt, endedAt: now, kind: state.kind, title: state.title,
+    focusedSeconds: focus.focusedSeconds, longestSeconds: focus.longestSeconds, interruptions: focus.interruptions, outcome };
+}
+export function focusSummary(sessions, now = Date.now()) {
+  const recent = (Array.isArray(sessions) ? sessions : []).filter(s => Number.isFinite(s?.endedAt) && s.endedAt >= now - 7 * 86400000);
+  return recent.reduce((sum, s) => ({
+    sessions: sum.sessions + 1,
+    focusedSeconds: sum.focusedSeconds + (Number(s.focusedSeconds) || 0),
+    longestSeconds: Math.max(sum.longestSeconds, Number(s.longestSeconds) || 0),
+    interruptions: sum.interruptions + (Array.isArray(s.interruptions) ? s.interruptions.length : 0)
+  }), { sessions: 0, focusedSeconds: 0, longestSeconds: 0, interruptions: 0 });
 }
 // Move the timer on. Returns the new state (null when finished) and what just happened, so the page
 // can ring, notify and show the right prompt. Long gaps (a closed laptop) end the timer quietly.
 export function advance(state, now = Date.now()) {
+  if (state?.paused) return { state, event: null };
   if (!state || remaining(state, now) > 0) return { state, event: null };
   const over = Math.floor((now - state.start) / 1000) - (state.phase === 'work' ? state.work : state.rest);
   if (over > 3600) return { state: null, event: 'expired' };
   if (state.phase === 'work') {
     if (state.round >= state.rounds || !state.rest) return { state: null, event: 'done' };
-    return { state: { ...state, phase: 'break', start: now }, event: 'work-done' };
+    return { state: { ...recordWorkSegment(state, now), phase: 'break', start: now }, event: 'work-done' };
   }
-  return { state: { ...state, phase: 'work', round: state.round + 1, start: now }, event: 'break-done' };
+  return { state: { ...state, phase: 'work', round: state.round + 1, start: now, focusSegmentStartedAt: now, focusSegmentLimitSeconds: state.work }, event: 'break-done' };
 }
 // The body technique for a break: rotates through the list, a different one each round and day.
 export function breakTip(round, date = new Date()) {

@@ -1,7 +1,7 @@
 // "What now?" on every page: the guide that opens when you come to the site, the header button that
 // reopens it, and the small reminders while a page is open (start the timer when you are working
 // without one, a block is starting, it is sleep time). The rules are in coach-core.mjs.
-import { KINDS, DEFAULTS, normalise, buildWeek, startTimer, remaining, describePlan } from './clock-core.mjs';
+import { KINDS, DEFAULTS, normalise, buildWeek, startTimer, remaining, describePlan, finishFocusSession } from './clock-core.mjs';
 import { RULE, advise, planText, WORK_PAGE, NUDGE_AFTER, blockAlarm, isNight, tally } from './coach-core.mjs';
 import { emptyState, mergeLearning, plan } from './learning-engine.mjs';
 import { openSequence, sequenceOpen, startTour, tourDue } from './tour.mjs';
@@ -10,7 +10,7 @@ import { current as railNow, ready as railReady, goalPanel, todayPanel, markPlan
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-export const LOG_KEY = 'lfz-clock-log', OPEN_KEY = 'lfz-coach-open', NUDGE_KEY = 'lfz-coach-nudge', PREFILL_KEY = 'lfz-log-prefill';
+export const LOG_KEY = 'lfz-clock-log', FOCUS_LOG_KEY = 'lfz-focus-log-v1', OPEN_KEY = 'lfz-coach-open', NUDGE_KEY = 'lfz-coach-nudge', PREFILL_KEY = 'lfz-log-prefill';
 const SEEN_KEY = 'lfz-coach-seen', SNOOZE_KEY = 'lfz-coach-snooze', SHOW_AGAIN_MIN = 45;
 
 let graph = null, graphTried = false;
@@ -197,6 +197,15 @@ export function logRound(st) {
   const log = read(LOG_KEY, []);
   log.push({ kind: st.kind, mins: Math.round(st.work / 60), at: Date.now(), title: String(st.title || '').slice(0, 90), link: st.link || '' });
   write(LOG_KEY, log.slice(-300));
+}
+export function logFocus(st, at = Date.now(), outcome = 'stopped') {
+  const session = finishFocusSession(st, at, outcome);
+  if (!session) return;
+  const stored = read(FOCUS_LOG_KEY, []), log = Array.isArray(stored) ? stored : [];
+  const existing = log.findIndex(x => x.id === session.id);
+  if (existing < 0) log.push(session);
+  else log[existing] = session;
+  write(FOCUS_LOG_KEY, log.slice(-300));
 }
 // The "Log it on Today" button after a session: Today opens with the form filled in.
 export function prefillLog(st) {

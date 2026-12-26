@@ -128,7 +128,8 @@ test('daily page, archived studio, build destinations and prompt file are served
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     for (const file of [
-      'studio.html', 'studio-legacy.html', 'daily.mjs', 'daily-core.mjs', 'daily-audio.mjs',
+      'studio.html', 'studio-legacy.html', 'daily.mjs', 'daily-core.mjs', 'daily-widgets.mjs',
+      'daily-widget-registry.mjs', 'daily-audio.mjs',
       'daily.css', 'content/daily-audio-scripts.json', 'content/lessons.json', 'skills/llm-daily-tutor.md',
       'index.html'
     ]) assert.equal((await fetch(`${base}/${file}`)).status, 200, file);
@@ -194,7 +195,7 @@ test('relative assets work at the site root and the GitHub Pages project subpath
 test('service worker updates its shell without precaching MP3s or warming Pyodide', async () => {
   const config = await fs.readFile(new URL('../config.js', import.meta.url), 'utf8');
   const worker = await fs.readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(config, /5\.4\.0-daily-20261223/);
+  assert.match(config, /5\.6\.0-learning-workflow-20261226/);
   assert.match(config, /studio-legacy\.html/);
   assert.match(config, /daily-audio-scripts\.json/);
   assert.doesNotMatch(config, /audio\/[^'"]+\.mp3/);

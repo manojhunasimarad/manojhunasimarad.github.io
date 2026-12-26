@@ -1,10 +1,10 @@
 // The Study clock page in the learning desk (studio.html#clock): what to do now, the week's
 // learn → recall → use timetable built from your routine, the timer with body breaks, and the
 // calendar file / phone alarms that put it on your real clock. Pure logic is in clock-core.mjs.
-import { DAY, KINDS, BODY, RECALL, DEFAULTS, normalise, buildWeek, weekMinutes, nowAndNext, alarmList, weekIcs, startTimer, remaining, mmss, toMin } from './clock-core.mjs';
+import { DAY, KINDS, BODY, RECALL, DEFAULTS, normalise, buildWeek, weekMinutes, nowAndNext, alarmList, weekIcs, startTimer, remaining, pauseTimer, resumeTimer, focusSummary, mmss, toMin } from './clock-core.mjs';
 import { href, TIMER_KEY, RECENT_KEY } from './site-nav.mjs';
 import { tally, RULE } from './coach-core.mjs';
-import { LOG_KEY, OPEN_KEY, NUDGE_KEY } from './coach.mjs';
+import { LOG_KEY, FOCUS_LOG_KEY, OPEN_KEY, NUDGE_KEY, logFocus } from './coach.mjs';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
@@ -12,6 +12,7 @@ const write = (k, v) => { try { if (v == null) localStorage.removeItem(k); else 
 const SETTINGS = 'lfz-clock-settings';
 const link = to => href(to, 'studio');
 const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+const focusDur = seconds => { const n = Number.isFinite(seconds) ? Math.max(0, seconds) : 0; return n < 60 ? `${Math.round(n)} sec` : dur(Math.round(n / 60)); };
 const chip = kind => `<span class="ck-chip ck-${KINDS[kind].colour}">${esc(KINDS[kind].name)}</span>`;
 let ticker = null, onClock = null;
 
@@ -29,6 +30,19 @@ export function renderClock(el) {
   <section class="ck-now" id="ck-now" aria-live="polite"></section>
   <p class="ck-rule"><b>When to press Start:</b> ${esc(RULE)} <button type="button" class="linkish" id="ck-what">What should I do now?</button></p>
   ${(() => { const t = tally(read(LOG_KEY, [])); return `<p class="ck-tally muted small">${t.week ? `Timed rounds finished: <b>${t.today}</b> today (${t.todayMins} min) · <b>${t.week}</b> in the last 7 days (${dur(t.weekMins)}).` : 'No timed rounds finished in the last 7 days yet. Start one below.'}</p>`; })()}
+  ${(() => {
+    const logs = read(FOCUS_LOG_KEY, []), s = focusSummary(logs);
+    const recentLogs = (Array.isArray(logs) ? logs : []).filter(x => x && Number.isFinite(x.startedAt)).slice(-8).reverse().map(x => {
+      const interruptions = Array.isArray(x.interruptions) ? x.interruptions.filter(Number.isFinite) : [];
+      return { ...x, interruptionCount: interruptions.length, interruptionTimes: interruptions.map(t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })).join(', ') };
+    });
+    return `<section class="ck-panel ck-focus"><div class="ck-head"><h2>Focus log</h2><span class="muted small">Stored only in this browser</span></div>
+      <p>Last 7 days: <b>${focusDur(s.focusedSeconds)}</b> with the work timer running · longest uninterrupted stretch <b>${focusDur(s.longestSeconds)}</b> · <b>${s.interruptions}</b> manual interruption${s.interruptions === 1 ? '' : 's'} across ${s.sessions} logged session${s.sessions === 1 ? '' : 's'}.</p>
+      <p class="muted small">This is a timer-based estimate, not proof of attention. Pause manually when interrupted; the app does not watch tabs, apps, or your device.</p>
+      ${recentLogs.length ? `<ul class="ck-focus-list">${recentLogs.map(x => `<li><b>${esc(new Date(x.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }))}</b><span>${focusDur(x.focusedSeconds)} focus · longest ${focusDur(x.longestSeconds)} · ${x.interruptionCount} interruption${x.interruptionCount === 1 ? '' : 's'}${x.interruptionTimes ? ` at ${esc(x.interruptionTimes)}` : ''}${x.outcome === 'completed' ? '' : ` · ${esc(x.outcome)}`}</span></li>`).join('')}</ul>` : '<p class="muted small">Your completed, stopped, and expired sessions will appear here.</p>'}
+      <details><summary>Prepare a distraction-light block</summary><ol><li>Choose one small outcome and write the next action down.</li><li>Manually switch on your device’s Do Not Disturb or Focus mode; allow urgent contacts if needed.</li><li>Silence or move the phone, close unrelated tabs, and keep only the materials for this task open.</li><li>Get water and handle quick needs before starting; use the scheduled break to stand and rest your eyes.</li><li>If something interrupts you, press “Pause · log interruption”; resume when ready.</li></ol><p class="muted small">The browser cannot enable operating-system Do Not Disturb for you.</p></details>
+    </section>`;
+  })()}
   <section class="ck-loop" aria-label="The daily loop">
     <a class="ck-step ck-learn" href="${esc(link('s:#library'))}"><span class="ck-n" aria-hidden="true">1</span><b>Learn</b><span>Read or listen to one lesson. Before you start, retest yesterday for 3 minutes. While reading, write 3 questions.</span><em>Learn &amp; listen →</em></a>
     <a class="ck-step ck-recall" href="${esc(link('p:#/recall'))}"><span class="ck-n" aria-hidden="true">2</span><b>Recall</b><span>Close everything and pull it back out: blurt on paper, explain aloud, or answer due recall cards. Before sleep is a good time.</span><em>Recall cards →</em></a>
@@ -88,9 +102,20 @@ export function renderClock(el) {
       box.className = 'ck-now running ' + (rest ? 'rest' : KINDS[st.kind].colour);
       box.innerHTML = `<div class="ck-now-main"><p class="ck-kicker">${rest ? 'Break · get up and move' : `${esc(KINDS[st.kind].name)} · round ${st.round} of ${st.rounds}`}</p>
         <p class="ck-big" role="timer">${mmss(left)}</p><progress max="${total}" value="${total - left}"></progress><p>${esc(st.title)}</p></div>
-        <div class="ck-now-act">${st.link ? `<a class="button primary" href="${esc(link(st.link))}">Open ${esc(KINDS[st.kind].name.toLowerCase())} page</a>` : ''}<button type="button" id="ck-skip">${rest ? 'Skip break' : 'Finish round'}</button><button type="button" id="ck-stop">Stop</button></div>`;
-      el.querySelector('#ck-stop').onclick = () => { write(TIMER_KEY, null); window.dispatchEvent(new Event('lfz-clock')); drawNow(); };
-      el.querySelector('#ck-skip').onclick = () => { const x = read(TIMER_KEY, null); if (x) { x.start = Date.now() - (x.phase === 'work' ? x.work : x.rest) * 1000; write(TIMER_KEY, x); } };
+        <div class="ck-now-act">${st.link ? `<a class="button primary" href="${esc(link(st.link))}">Open ${esc(KINDS[st.kind].name.toLowerCase())} page</a>` : ''}
+          ${st.paused ? `<button type="button" id="ck-resume">Resume ${rest ? 'break' : 'focus'}</button>` : `<button type="button" id="ck-pause">${rest ? 'Pause break' : 'Pause · log interruption'}</button><button type="button" id="ck-skip">${rest ? 'Skip break' : 'Finish round'}</button>`}<button type="button" id="ck-stop">Stop</button></div>`;
+      el.querySelector('#ck-stop').onclick = () => { logFocus(st, Date.now(), 'stopped'); write(TIMER_KEY, null); window.dispatchEvent(new Event('lfz-clock')); drawNow(); };
+      const pause = el.querySelector('#ck-pause'); if (pause) pause.onclick = () => {
+        const x = read(TIMER_KEY, null);
+        if (x) { const at = Date.now(), next = pauseTimer(x, at); write(TIMER_KEY, next); logFocus(next, at, 'paused'); }
+        window.dispatchEvent(new Event('lfz-clock')); drawNow();
+      };
+      const resume = el.querySelector('#ck-resume'); if (resume) resume.onclick = () => {
+        const x = read(TIMER_KEY, null);
+        if (x) { const at = Date.now(), next = resumeTimer(x, at); write(TIMER_KEY, next); logFocus(next, at, 'in progress'); }
+        window.dispatchEvent(new Event('lfz-clock')); drawNow();
+      };
+      const skip = el.querySelector('#ck-skip'); if (skip) skip.onclick = () => { const x = read(TIMER_KEY, null); if (x) { x.skip = true; x.skipAt = Date.now(); write(TIMER_KEY, x); window.dispatchEvent(new Event('lfz-clock')); } };
       return;
     }
     const b = nn.current || nn.next;

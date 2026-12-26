@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {DEFAULTS, KINDS, BODY, RECALL, normalise, buildWeek, weekMinutes, nowAndNext, alarmList, weekIcs, startTimer, remaining, advance, breakTip, toMin, fromMin} from '../clock-core.mjs';
+import {DEFAULTS, KINDS, BODY, RECALL, normalise, buildWeek, weekMinutes, nowAndNext, alarmList, weekIcs, startTimer, remaining, advance, pauseTimer, resumeTimer, skipPhase, finishFocusSession, focusSummary, breakTip, toMin, fromMin} from '../clock-core.mjs';
 import {SECTIONS, ALL_TABS, where, locate, href} from '../site-nav.mjs';
+import {FOCUS_LOG_KEY, logFocus} from '../coach.mjs';
 const root = new URL('../', import.meta.url);
 
 test('Every place in both apps belongs to exactly the section you would expect', () => {
@@ -32,7 +33,7 @@ test('Every tab target resolves back to its own tab, and links stay on the same 
   }
   assert.equal(href('s:#today', 'studio'), '#today');
   assert.equal(href('p:#/recall', 'studio'), 'index.html#/recall');
-  assert.equal(href('s:#clock', 'practice'), 'studio.html#clock');
+  assert.equal(href('s:#clock', 'practice'), 'studio-legacy.html#clock');
   assert.equal(SECTIONS.filter(s => !s.hidden).length, 5, 'five bottom tabs at most, like other learning apps');
   assert.equal(new Set(SECTIONS.map(s => s.key)).size, SECTIONS.length);
 });
@@ -124,6 +125,76 @@ test('Timer: rounds, breaks, end, and a long gap ends quietly', () => {
   assert.equal(advance(startTimer('recall', { now: t0 }), t0 + 15 * 60e3).event, 'done');
   assert.equal(advance(startTimer('use', { now: t0 }), t0 + 5 * 3600e3).event, 'expired');
   assert(BODY.includes(breakTip(1, new Date(2026, 0, 5))));
+});
+
+test('Focus tracking excludes manual pauses and records the longest uninterrupted stretch', () => {
+  const start = 1_000_000;
+  let timer = startTimer('learn', { plan: [10, 0, 1], now: start });
+  timer = pauseTimer(timer, start + 3 * 60_000);
+  assert.equal(remaining(timer, start + 30 * 60_000), 7 * 60);
+  assert.deepEqual(timer.focus.interruptions, [start + 3 * 60_000]);
+  assert.equal(timer.focus.focusedSeconds, 180);
+  const resumedAt = start + 10 * 60_000;
+  timer = resumeTimer(timer, resumedAt);
+  assert.equal(remaining(timer, resumedAt), 7 * 60);
+  const endedAt = resumedAt + 7 * 60_000;
+  const log = finishFocusSession(timer, endedAt, 'completed');
+  assert.equal(log.focusedSeconds, 600);
+  assert.equal(log.longestSeconds, 420);
+  assert.equal(log.interruptions.length, 1);
+  assert.equal(focusSummary([log], endedAt).focusedSeconds, 600);
+});
+
+test('Planned breaks are not interruptions, and a skipped work round counts actual elapsed time', () => {
+  const start = 5_000;
+  let timer = startTimer('learn', { plan: [1, 1, 2], now: start });
+  let next = advance(timer, start + 60_000);
+  assert.equal(next.event, 'work-done');
+  timer = pauseTimer(next.state, start + 90_000);
+  assert.equal(timer.focus.interruptions.length, 0);
+  timer = resumeTimer(timer, start + 120_000);
+  next = advance(timer, start + 150_000);
+  assert.equal(next.event, 'break-done');
+  const secondRound = next.state;
+  next = advance(secondRound, start + 210_000);
+  assert.equal(next.event, 'done');
+  const completed = finishFocusSession(secondRound, start + 210_000, 'completed');
+  assert.equal(completed.focusedSeconds, 120);
+  assert.equal(completed.longestSeconds, 60);
+  assert.equal(completed.interruptions.length, 0);
+
+  const short = startTimer('learn', { plan: [10, 0, 1], now: start });
+  assert.equal(skipPhase(short, start + 75_000).event, 'done');
+  assert.equal(finishFocusSession(short, start + 75_000).focusedSeconds, 75);
+});
+
+test('Focus sessions persist locally once, including manual interruptions', () => {
+  const original = globalThis.localStorage, values = new Map();
+  globalThis.localStorage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key)
+  };
+  try {
+    const start = 50_000, timer = pauseTimer(startTimer('use', { plan: [5, 0, 1], now: start }), start + 90_000);
+    logFocus(timer, start + 90_000, 'paused');
+    logFocus(timer, start + 120_000, 'stopped');
+    logFocus(timer, start + 120_000, 'stopped');
+    const saved = JSON.parse(values.get(FOCUS_LOG_KEY));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].focusedSeconds, 90);
+    assert.equal(saved[0].interruptions.length, 1);
+    assert.equal(saved[0].outcome, 'stopped');
+  } finally {
+    if (original === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = original;
+  }
+});
+
+test('Focus controls have touch-sized targets and reflow on phones', async () => {
+  const css = await fs.readFile(new URL('site.css', root), 'utf8');
+  assert.match(css, /\.ck-now-act button\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css, /@media \(max-width: 720px\) \{[\s\S]*?\.ck-now-act \{ width: 100%; \}/);
 });
 
 // Audit B02: Today offered 10/20/40/60 minutes but always started 2 × 25 min; a topic button said one round

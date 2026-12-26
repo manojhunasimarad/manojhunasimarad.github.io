@@ -2316,6 +2316,18 @@
    "gp-06": {
     "python": true,
     "cpp": false
+   },
+   "gh-01": {
+    "python": true,
+    "cpp": false
+   },
+   "learn-01": {
+    "python": true,
+    "cpp": false
+   },
+   "research-01": {
+    "python": true,
+    "cpp": false
    }
   }
  }
