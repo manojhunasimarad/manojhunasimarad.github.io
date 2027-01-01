@@ -6,13 +6,14 @@ import {
 } from './daily-core.mjs';
 import {playStaticOrPreview} from './daily-audio.mjs';
 import {bindWidget, renderWidget} from './daily-widget-registry.mjs';
+import {mountDsa} from './dsa.mjs';
 
 const $ = selector => document.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
 const audio = $('#lesson-audio');
-let items = [], graph, studio, questions = [], audioScripts = {}, state, activeId = null, speedIndex = 0;
+let items = [], graph, studio, questions = [], audioScripts = {}, dsaCatalog, dsaCleanup = null, state, activeId = null, speedIndex = 0;
 let speechText = '', speechOffset = 0, speechUtterance = null, playing = false, usingSpeech = false, pendingSpeech = false, voiceRetryTimer = 0;
 let ollamaModels = [], ollamaChecked = false, ollamaAvailable = false, ollamaTarget = 'Ollama on this device';
 let playbackGeneration = 0, saveUnavailable = false;
@@ -330,13 +331,32 @@ function renderToday() {
   const resume = items[state.currentDay];
   $('#screen').innerHTML = `<section class="today-view" aria-labelledby="today-title">
     <div class="today-heading">
-      <p class="eyebrow">${skipped ? 'Skipped · revisit' : complete ? 'Review' : item === resume ? 'Today' : 'Map preview'} · Step ${dayIndex(item.id) + 1}${item.minutes ? ' · ' + escapeHTML(item.minutes) + ' min reading' : ''}</p>
-      <h1 id="today-title">${escapeHTML(item.title)}</h1>
-      ${practiceLink(item)}
-      <div class="step-actions">
-        ${!complete ? '<button class="text-button" id="skip-step" type="button">Skip for now</button>' : ''}
-        ${resume && item !== resume && !state.completed.includes(resume.id) ? `<button class="text-button" id="resume-step" type="button">Resume · ${escapeHTML(resume.title)}</button>` : ''}
+      <div class="today-heading-copy">
+        <p class="eyebrow">${skipped ? 'Skipped · revisit' : complete ? 'Review' : item === resume ? 'Today' : 'Map preview'} · Step ${dayIndex(item.id) + 1}${item.minutes ? ' · ' + escapeHTML(item.minutes) + ' min reading' : ''}</p>
+        <h1 id="today-title">${escapeHTML(item.title)}</h1>
+        ${practiceLink(item)}
+        <div class="step-actions">
+          ${!complete ? '<button class="text-button" id="skip-step" type="button">Skip for now</button>' : ''}
+          ${resume && item !== resume && !state.completed.includes(resume.id) ? `<button class="text-button" id="resume-step" type="button">Resume · ${escapeHTML(resume.title)}</button>` : ''}
+        </div>
       </div>
+      <figure class="today-buddy" aria-hidden="true">
+        <svg class="today-buddy-art" viewBox="0 0 160 160" role="presentation">
+          <ellipse cx="80" cy="143" rx="43" ry="8" fill="var(--line)" opacity=".55"/>
+          <path d="M80 17v15" stroke="var(--amber)" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="80" cy="14" r="7" fill="var(--green)"/>
+          <rect x="36" y="34" width="88" height="82" rx="27" fill="var(--surface-raised)" stroke="var(--line)" stroke-width="3"/>
+          <path d="M48 59c0-13 10-23 23-23h18c13 0 23 10 23 23v6H48z" fill="var(--amber)"/>
+          <circle cx="64" cy="76" r="5" fill="var(--ink)"/>
+          <circle cx="96" cy="76" r="5" fill="var(--ink)"/>
+          <path d="M69 94c7 8 15 8 22 0" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="50" cy="89" r="5" fill="var(--green)" opacity=".65"/>
+          <circle cx="110" cy="89" r="5" fill="var(--green)" opacity=".65"/>
+          <path d="M44 120l-9 13M116 120l9 13" stroke="var(--amber)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M63 117v15M97 117v15" stroke="var(--line)" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+        <figcaption>Byte is cheering you on.</figcaption>
+      </figure>
     </div>
     <details class="listen-panel"${item.kind === 'briefing' ? ' open' : ''}>
       <summary>Listen or read the transcript</summary>
@@ -367,6 +387,7 @@ function renderToday() {
     <details class="go-deeper daily-card"><summary>Go deeper · optional lesson reading</summary>
       <div class="deep-content">${item.html ? sanitizeLessonHTML(item.html) : `<p>${escapeHTML(item.text || '')}</p>`}</div></details>
     <div class="today-foot"><button class="text-button" type="button" data-open-map>See the whole learning path</button>
+      <a class="button secondary daily-dsa-link" href="#dsa">Open the A2Z DSA tracker</a>
       <span>${state.completed.length} of ${items.length} recorded</span></div>
   </section>`;
   $('#skip-step')?.addEventListener('click', () => {
@@ -627,8 +648,12 @@ function renderRoute() {
     }
   }
   const route = location.hash.slice(1);
-  const page = ['today', 'map', 'build'].includes(route) ? route : 'today';
+  const page = ['today', 'map', 'build', 'dsa'].includes(route) ? route : 'today';
   if (page !== 'today') stopAudio();
+  if (page !== 'dsa') {
+    dsaCleanup?.();
+    dsaCleanup = null;
+  }
   document.querySelectorAll('[data-tab]').forEach(link => {
     if (link.dataset.tab === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -639,6 +664,10 @@ function renderRoute() {
   }
   if (page === 'map') renderMap();
   else if (page === 'build') mountBuild();
+  else if (page === 'dsa') {
+    dsaCleanup?.();
+    dsaCleanup = mountDsa($('#screen'), dsaCatalog);
+  }
   else renderToday();
   const title = $('#screen h1');
   if (location.hash && title) {
@@ -651,16 +680,23 @@ function renderRoute() {
 async function boot() {
   try {
     const files = ['lessons', 'studio', 'learning-graph', 'quiz', 'daily-audio-scripts'];
-    const responses = await Promise.all(files.map(async name => {
-      const response = await fetch(`./content/${name}.json`);
-      if (!response.ok) throw new Error(`Could not load ${name}.json`);
-      return response.json();
-    }));
+    const [responses, dsaResponse] = await Promise.all([
+      Promise.all(files.map(async name => {
+        const response = await fetch(`./content/${name}.json`);
+        if (!response.ok) throw new Error(`Could not load ${name}.json`);
+        return response.json();
+      })),
+      fetch('content/dsa-tracker.json').then(response => {
+        if (!response.ok) throw new Error('Could not load dsa-tracker.json');
+        return response.json();
+      })
+    ]);
     const course = responses[0];
     studio = responses[1];
     graph = responses[2];
     questions = responses[3].questions;
     audioScripts = responses[4].scripts;
+    dsaCatalog = dsaResponse;
     items = orderedDailyItems(course, studio);
     const lessonIds = ids();
     try {

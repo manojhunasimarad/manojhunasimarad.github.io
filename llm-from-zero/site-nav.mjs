@@ -14,6 +14,7 @@ import { mountRail } from './rail.mjs';
 export const SECTIONS = [
   { id: 'today', name: 'Today', key: 't', icon: 'sun', tabs: [
     { name: 'Today', to: 's:#today', match: ['s:today'] },
+    { name: 'A2Z DSA tracker', to: 's:#dsa', match: ['s:dsa'], hidden: true, parent: 'Today' },
     { name: 'Study clock', to: 's:#clock', match: ['s:clock'] },
     { name: 'Practice picks', to: 'p:#/', match: ['p:/'], hidden: true, parent: 'Today' },
     { name: 'Focus log', to: 'p:#/focus', match: ['p:/focus'], hidden: true, parent: 'Study clock' }] },
@@ -68,7 +69,7 @@ export function locate(place) {
   return best ? { section: best.tab.section, tab: best.tab } : null;
 }
 export function isFocusedPractice(place) { return /^p:\/ex\/[\w-]+(?:\?.*)?$/.test(place); }
-const DAILY_STUDIO_ROUTES = new Set(['#today', '#map', '#build']);
+const DAILY_STUDIO_ROUTES = new Set(['#today', '#map', '#build', '#dsa']);
 // Keep the focused daily desk and the full legacy tools reachable through one navigation.
 export function href(to, page, pathname = typeof location === 'undefined' ? '' : location.pathname) {
   const target = to.startsWith('s:') ? 'studio' : 'practice', hash = to.slice(2);
